@@ -8,11 +8,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bloomora/core/network/api_auth_gateway.dart';
-import 'package:bloomora/core/network/api_result.dart';
-import 'package:bloomora/core/network/app_api_client.dart';
-import 'package:bloomora/core/network/app_error.dart';
-import 'package:bloomora/core/network/http_transport.dart';
+import 'package:upprism/core/network/api_auth_gateway.dart';
+import 'package:upprism/core/network/api_result.dart';
+import 'package:upprism/core/network/app_api_client.dart';
+import 'package:upprism/core/network/app_error.dart';
+import 'package:upprism/core/network/http_transport.dart';
 
 class _FakeTransport implements HttpTransport {
   final List<RawHttpRequest> requests = [];

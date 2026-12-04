@@ -74,7 +74,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   // ── Logo ─────────────────────────────────────────────────
-                  _BloomLogo(
+                  _BrandMark(
                     primaryColor: scheme.primary,
                     accentColor: scheme.accent,
                   ),
@@ -96,7 +96,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
 
                   // ── Tagline ───────────────────────────────────────────────
                   Text(
-                    'Growing Together',
+                    AppConstants.tagline,
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w400,
@@ -114,15 +114,15 @@ class _SplashPageState extends ConsumerState<SplashPage>
   }
 }
 
-// ─── Bloom logo ───────────────────────────────────────────────────────────────
+// ─── Brand mark ───────────────────────────────────────────────────────────────
 
 /// 6-petal flower — 6 circles arranged at 60° intervals around a center dot.
 /// Total bounding box: 72 × 72 px.
-class _BloomLogo extends StatelessWidget {
+class _BrandMark extends StatelessWidget {
   final Color primaryColor;
   final Color accentColor;
 
-  const _BloomLogo({
+  const _BrandMark({
     required this.primaryColor,
     required this.accentColor,
   });

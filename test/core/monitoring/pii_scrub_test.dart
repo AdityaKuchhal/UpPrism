@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bloomora/core/monitoring/pii_scrub.dart';
+import 'package:upprism/core/monitoring/pii_scrub.dart';
 
 void main() {
   group('isDeniedPropertyKey', () {

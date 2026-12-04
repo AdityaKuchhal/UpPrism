@@ -5,11 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bloomora/core/widgets/buttons/app_button.dart';
-import 'package:bloomora/core/widgets/cards/app_card.dart';
-import 'package:bloomora/core/widgets/chips/app_chip.dart';
-import 'package:bloomora/core/widgets/inputs/app_text_field.dart';
-import 'package:bloomora/core/widgets/overlays/app_dialog.dart';
+import 'package:upprism/core/widgets/buttons/app_button.dart';
+import 'package:upprism/core/widgets/cards/app_card.dart';
+import 'package:upprism/core/widgets/chips/app_chip.dart';
+import 'package:upprism/core/widgets/inputs/app_text_field.dart';
+import 'package:upprism/core/widgets/overlays/app_dialog.dart';
 
 Widget _wrapAt200Percent(Widget child) => ProviderScope(
       child: MediaQuery(

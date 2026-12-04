@@ -51,7 +51,7 @@ app.use(express.urlencoded({ extended: true }));
 app.get('/health', (req, res) => {
   res.json({
     success: true,
-    message: 'Bloomora API is running - AmazingPath Kids',
+    message: 'UpPrism API is running - Amazing Path Kids',
     timestamp: new Date().toISOString(),
     version: '1.0.0'
   });
@@ -80,7 +80,7 @@ app.use(errorHandler);
 
 // Start server
 app.listen(PORT, () => {
-  console.log(`🚀 Bloomora API running on port ${PORT} - AmazingPath Kids`);
+  console.log(`🚀 UpPrism API running on port ${PORT} - Amazing Path Kids`);
   console.log(`📊 Health check: http://localhost:${PORT}/health`);
   console.log(`🔗 API Base URL: http://localhost:${PORT}/api/v1`);
 });

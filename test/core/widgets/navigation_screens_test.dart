@@ -6,9 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bloomora/core/router/app_routes.dart';
-import 'package:bloomora/core/widgets/feedback/placeholder_screen.dart';
-import 'package:bloomora/core/widgets/navigation/app_bottom_nav.dart';
+import 'package:upprism/core/router/app_routes.dart';
+import 'package:upprism/core/widgets/feedback/placeholder_screen.dart';
+import 'package:upprism/core/widgets/navigation/app_bottom_nav.dart';
 
 Widget _wrap(Widget child) => ProviderScope(
       child: MaterialApp(home: child),

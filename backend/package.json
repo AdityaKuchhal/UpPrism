@@ -1,7 +1,7 @@
 {
-  "name": "bloomora-api",
+  "name": "upprism-api",
   "version": "1.0.0",
-  "description": "Backend API for Bloomora by AmazingPath Kids",
+  "description": "Backend API for UpPrism by Amazing Path Kids",
   "private": true,
   "type": "module",
   "main": "dist/server.js",
@@ -45,9 +45,9 @@
     "activities",
     "api",
     "mvp",
-    "bloomora",
-    "amazingpath-kids"
+    "upprism",
+    "amazing-path-kids"
   ],
-  "author": "AmazingPath Kids Team",
+  "author": "Amazing Path Kids",
   "license": "MIT"
 }

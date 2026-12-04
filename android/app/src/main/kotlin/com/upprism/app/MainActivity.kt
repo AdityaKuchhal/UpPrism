@@ -1,4 +1,4 @@
-package com.amazingpathkids.amazing_path_kids
+package com.upprism.app
 
 import io.flutter.embedding.android.FlutterActivity
 

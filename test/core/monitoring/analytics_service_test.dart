@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bloomora/core/monitoring/analytics_backend.dart';
-import 'package:bloomora/core/monitoring/analytics_event.dart';
-import 'package:bloomora/core/monitoring/analytics_service.dart';
+import 'package:upprism/core/monitoring/analytics_backend.dart';
+import 'package:upprism/core/monitoring/analytics_event.dart';
+import 'package:upprism/core/monitoring/analytics_service.dart';
 
 class _RecordingBackend implements AnalyticsBackend {
   final List<(String, Map<String, Object?>)> captured = [];

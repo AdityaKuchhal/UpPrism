@@ -26,7 +26,7 @@ apply plugin: 'kotlin-android'
 apply from: "$flutterRoot/packages/flutter_tools/gradle/flutter.gradle"
 
 android {
-    namespace "com.amazingpathkids.app"
+    namespace "com.upprism.app"
     compileSdkVersion flutter.compileSdkVersion
     ndkVersion flutter.ndkVersion
 
@@ -44,8 +44,8 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.amazingpathkids.app"
-        minSdkVersion 21
+        applicationId "com.upprism.app"
+        minSdkVersion flutter.minSdkVersion
         targetSdkVersion flutter.targetSdkVersion
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName

@@ -1,11 +1,11 @@
 {
-    "name": "amazing_path_kids",
-    "short_name": "amazing_path_kids",
+    "name": "UpPrism",
+    "short_name": "UpPrism",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F6FBFA",
+    "theme_color": "#25786C",
+    "description": "UpPrism: brighter paths together.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

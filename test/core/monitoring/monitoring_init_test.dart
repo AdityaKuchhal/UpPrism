@@ -7,7 +7,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:posthog_flutter/posthog_flutter.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
-import 'package:bloomora/core/monitoring/monitoring_init.dart';
+import 'package:upprism/core/monitoring/monitoring_init.dart';
 
 void main() {
   // configureSentryOptions/configurePostHogConfig read AppConfig.sentryDsn
@@ -38,9 +38,9 @@ void main() {
 
     test('release is set to the value passed in (AC1)', () {
       final options = SentryFlutterOptions();
-      configureSentryOptions(options, release: 'com.amazingpathkids.bloomora@1.0.0+1');
+      configureSentryOptions(options, release: 'com.upprism.app@1.0.0+1');
 
-      expect(options.release, 'com.amazingpathkids.bloomora@1.0.0+1');
+      expect(options.release, 'com.upprism.app@1.0.0+1');
     });
 
     test('beforeSend is set to the real scrub function', () {
@@ -54,26 +54,26 @@ void main() {
   group('buildReleaseString (AC1: exercises the package.json/pubspec-version fallback path, not just implements it)', () {
     test('builds "<packageName>@<version>+<buildNumber>" from real PackageInfo fields', () {
       final packageInfo = PackageInfo(
-        appName: 'Bloomora',
-        packageName: 'com.amazingpathkids.bloomora',
+        appName: 'UpPrism',
+        packageName: 'com.upprism.app',
         version: '1.0.0',
         buildNumber: '1',
         buildSignature: '',
       );
 
-      expect(buildReleaseString(packageInfo), 'com.amazingpathkids.bloomora@1.0.0+1');
+      expect(buildReleaseString(packageInfo), 'com.upprism.app@1.0.0+1');
     });
 
     test('reflects whatever version/build values PackageInfo actually reports, not a hardcoded string', () {
       final packageInfo = PackageInfo(
-        appName: 'Bloomora',
-        packageName: 'com.amazingpathkids.bloomora',
+        appName: 'UpPrism',
+        packageName: 'com.upprism.app',
         version: '2.3.4',
         buildNumber: '17',
         buildSignature: '',
       );
 
-      expect(buildReleaseString(packageInfo), 'com.amazingpathkids.bloomora@2.3.4+17');
+      expect(buildReleaseString(packageInfo), 'com.upprism.app@2.3.4+17');
     });
   });
 

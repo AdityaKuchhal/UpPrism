@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bloomora/core/monitoring/error_reporter.dart';
-import 'package:bloomora/core/monitoring/error_reporter_backend.dart';
+import 'package:upprism/core/monitoring/error_reporter.dart';
+import 'package:upprism/core/monitoring/error_reporter_backend.dart';
 
 class _RecordingBackend implements ErrorReporterBackend {
   final List<dynamic> captured = [];
