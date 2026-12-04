@@ -200,7 +200,7 @@ class AppColors {
 
   // ─── Fixed third-party brand colors (documented exceptions) ────────────
   // Genuinely fixed — not part of the adaptive palette system, and
-  // shouldn't be: this is Google's own brand mark, not a Bloomora token.
+  // shouldn't be: this is Google's own brand mark, not an UpPrism token.
   // Centralized here instead of inline in auth_page.dart per FT-002.
 
   /// Google "G" logo blue, used only on the "Continue with Google" button.

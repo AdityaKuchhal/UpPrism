@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bloomora/core/widgets/buttons/app_button.dart';
-import 'package:bloomora/core/widgets/buttons/app_icon_button.dart';
-import 'package:bloomora/core/widgets/chips/app_chip.dart';
-import 'package:bloomora/core/widgets/inputs/app_checkbox.dart';
+import 'package:upprism/core/widgets/buttons/app_button.dart';
+import 'package:upprism/core/widgets/buttons/app_icon_button.dart';
+import 'package:upprism/core/widgets/chips/app_chip.dart';
+import 'package:upprism/core/widgets/inputs/app_checkbox.dart';
 
 Widget _wrap(Widget child) => ProviderScope(
       child: MaterialApp(

@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.amazingpathkids" "\0"
-            VALUE "FileDescription", "amazing_path_kids" "\0"
+            VALUE "CompanyName", "Amazing Path Kids" "\0"
+            VALUE "FileDescription", "UpPrism" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "amazing_path_kids" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2025 com.amazingpathkids. All rights reserved." "\0"
-            VALUE "OriginalFilename", "amazing_path_kids.exe" "\0"
-            VALUE "ProductName", "amazing_path_kids" "\0"
+            VALUE "InternalName", "upprism" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Amazing Path Kids. All rights reserved." "\0"
+            VALUE "OriginalFilename", "upprism.exe" "\0"
+            VALUE "ProductName", "UpPrism" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

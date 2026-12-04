@@ -11,9 +11,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:bloomora/core/router/app_routes.dart';
-import 'package:bloomora/core/router/route_guards.dart';
-import 'package:bloomora/features/auth/presentation/providers/auth_provider.dart';
+import 'package:upprism/core/router/app_routes.dart';
+import 'package:upprism/core/router/route_guards.dart';
+import 'package:upprism/features/auth/presentation/providers/auth_provider.dart';
 
 User _fakeUser(String id) => User(
       id: id,

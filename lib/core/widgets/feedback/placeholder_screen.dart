@@ -22,7 +22,7 @@ class PlaceholderScreen extends ConsumerWidget {
   const PlaceholderScreen({
     super.key,
     required this.title,
-    this.message = 'This part of Bloomora is still being built.',
+    this.message = 'This part of UpPrism is still being built.',
     required this.safeActionLabel,
     required this.safeActionRoute,
   });

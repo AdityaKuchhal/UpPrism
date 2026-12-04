@@ -1,8 +1,8 @@
-// Test script for Bloomora API - AmazingPath Kids
+// Test script for UpPrism API - Amazing Path Kids
 const https = require('https');
 
 // Replace with your actual Railway URL
-const API_BASE_URL = 'https://bloomora-api.up.railway.app/api/v1';
+const API_BASE_URL = process.env.API_BASE_URL || 'http://localhost:3000/api/v1';
 
 // Test functions
 async function testHealthCheck() {
@@ -64,7 +64,7 @@ async function testDatabaseConnection() {
 
 // Run all tests
 async function runTests() {
-  console.log('🚀 Starting Bloomora API Tests - AmazingPath Kids...\n');
+  console.log('🚀 Starting UpPrism API Tests - Amazing Path Kids...\n');
   
   const healthCheck = await testHealthCheck();
   const auth = await testAuth();

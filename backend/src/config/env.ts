@@ -46,7 +46,7 @@ export const envSchema = z.object({
 
   // V1 is mobile-only — default to "no origins allowed" (empty string,
   // parsed to []) rather than a permissive default. A comma-separated list
-  // of allowed origins, e.g. "https://admin.bloomora.app,https://staging...".
+  // of allowed origins, e.g. "https://admin.upprism.ca,https://staging...".
   CORS_ALLOWED_ORIGINS: z.string().default(''),
 
   // Legacy var from the pre-FT-005 app.js (see legacy/app.js) — kept

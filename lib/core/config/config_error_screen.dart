@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'environment.dart';
 
-/// Shown instead of [BloomoraApp] when required public config
+/// Shown instead of [UpPrismApp] when required public config
 /// (API_BASE_URL / SUPABASE_URL / SUPABASE_ANON_KEY) is missing or still a
 /// REPLACE_WITH_* placeholder for the selected [Environment]. Replaces an
 /// uncaught crash / Flutter red screen with a readable explanation — see

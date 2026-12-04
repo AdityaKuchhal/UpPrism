@@ -73,13 +73,13 @@ void main() async {
 
   runApp(
     const ProviderScope(
-      child: BloomoraApp(),
+      child: UpPrismApp(),
     ),
   );
 }
 
-class BloomoraApp extends ConsumerWidget {
-  const BloomoraApp({super.key});
+class UpPrismApp extends ConsumerWidget {
+  const UpPrismApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

@@ -34,16 +34,16 @@ describe('CORS (CORS_ALLOWED_ORIGINS)', () => {
   });
 
   it('allows an explicitly configured origin and echoes it back', async () => {
-    const app = createApp({ corsAllowedOrigins: ['https://admin.bloomora.app'] });
+    const app = createApp({ corsAllowedOrigins: ['https://admin.upprism.ca'] });
     const response = await request(app)
       .get('/health')
-      .set('Origin', 'https://admin.bloomora.app');
+      .set('Origin', 'https://admin.upprism.ca');
 
-    expect(response.headers['access-control-allow-origin']).toBe('https://admin.bloomora.app');
+    expect(response.headers['access-control-allow-origin']).toBe('https://admin.upprism.ca');
   });
 
   it('does not echo back an origin that is not in the configured allow-list', async () => {
-    const app = createApp({ corsAllowedOrigins: ['https://admin.bloomora.app'] });
+    const app = createApp({ corsAllowedOrigins: ['https://admin.upprism.ca'] });
     const response = await request(app)
       .get('/health')
       .set('Origin', 'https://some-other-site.example');

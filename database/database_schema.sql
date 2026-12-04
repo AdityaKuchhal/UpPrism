@@ -15,8 +15,8 @@
 -- a historical artifact; do not run this file against any database.
 -- ============================================================================
 
--- Bloomora Database Schema
--- AmazingPath Kids - Child Development Platform
+-- UpPrism Database Schema
+-- Amazing Path Kids
 -- PostgreSQL + Supabase
 
 -- Enable necessary extensions

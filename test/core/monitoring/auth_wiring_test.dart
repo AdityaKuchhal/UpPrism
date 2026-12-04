@@ -18,9 +18,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bloomora/core/monitoring/analytics_backend.dart';
-import 'package:bloomora/core/monitoring/analytics_service.dart';
-import 'package:bloomora/features/profile/presentation/pages/profile_page.dart';
+import 'package:upprism/core/monitoring/analytics_backend.dart';
+import 'package:upprism/core/monitoring/analytics_service.dart';
+import 'package:upprism/features/profile/presentation/pages/profile_page.dart';
 
 class _RecordingBackend implements AnalyticsBackend {
   final List<String> capturedEvents = [];

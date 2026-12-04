@@ -7,10 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:bloomora/core/theme/app_colors.dart';
-import 'package:bloomora/core/theme/theme_provider.dart';
-import 'package:bloomora/features/onboarding/domain/models/child_model.dart';
-import 'package:bloomora/features/onboarding/presentation/providers/onboarding_provider.dart';
+import 'package:upprism/core/theme/app_colors.dart';
+import 'package:upprism/core/theme/theme_provider.dart';
+import 'package:upprism/features/onboarding/domain/models/child_model.dart';
+import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
 
 ChildModel _child(String id, String gender) => ChildModel(
       id: id,

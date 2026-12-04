@@ -234,7 +234,7 @@ class _LoadingAnalysisPageState extends ConsumerState<LoadingAnalysisPage>
   Widget _buildHeader(AppColorScheme scheme) {
     return Column(
       children: [
-        _buildBloomLogo(scheme),
+        _buildBrandMark(scheme),
         const SizedBox(height: 16),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 400),
@@ -262,9 +262,9 @@ class _LoadingAnalysisPageState extends ConsumerState<LoadingAnalysisPage>
     );
   }
 
-  // ── Bloom logo ─────────────────────────────────────────────────────────────
+  // ── Brand mark ─────────────────────────────────────────────────────────────
 
-  Widget _buildBloomLogo(AppColorScheme scheme) {
+  Widget _buildBrandMark(AppColorScheme scheme) {
     return AnimatedBuilder(
       animation: _logoCtrl,
       builder: (_, __) {

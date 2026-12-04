@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
-import 'package:bloomora/core/monitoring/sentry_scrub.dart';
+import 'package:upprism/core/monitoring/sentry_scrub.dart';
 
 void main() {
   group('scrubSentryEvent', () {

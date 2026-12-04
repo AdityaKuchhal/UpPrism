@@ -12,6 +12,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/config/app_config.dart';
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/monitoring/analytics_event.dart';
 import '../../../../core/monitoring/analytics_service.dart';
 import '../../../../core/router/app_routes.dart';
@@ -422,7 +423,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
         ),
         const SizedBox(height: 10),
         Text(
-          'Bloomora',
+          AppConstants.appName,
           style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.w700,

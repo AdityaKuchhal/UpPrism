@@ -50,7 +50,7 @@ void configurePostHogConfig(PostHogConfig config) {
 }
 
 /// Release format: `<package>@<version>+<build>`, e.g.
-/// `com.amazingpathkids.bloomora@1.0.0+1` — Sentry's conventional
+/// `com.upprism.app@1.0.0+1` — Sentry's conventional
 /// "release" format. Not a literal env var — Flutter doesn't have one for
 /// this; package_info_plus reads it from the platform build artifacts
 /// (pubspec.yaml's `version:` field), which is what the ticket asked to

@@ -1,11 +1,11 @@
 class AppConstants {
   // App Information
-  static const String appName = 'Bloomora';
+  static const String appName = 'UpPrism';
+  static const String tagline = 'Brighter paths together';
   static const String appVersion = '1.0.0';
 
-  // API Configuration — single source of truth for all environments
-  // Override via AppConfig.baseUrl at runtime (loaded from .env)
-  static const String baseUrl = 'https://bloomora-api.up.railway.app/api/v1';
+  // API Configuration: the base URL comes only from AppConfig (API_BASE_URL
+  // in the selected .env). Never hardcode a production URL here.
   static const String apiVersion = 'v1';
 
   // Storage Keys
