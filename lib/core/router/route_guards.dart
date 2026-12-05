@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/presentation/providers/auth_provider.dart';
+import '../../features/auth/presentation/providers/password_recovery_provider.dart';
 import '../services/supabase_service.dart';
 import 'app_routes.dart';
 
@@ -259,7 +260,13 @@ Future<String?> evaluateRedirect(
   // Test seam — see resolveOnboardingRedirect's `steps` param.
   List<OnboardingStepCheck> steps = onboardingSteps,
 }) {
-  return evaluateRedirectFor(ref.read(authProvider), ref, location, steps: steps);
+  return evaluateRedirectFor(
+    ref.read(authProvider),
+    ref,
+    location,
+    steps: steps,
+    recovery: ref.read(passwordRecoveryProvider),
+  );
 }
 
 /// The actual guard logic, taking [authState] explicitly rather than
@@ -274,7 +281,15 @@ Future<String?> evaluateRedirectFor(
   Ref ref,
   String location, {
   List<OnboardingStepCheck> steps = onboardingSteps,
+  PasswordRecovery recovery = PasswordRecovery.none,
 }) async {
+  // A reset link opened the app (FT-015): stay on /reset-password until
+  // the parent is done there, whatever the session does meanwhile. The
+  // link signs them in, and without this they'd be sent Home instead.
+  if (recovery != PasswordRecovery.none) {
+    return location == AppRoutes.resetPassword ? null : AppRoutes.resetPassword;
+  }
+
   // Deep-link/token-carrying routes: Supabase's own SDK validates the
   // token: this router never trusts a route parameter as identity, and
   // never redirects into or out of these based on session state. See the

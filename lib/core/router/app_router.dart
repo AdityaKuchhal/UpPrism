@@ -9,8 +9,10 @@ import '../../features/assessment/presentation/pages/priority_selection_page.dar
 import '../../features/assessment/presentation/pages/questionnaire_page.dart';
 import '../../features/auth/presentation/pages/auth_page.dart';
 import '../../features/auth/presentation/pages/email_verification_page.dart';
+import '../../features/auth/presentation/pages/forgot_password_page.dart';
 import '../../features/auth/presentation/pages/reset_password_page.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
+import '../../features/auth/presentation/providers/password_recovery_provider.dart';
 import '../../features/dashboard/presentation/pages/dashboard_page.dart';
 import '../../features/onboarding/presentation/pages/child_profile_page.dart';
 import '../../features/onboarding/presentation/pages/intro_page.dart';
@@ -67,8 +69,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.signIn,
         name: 'sign-in',
         builder: (context, state) {
-          final email = state.uri.queryParameters['email'];
-          return AuthPage(email: email, initialIsSignUp: false);
+          final params = state.uri.queryParameters;
+          return AuthPage(
+            email: params['email'],
+            initialIsSignUp: false,
+            passwordWasReset: params['reset'] == 'done',
+          );
         },
       ),
       GoRoute(
@@ -85,21 +91,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.forgotPassword,
         name: 'forgot-password',
-        builder: (context, state) => const PlaceholderScreen(
-          title: 'Forgot password',
-          message: "Use 'Forgot password?' on the sign-in screen for now — "
-              'a dedicated screen is coming soon.',
-          safeActionLabel: 'Back to sign in',
-          safeActionRoute: AppRoutes.signIn,
-        ),
+        builder: (context, state) =>
+            ForgotPasswordPage(email: state.uri.queryParameters['email']),
       ),
       GoRoute(
         path: AppRoutes.resetPassword,
         name: 'reset-password',
-        builder: (context, state) {
-          final code = state.uri.queryParameters['code'];
-          return ResetPasswordPage(code: code);
-        },
+        // Reached only through PasswordRecoveryNotifier, which handles the
+        // emailed link itself: the reset code never appears in a route.
+        builder: (context, state) => const ResetPasswordPage(),
       ),
 
       // ── Onboarding group ──────────────────────────────────────────────────
@@ -208,5 +208,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 class _AuthRefreshNotifier extends ChangeNotifier {
   _AuthRefreshNotifier(Ref ref) {
     ref.listen(authProvider, (_, __) => notifyListeners());
+    ref.listen(passwordRecoveryProvider, (_, __) => notifyListeners());
   }
 }

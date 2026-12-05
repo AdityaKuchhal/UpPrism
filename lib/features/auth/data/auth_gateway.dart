@@ -58,6 +58,21 @@ abstract class AuthGateway {
   /// Throws [AuthFailure.providerFailed] (A-06) or [AuthFailure.network].
   Future<ProviderOutcome> signInWithGoogle();
 
+  /// Emails a password reset link (FT-015). Supabase answers the same
+  /// whether or not the address has an account.
+  Future<void> sendPasswordReset({required String email});
+
+  /// Trades the code in a reset link for a short-lived session. Throws
+  /// [AuthFailure.resetLinkExpired] (A-08) for any bad link.
+  Future<void> openResetLink(Uri link);
+
+  /// Sets the new password, then signs out on every device so the parent
+  /// signs in fresh (and anyone else holding the old password is out).
+  Future<void> updatePassword({required String password});
+
+  /// The parent backed out of the reset screen: drop the reset session.
+  Future<void> cancelPasswordReset();
+
   String? get currentUserId;
 }
 
@@ -209,6 +224,70 @@ class SupabaseAuthGateway implements AuthGateway {
         await google.signOut();
       } catch (_) {}
     }
+  }
+
+  @override
+  Future<void> sendPasswordReset({required String email}) {
+    return _guard(() async {
+      await _auth.resetPasswordForEmail(
+        email.trim(),
+        redirectTo: AppConfig.passwordResetRedirect,
+      );
+    });
+  }
+
+  @override
+  Future<void> openResetLink(Uri link) async {
+    try {
+      final res = await _auth.getSessionFromUrl(link);
+      await _storeToken(res.session);
+    } on AuthRetryableFetchException {
+      throw AuthFailure.network;
+    } catch (e) {
+      // The type and Supabase's code only: the link itself carries the
+      // one-time code and must not be logged.
+      // For a redirect error, code is the OAuth error (access_denied) and
+      // statusCode is Supabase's reason (otp_expired, ...).
+      final code = e is AuthException ? '${e.code} ${e.statusCode}' : '';
+      debugPrint('Reset link rejected: ${e.runtimeType} $code');
+      throw AuthFailure.resetLinkExpired;
+    }
+  }
+
+  @override
+  Future<void> updatePassword({required String password}) {
+    return _guard(() async {
+      try {
+        await _auth.updateUser(UserAttributes(password: password));
+      } on AuthSessionMissingException {
+        throw AuthFailure.resetLinkExpired;
+      } on AuthException catch (e) {
+        // The reset session ran out while the parent was typing.
+        if (const {
+          'session_not_found',
+          'session_expired',
+          'bad_jwt',
+        }.contains(e.code)) {
+          throw AuthFailure.resetLinkExpired;
+        }
+        rethrow;
+      }
+      try {
+        await _auth.signOut(scope: SignOutScope.global);
+      } catch (_) {
+        // The password is changed either way; make sure this device is out.
+        await _auth.signOut(scope: SignOutScope.local);
+      }
+      await ApiClient.clearToken();
+    });
+  }
+
+  @override
+  Future<void> cancelPasswordReset() async {
+    try {
+      await _auth.signOut(scope: SignOutScope.local);
+    } catch (_) {}
+    await ApiClient.clearToken();
   }
 
   @override

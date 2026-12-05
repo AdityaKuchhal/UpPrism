@@ -193,6 +193,29 @@ if any is missing or still a `REPLACE_WITH_*` placeholder for the selected
 environment. `GOOGLE_IOS_CLIENT_ID`/`GOOGLE_WEB_CLIENT_ID` have checked-in
 defaults and are not part of that fail-fast check.
 
+### Password reset (FT-015)
+
+Forgot password emails a link to `com.upprism.app://reset-password`. The
+app registers that scheme (`ios/Runner/Info.plist`,
+`android/app/src/main/AndroidManifest.xml`) and
+`PasswordRecoveryNotifier` trades the link's one-time code for a session,
+then opens Set a new password. The code never goes into a route, a log or
+analytics. Saving the new password signs the account out on every device.
+
+Each Supabase project needs `com.upprism.app://reset-password` under
+**Authentication → URL Configuration → Redirect URLs**. Without it Supabase
+falls back to the Site URL and the link won't open the app.
+
+Things to know:
+- The link only works on the phone that asked for it (Supabase's PKCE flow
+  keeps a secret on that phone), and only the newest link works. Anything
+  else shows "This reset link has expired" (A-08) with a button for a new
+  one.
+- The confirmation after Send reset link reads the same whether or not the
+  email has an account.
+- To try the expired path on a simulator without an email:
+  `xcrun simctl openurl booted "com.upprism.app://reset-password?error=access_denied&error_code=otp_expired"`
+
 ### Google Sign-In (FT-012)
 
 The app signs in with the native Google SDK (`google_sign_in` 7.x) and

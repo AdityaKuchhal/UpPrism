@@ -14,6 +14,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:upprism/core/router/app_routes.dart';
 import 'package:upprism/core/router/route_guards.dart';
 import 'package:upprism/features/auth/presentation/providers/auth_provider.dart';
+import 'package:upprism/features/auth/presentation/providers/password_recovery_provider.dart';
 
 User _fakeUser(String id) => User(
       id: id,
@@ -208,6 +209,54 @@ void main() {
     test('/verify-email is exempt regardless of auth state', () async {
       expect(await evaluateRedirectFor(_unauth, ref, AppRoutes.verifyEmail), isNull);
       expect(await evaluateRedirectFor(_authed, ref, AppRoutes.verifyEmail), isNull);
+    });
+  });
+
+  group('7. A reset link in play pins the parent to /reset-password', () {
+    for (final recovery in [
+      PasswordRecovery.checking,
+      PasswordRecovery.ready,
+      PasswordRecovery.failed,
+    ]) {
+      test('${recovery.name}: signed in by the link, still not sent Home', () async {
+        for (final location in [
+          AppRoutes.splash,
+          AppRoutes.signIn,
+          AppRoutes.forgotPassword,
+          AppRoutes.home,
+          AppRoutes.onboardingChildProfile,
+        ]) {
+          for (final auth in [_unauth, _authed]) {
+            expect(
+              await evaluateRedirectFor(
+                auth,
+                ref,
+                location,
+                steps: [const _NeverSatisfied(AppRoutes.onboardingConsent)],
+                recovery: recovery,
+              ),
+              AppRoutes.resetPassword,
+              reason: location,
+            );
+          }
+        }
+        expect(
+          await evaluateRedirectFor(
+            _authed,
+            ref,
+            AppRoutes.resetPassword,
+            recovery: recovery,
+          ),
+          isNull,
+        );
+      });
+    }
+
+    test('none: back to the normal rules', () async {
+      expect(
+        await evaluateRedirectFor(_unauth, ref, AppRoutes.forgotPassword),
+        isNull,
+      );
     });
   });
 

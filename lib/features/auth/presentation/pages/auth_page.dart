@@ -23,20 +23,27 @@ import '../../data/auth_gateway.dart';
 import '../../domain/auth_failure.dart';
 import '../../domain/auth_validators.dart';
 import '../auth_handoff.dart';
-import '../providers/auth_provider.dart';
 import '../widgets/auth_layout.dart';
 
 /// Create account / Sign in (deck 2-5 and 2-7).
 ///
 /// FT-011 owns Create account and the unverified-email path out of Sign in
 /// (A-02 → code screen); FT-012 owns Continue with Google on both tabs and
-/// FT-014 the rest of Sign in. Apple is FT-013. Forgot password only sends
-/// the reset email here; the reset flow itself is FT-015.
+/// FT-014 the rest of Sign in. Apple is FT-013. Forgot password opens its
+/// own screen (FT-015).
 class AuthPage extends ConsumerStatefulWidget {
   final String? email;
   final bool initialIsSignUp;
 
-  const AuthPage({super.key, this.email, this.initialIsSignUp = true});
+  /// Just came back from setting a new password (FT-015).
+  final bool passwordWasReset;
+
+  const AuthPage({
+    super.key,
+    this.email,
+    this.initialIsSignUp = true,
+    this.passwordWasReset = false,
+  });
 
   /// Wrong passwords in a row before Sign in locks (A-01 → A-09). Supabase
   /// rate-limits on the server too; this stops a parent hammering it.
@@ -95,6 +102,9 @@ class _AuthPageState extends ConsumerState<AuthPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.passwordWasReset) {
+      _notice = 'Password updated. Sign in with your new password.';
+    }
     final email = widget.email?.trim();
     if (email != null && email.isNotEmpty) {
       _email.text = email;
@@ -252,29 +262,15 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     }
   }
 
-  // Sends the reset email only; the reset flow itself is FT-015.
-  Future<void> _forgotPassword() async {
+  /// FT-015: its own screen, carrying over the email if there is one.
+  void _forgotPassword() {
     if (_busy) return;
-    final emailError = AuthValidators.email(_siEmail.text);
-    if (emailError != null) {
-      setState(() {
-        _errors[AuthField.email] =
-            'Enter your email above, then tap Forgot password.';
-        _notice = null;
-      });
-      return;
-    }
-    try {
-      await ref.read(authProvider.notifier).resetPassword(_siEmail.text.trim());
-      if (!mounted) return;
-      setState(() {
-        _errors.clear();
-        _notice =
-            'If there’s an account for that email, we’ve sent a reset link.';
-      });
-    } catch (_) {
-      if (mounted) _showFailure(AuthFailure.unknown);
-    }
+    final email = _siEmail.text.trim();
+    context.push(
+      email.isEmpty
+          ? AppRoutes.forgotPassword
+          : '${AppRoutes.forgotPassword}?email=${Uri.encodeComponent(email)}',
+    );
   }
 
   // ── Providers ──────────────────────────────────────────────────────────────

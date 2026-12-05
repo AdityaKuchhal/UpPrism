@@ -41,6 +41,11 @@ class AppConfig {
         defaultValue: '913713027107-7tngclt6mq59k3pn0pgu3ui9i94dtoln.apps.googleusercontent.com',
       );
 
+  /// Where the password reset email sends the parent back to (FT-015).
+  /// Registered as a URL scheme in Info.plist / AndroidManifest.xml, and
+  /// must be in Supabase's Redirect URLs for every project.
+  static const passwordResetRedirect = 'com.upprism.app://reset-password';
+
   static Environment get environment => Environment.current;
   static bool get isDevelopment => environment == Environment.development;
   static bool get isProduction => environment == Environment.production;

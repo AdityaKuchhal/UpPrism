@@ -56,6 +56,18 @@ class AuthFailure implements Exception {
         'for another.',
   );
 
+  /// The reset link was used already, expired, was opened on a different
+  /// device from the one that asked for it, or is just wrong.
+  static const resetLinkExpired = AuthFailure(
+    'A-08',
+    'This reset link has expired. Request a new one.',
+  );
+  static const samePassword = AuthFailure(
+    'C-01',
+    'Choose a password you haven’t used for this account before.',
+    field: AuthField.password,
+  );
+
   /// Google (or later Apple) said no, or its token didn't check out with
   /// Supabase. Cancelling is not a failure: that returns quietly (A-05).
   static const providerFailed = AuthFailure(
@@ -96,6 +108,10 @@ class AuthFailure implements Exception {
         code == 'email_exists' ||
         msg.contains('already registered')) {
       return accountMayExist;
+    }
+    if (code == 'same_password' ||
+        msg.contains('different from the old password')) {
+      return samePassword;
     }
     if (code == 'weak_password' || msg.contains('password should be')) {
       return const AuthFailure(
