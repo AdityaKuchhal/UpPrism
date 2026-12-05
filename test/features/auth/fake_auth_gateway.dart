@@ -15,6 +15,10 @@ class FakeAuthGateway implements AuthGateway {
   SignUpOutcome signUpOutcome = SignUpOutcome.needsVerification;
   AuthFailure? signUpFailure;
   AuthFailure? signInFailure;
+
+  /// Leave a sign-in hanging (to test the in-flight guard).
+  Completer<void>? pendingSignIn;
+  String? lastSignInEmail;
   AuthFailure? resendFailure;
 
   int googleCalls = 0;
@@ -57,6 +61,8 @@ class FakeAuthGateway implements AuthGateway {
   @override
   Future<void> signIn({required String email, required String password}) async {
     signInCalls++;
+    lastSignInEmail = email;
+    if (pendingSignIn != null) return pendingSignIn!.future;
     if (signInFailure != null) throw signInFailure!;
   }
 
