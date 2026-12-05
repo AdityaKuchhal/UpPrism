@@ -60,38 +60,58 @@ class _SplashPageState extends ConsumerState<SplashPage>
 
     return Scaffold(
       backgroundColor: scheme.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const Spacer(),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: AppSpacing.space5),
-              child: BrandLockup.stacked(),
-            ),
-            const Spacer(),
-            // Short progress bar near the bottom, as in the V2 deck.
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.space12),
-              child: SizedBox(
-                width: 96,
-                height: 4,
-                child: ClipRRect(
-                  borderRadius: AppRadius.pillRadius,
-                  child: AnimatedBuilder(
-                    animation: _progress,
-                    builder: (context, _) => LinearProgressIndicator(
-                      // Reduce motion: show a steady partial bar instead of
-                      // an animated fill.
-                      value: reduced ? 0.4 : _progress.value,
-                      minHeight: 4,
-                      backgroundColor: scheme.border,
-                      valueColor: AlwaysStoppedAnimation<Color>(scheme.primary),
+      // Soft primary glow behind the mark, as in the V2 deck.
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: const Alignment(0, -0.08),
+            radius: 0.75,
+            colors: [
+              scheme.primary.withValues(alpha: scheme.isDark ? 0.10 : 0.06),
+              scheme.background.withValues(alpha: 0),
+            ],
+          ),
+        ),
+        child: SafeArea(
+          // Full width so the lockup and progress bar centre on the screen,
+          // not on the column's own (lockup-wide) box.
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              children: [
+                const Spacer(),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: AppSpacing.space5),
+                  child: BrandLockup.stacked(),
+                ),
+                const Spacer(),
+                // Short progress bar near the bottom, as in the V2 deck.
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.space12),
+                  child: SizedBox(
+                    width: 96,
+                    height: 4,
+                    child: ClipRRect(
+                      borderRadius: AppRadius.pillRadius,
+                      child: AnimatedBuilder(
+                        animation: _progress,
+                        builder: (context, _) => LinearProgressIndicator(
+                          // Reduce motion: show a steady partial bar instead of
+                          // an animated fill.
+                          value: reduced ? 0.4 : _progress.value,
+                          minHeight: 4,
+                          backgroundColor: scheme.border,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            scheme.primary,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
