@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -26,14 +29,19 @@ import '../widgets/auth_layout.dart';
 /// Create account / Sign in (deck 2-5 and 2-7).
 ///
 /// FT-011 owns Create account and the unverified-email path out of Sign in
-/// (A-02 → code screen); FT-012 owns Continue with Google on both tabs.
-/// The rest of Sign in is FT-014 and Apple is FT-013; they keep their
-/// existing behaviour here, only restyled.
+/// (A-02 → code screen); FT-012 owns Continue with Google on both tabs and
+/// FT-014 the rest of Sign in. Apple is FT-013. Forgot password only sends
+/// the reset email here; the reset flow itself is FT-015.
 class AuthPage extends ConsumerStatefulWidget {
   final String? email;
   final bool initialIsSignUp;
 
   const AuthPage({super.key, this.email, this.initialIsSignUp = true});
+
+  /// Wrong passwords in a row before Sign in locks (A-01 → A-09). Supabase
+  /// rate-limits on the server too; this stops a parent hammering it.
+  static const maxSignInMisses = 5;
+  static const signInLockDuration = Duration(seconds: 30);
 
   @override
   ConsumerState<AuthPage> createState() => _AuthPageState();
@@ -57,6 +65,33 @@ class _AuthPageState extends ConsumerState<AuthPage> {
   final Map<AuthField, String> _errors = {};
   String? _notice;
 
+  // Sign in lockout (A-09).
+  int _signInMisses = 0;
+  int _signInLockedFor = 0;
+  Timer? _signInTicker;
+
+  bool get _signInLocked => _signInLockedFor > 0;
+
+  void _lockSignIn() {
+    _signInTicker?.cancel();
+    setState(() {
+      _signInLockedFor = AuthPage.signInLockDuration.inSeconds;
+      _errors.remove(AuthField.form);
+      _notice = null;
+    });
+    _signInTicker = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      setState(() {
+        _signInLockedFor--;
+        if (_signInLockedFor <= 0) {
+          _signInLockedFor = 0;
+          _signInMisses = 0;
+          t.cancel();
+        }
+      });
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -79,6 +114,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     ]) {
       c.dispose();
     }
+    _signInTicker?.cancel();
     super.dispose();
   }
 
@@ -163,7 +199,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
   // ── Sign in ────────────────────────────────────────────────────────────────
 
   Future<void> _signIn() async {
-    if (_busy) return;
+    if (_busy || _signInLocked) return;
     FocusScope.of(context).unfocus();
 
     final errors = <AuthField, String>{
@@ -185,6 +221,9 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       await ref
           .read(authGatewayProvider)
           .signIn(email: email, password: _siPassword.text);
+      _signInMisses = 0;
+      // Lets iOS / Android offer to save the email and password.
+      TextInput.finishAutofillContext();
       if (!mounted) return;
       await completeAuthHandoff(
         context,
@@ -192,7 +231,14 @@ class _AuthPageState extends ConsumerState<AuthPage> {
         event: const SigninCompleted(method: 'email'),
       );
     } on AuthFailure catch (f) {
+      // The code only: never the email or password.
+      debugPrint('Sign-in failed: ${f.code}');
       if (!mounted) return;
+      if (f == AuthFailure.wrongCredentials) {
+        _signInMisses++;
+        if (_signInMisses >= AuthPage.maxSignInMisses) return _lockSignIn();
+      }
+      if (f.code == AuthFailure.tooManyRequests.code) return _lockSignIn();
       if (f.code == AuthFailure.emailNotVerified.code) {
         // A-02: straight to the code screen, which sends a fresh code.
         context.go(
@@ -206,7 +252,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     }
   }
 
-  // FT-014 owns the real reset flow; this keeps today's behaviour.
+  // Sends the reset email only; the reset flow itself is FT-015.
   Future<void> _forgotPassword() async {
     if (_busy) return;
     final emailError = AuthValidators.email(_siEmail.text);
@@ -336,7 +382,9 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                                   isLoading: _busy,
                                   onPressed: _busy
                                       ? null
-                                      : (_isSignUp ? _createAccount : _signIn),
+                                      : _isSignUp
+                                      ? _createAccount
+                                      : (_signInLocked ? null : _signIn),
                                 ),
                                 const SizedBox(height: AppSpacing.space3),
                                 const _OrDivider(),
@@ -495,7 +543,10 @@ class _AuthPageState extends ConsumerState<AuthPage> {
   ];
 
   Widget _formMessage(AppColorScheme scheme) {
-    final error = _errors[AuthField.form];
+    final error = !_isSignUp && _signInLocked
+        ? '${AuthFailure.tooManySignInAttempts.message} '
+              '(${_mmss(_signInLockedFor)})'
+        : _errors[AuthField.form];
     final text = error ?? _notice;
     if (text == null) return const SizedBox.shrink();
     final color = error != null
@@ -530,6 +581,9 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       ),
     );
   }
+
+  static String _mmss(int seconds) =>
+      '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 
   Widget _switchToSignUp(AppColorScheme scheme) {
     final style = AppTypography.typeBody.copyWith(color: scheme.textSecondary);

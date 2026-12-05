@@ -43,6 +43,13 @@ class AuthFailure implements Exception {
     'A-09',
     'Too many tries for now. Please wait a few minutes and try again.',
   );
+
+  /// Sign in locked after repeated wrong passwords, or Supabase's own
+  /// limiter said no. Shown with a countdown.
+  static const tooManySignInAttempts = AuthFailure(
+    'A-09',
+    'Too many attempts. Please wait a little and try again.',
+  );
   static const tooManyEmails = AuthFailure(
     'A-09',
     'We’ve sent a few emails already. Please wait a moment before asking '
