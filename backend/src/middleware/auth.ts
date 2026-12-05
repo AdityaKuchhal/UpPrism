@@ -9,6 +9,13 @@ const UNAUTHENTICATED = {
   userMessage: 'Please sign in again.',
 } as const;
 
+// Security & Access A-02. The app sends these users to the code screen, so
+// this only bites if something calls the API directly.
+const EMAIL_NOT_VERIFIED = {
+  code: 'EMAIL_NOT_VERIFIED',
+  userMessage: 'Please verify your email before continuing.',
+} as const;
+
 /**
  * Verifies the Supabase JWT via the admin client's own `auth.getUser(token)`
  * call rather than hand-rolling local JWT signature verification. Preferred
@@ -22,6 +29,9 @@ const UNAUTHENTICATED = {
  * regardless of cause (missing header, malformed token, expired token,
  * Supabase-side verification failure) — never leaks which one, matching
  * FT-004's UnauthorizedError, which expects exactly this fixed message.
+ *
+ * A valid token for an account whose email isn't confirmed yet gets 403
+ * EMAIL_NOT_VERIFIED (FT-011). Google sign-ins come back confirmed.
  */
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   const header = req.header('Authorization');
@@ -36,6 +46,10 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     const { data, error } = await supabaseAdmin.auth.getUser(token);
     if (error || !data.user) {
       sendError(res, 401, { ...UNAUTHENTICATED, requestId: req.requestId });
+      return;
+    }
+    if (!data.user.email_confirmed_at) {
+      sendError(res, 403, { ...EMAIL_NOT_VERIFIED, requestId: req.requestId });
       return;
     }
     req.user = { id: data.user.id, email: data.user.email ?? undefined };

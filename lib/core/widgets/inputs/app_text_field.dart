@@ -7,10 +7,10 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
 
-/// A text field: minimum 56dp height (grows for large text scale, never
-/// clips), radius-md(12), theme `surface` fill, 1px theme `border`. Focus
-/// ring is a fixed 2px `#2563EB` across all four palettes (accessibility
-/// consistency, not palette-adaptive — see AppColors.focusRing).
+/// A text field (Frontend Spec v3 §6.2): minimum 56dp height (grows for
+/// large text scale, never clips), radius 16, theme `surface` fill, 1px
+/// `border-strong` outline, leading icon, type.body text. Focus is a 2px
+/// `primary` ring; errors switch the outline to the `error` token.
 ///
 /// - [label] renders persistently above the field (not placeholder-only)
 ///   — use [hint] for in-field placeholder text if you also want one.
@@ -42,6 +42,13 @@ class AppTextField extends ConsumerStatefulWidget {
   final ValueChanged<String>? onChanged;
   final IconData? prefixIcon;
   final bool enabled;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
+
+  /// Room kept visible around the field when it scrolls into view above
+  /// the keyboard. Make the bottom larger on a form's last field so the
+  /// submit button below it comes into view too.
+  final EdgeInsets scrollPadding;
 
   const AppTextField({
     super.key,
@@ -59,6 +66,9 @@ class AppTextField extends ConsumerStatefulWidget {
     this.onChanged,
     this.prefixIcon,
     this.enabled = true,
+    this.textInputAction,
+    this.onSubmitted,
+    this.scrollPadding = const EdgeInsets.all(20),
   });
 
   @override
@@ -70,6 +80,10 @@ class _AppTextFieldState extends ConsumerState<AppTextField> {
   late final FocusNode _focus = widget.focusNode ?? FocusNode();
   bool _focused = false;
 
+  // The show/hide toggle is tap-only: left in the focus order, keyboard
+  // "Next" from a password field would land on it instead of the next field.
+  final FocusNode _toggleFocus = FocusNode(skipTraversal: true);
+
   @override
   void initState() {
     super.initState();
@@ -79,6 +93,7 @@ class _AppTextFieldState extends ConsumerState<AppTextField> {
   @override
   void dispose() {
     if (widget.focusNode == null) _focus.dispose();
+    _toggleFocus.dispose();
     super.dispose();
   }
 
@@ -86,10 +101,14 @@ class _AppTextFieldState extends ConsumerState<AppTextField> {
   Widget build(BuildContext context) {
     final scheme = ref.watch(activeColorSchemeProvider);
     final hasError = widget.errorText != null && widget.errorText!.isNotEmpty;
+    final errorColor = AppColors.statusFor(
+      AppColors.error,
+      isDark: scheme.isDark,
+    );
 
     final borderColor = hasError
-        ? AppColors.error
-        : (_focused ? AppColors.focusRing : scheme.border);
+        ? errorColor
+        : (_focused ? scheme.primary : scheme.borderStrong);
     final borderWidth = _focused || hasError ? 2.0 : 1.0;
 
     return Column(
@@ -106,7 +125,7 @@ class _AppTextFieldState extends ConsumerState<AppTextField> {
           constraints: const BoxConstraints(minHeight: 56),
           decoration: BoxDecoration(
             color: widget.enabled ? scheme.surface : scheme.disabledFill,
-            borderRadius: AppRadius.mdRadius,
+            borderRadius: AppRadius.lgRadius,
             border: Border.all(color: borderColor, width: borderWidth),
           ),
           child: TextFormField(
@@ -118,28 +137,36 @@ class _AppTextFieldState extends ConsumerState<AppTextField> {
             validator: widget.validator,
             onChanged: widget.onChanged,
             autofillHints: widget.autofillHints,
-            style: AppTypography.bodyLg.copyWith(
+            textInputAction: widget.textInputAction,
+            onFieldSubmitted: widget.onSubmitted,
+            scrollPadding: widget.scrollPadding,
+            style: AppTypography.typeBody.copyWith(
               color: widget.enabled ? scheme.textPrimary : scheme.disabledText,
             ),
             decoration: InputDecoration(
               hintText: widget.hint,
-              hintStyle: AppTypography.bodyLg.copyWith(color: scheme.textMuted),
+              hintStyle: AppTypography.typeBody.copyWith(
+                color: scheme.textMuted,
+              ),
               prefixIcon: widget.prefixIcon != null
                   ? Icon(widget.prefixIcon, color: scheme.textMuted, size: 20)
                   : null,
               suffixIcon: widget.obscureText
                   ? IconButton(
+                      focusNode: _toggleFocus,
                       onPressed: () => setState(() => _obscured = !_obscured),
                       icon: Icon(
-                        _obscured ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                        _obscured
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
                         color: scheme.textMuted,
                         size: 20,
                       ),
                       tooltip: _obscured ? 'Show password' : 'Hide password',
                     )
                   : (hasError
-                      ? Icon(Icons.error_outline, color: AppColors.error, size: 20)
-                      : null),
+                        ? Icon(Icons.error_outline, color: errorColor, size: 20)
+                        : null),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.space4,
                 vertical: AppSpacing.space4,
@@ -157,21 +184,27 @@ class _AppTextFieldState extends ConsumerState<AppTextField> {
             ),
           ),
         ),
-        if (hasError || widget.helperText != null || widget.reserveHelperSpace) ...[
+        if (hasError ||
+            widget.helperText != null ||
+            widget.reserveHelperSpace) ...[
           const SizedBox(height: AppSpacing.space1),
-          SizedBox(
-            height: 18,
+          // Min height (not fixed) so a long message or 200% text wraps
+          // instead of clipping.
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 18),
             child: hasError
                 ? Text(
                     widget.errorText!,
-                    style: AppTypography.caption.copyWith(color: AppColors.error),
+                    style: AppTypography.caption.copyWith(color: errorColor),
                   )
                 : (widget.helperText != null
-                    ? Text(
-                        widget.helperText!,
-                        style: AppTypography.caption.copyWith(color: scheme.textMuted),
-                      )
-                    : null),
+                      ? Text(
+                          widget.helperText!,
+                          style: AppTypography.caption.copyWith(
+                            color: scheme.textMuted,
+                          ),
+                        )
+                      : null),
           ),
         ],
       ],
