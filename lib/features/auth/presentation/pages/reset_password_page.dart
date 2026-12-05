@@ -1,206 +1,212 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/router/app_routes.dart';
-import '../../../../core/services/supabase_service.dart';
 import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_typography.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/inputs/app_text_field.dart';
+import '../../data/auth_gateway.dart';
+import '../../domain/auth_failure.dart';
+import '../../domain/auth_validators.dart';
+import '../providers/password_recovery_provider.dart';
+import '../widgets/auth_step_scaffold.dart';
 
-/// Deep-link-only screen: reachable with NO session (that's the point of
-/// password recovery), and — per route_guards.dart's `neutral` set — never
-/// auto-redirected into or out of based on session state, so forging a
-/// query param after this path can't be used to jump into a guarded route.
+/// Set a new password (FT-015). Opened by the reset link from the email:
+/// [PasswordRecoveryNotifier] checks the link and the router keeps the
+/// parent here until they're done. Nothing about the link reaches this
+/// screen; it only sees whether the link was good.
 ///
-/// The recovery `code` query param is Supabase's own opaque token, never a
-/// user/child id — this screen only ever learns *which* user it is after
-/// [GoTrueClient.exchangeCodeForSession] succeeds, never before. This is
-/// the whole point of the "don't trust a raw route parameter as identity"
-/// rule in FT-003.
-///
-/// NOTE: no native deep-link delivery exists yet in this app (no URL
-/// scheme registered, no incoming-link listener) — see FT-003's report.
-/// This screen is correct and ready for when that's wired up, but can't be
-/// exercised end-to-end via a real emailed link today; it's exercised here
-/// by opening `/reset-password?code=...` directly.
+/// On save every session is signed out, and the parent signs in again with
+/// the new password.
 class ResetPasswordPage extends ConsumerStatefulWidget {
-  final String? code;
-
-  const ResetPasswordPage({super.key, this.code});
+  const ResetPasswordPage({super.key});
 
   @override
   ConsumerState<ResetPasswordPage> createState() => _ResetPasswordPageState();
 }
 
-enum _Stage { exchanging, invalid, ready, submitting, done }
-
 class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
-  _Stage _stage = _Stage.exchanging;
-  String? _error;
-  final _passwordController = TextEditingController();
-  final _formKey = GlobalKey<FormState>();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
 
-  @override
-  void initState() {
-    super.initState();
-    _exchange();
-  }
+  bool _saving = false;
+  final Map<AuthField, String> _errors = {};
 
   @override
   void dispose() {
-    _passwordController.dispose();
+    _password.dispose();
+    _confirm.dispose();
     super.dispose();
   }
 
-  Future<void> _exchange() async {
-    final code = widget.code;
-    if (code == null || code.isEmpty) {
-      setState(() => _stage = _Stage.invalid);
-      return;
-    }
+  Future<void> _save() async {
+    if (_saving) return;
+    FocusScope.of(context).unfocus();
+    final errors = <AuthField, String>{
+      if (AuthValidators.newPassword(_password.text) case final e?)
+        AuthField.password: e,
+      if (AuthValidators.confirmPassword(_confirm.text, _password.text)
+          case final e?)
+        AuthField.confirmPassword: e,
+    };
+    setState(() {
+      _errors
+        ..clear()
+        ..addAll(errors);
+    });
+    if (errors.isNotEmpty) return;
+
+    setState(() => _saving = true);
     try {
-      await SupabaseService.auth.exchangeCodeForSession(code);
-      if (mounted) setState(() => _stage = _Stage.ready);
-    } catch (_) {
-      if (mounted) setState(() => _stage = _Stage.invalid);
+      await ref
+          .read(authGatewayProvider)
+          .updatePassword(password: _password.text);
+      // Lets the password manager update its saved entry.
+      TextInput.finishAutofillContext();
+      if (!mounted) return;
+      ref.read(passwordRecoveryProvider.notifier).finish();
+      context.go('${AppRoutes.signIn}?reset=done');
+    } on AuthFailure catch (f) {
+      debugPrint('Password update failed: ${f.code}');
+      if (!mounted) return;
+      if (f == AuthFailure.resetLinkExpired) {
+        ref.read(passwordRecoveryProvider.notifier).expired();
+        return;
+      }
+      setState(() => _errors[f.field] = f.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() => _stage = _Stage.submitting);
-    try {
-      await SupabaseService.auth.updateUser(
-        UserAttributes(password: _passwordController.text),
-      );
-      // Sign out the temporary recovery session — the user must sign in
-      // fresh with the new password, rather than this deep link silently
-      // leaving them authenticated in the app.
-      await SupabaseService.auth.signOut();
-      if (mounted) setState(() => _stage = _Stage.done);
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _stage = _Stage.ready;
-          _error = 'Could not update password. Try the reset link again.';
-        });
-      }
+  Future<void> _cancel() async {
+    await ref.read(authGatewayProvider).cancelPasswordReset();
+    if (!mounted) return;
+    ref.read(passwordRecoveryProvider.notifier).finish();
+    context.go(AppRoutes.signIn);
+  }
+
+  void _requestNewLink() {
+    ref.read(passwordRecoveryProvider.notifier).finish();
+    context.go(AppRoutes.forgotPassword);
+  }
+
+  void _backToSignIn() {
+    ref.read(passwordRecoveryProvider.notifier).finish();
+    context.go(AppRoutes.signIn);
+  }
+
+  void _clearError(AuthField field) {
+    if (_errors.containsKey(field) || _errors.containsKey(AuthField.form)) {
+      setState(() {
+        _errors.remove(field);
+        _errors.remove(AuthField.form);
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = ref.watch(activeColorSchemeProvider);
+    final recovery = ref.watch(passwordRecoveryProvider);
+    return switch (recovery) {
+      PasswordRecovery.checking => _checking(),
+      PasswordRecovery.ready => _form(),
+      PasswordRecovery.failed || PasswordRecovery.none => _expired(),
+    };
+  }
 
-    return Scaffold(
-      backgroundColor: scheme.background,
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.space6),
-            child: _buildBody(scheme),
-          ),
+  Widget _checking() {
+    return const AuthStepScaffold(
+      icon: Icons.lock_reset_rounded,
+      title: 'Checking your link',
+      body: Text('One moment…'),
+      below: [
+        SizedBox(height: AppSpacing.space6),
+        Center(child: CircularProgressIndicator()),
+      ],
+    );
+  }
+
+  Widget _form() {
+    return AuthStepScaffold(
+      icon: Icons.lock_reset_rounded,
+      title: 'Set a new password',
+      body: const Text(
+        'Choose a new password for your account. You’ll sign in with it '
+        'next, on this phone and any other.',
+      ),
+      card: AutofillGroup(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppTextField(
+              key: const ValueKey('reset-password'),
+              controller: _password,
+              hint: 'New password',
+              helperText:
+                  'At least ${AuthValidators.minPasswordLength} characters',
+              prefixIcon: Icons.lock_outline_rounded,
+              obscureText: true,
+              autofillHints: const [AutofillHints.newPassword],
+              textInputAction: TextInputAction.next,
+              errorText: _errors[AuthField.password],
+              onChanged: (_) => _clearError(AuthField.password),
+            ),
+            const SizedBox(height: AppSpacing.space2 + 2),
+            AppTextField(
+              key: const ValueKey('reset-confirm'),
+              controller: _confirm,
+              hint: 'Confirm new password',
+              prefixIcon: Icons.lock_outline_rounded,
+              obscureText: true,
+              autofillHints: const [AutofillHints.newPassword],
+              textInputAction: TextInputAction.done,
+              errorText: _errors[AuthField.confirmPassword],
+              onChanged: (_) => _clearError(AuthField.confirmPassword),
+              onSubmitted: (_) => _save(),
+            ),
+            const SizedBox(height: AppSpacing.space3),
+            if (_errors[AuthField.form] case final message?) ...[
+              AuthFormMessage(message),
+              const SizedBox(height: AppSpacing.space3),
+            ],
+            AppButton.primary(
+              label: 'Save new password',
+              isLoading: _saving,
+              onPressed: _saving ? null : _save,
+            ),
+          ],
         ),
+      ),
+      footer: AppButton.tertiary(
+        label: 'Back to sign in',
+        onPressed: _saving ? null : _cancel,
       ),
     );
   }
 
-  Widget _buildBody(AppColorScheme scheme) {
-    switch (_stage) {
-      case _Stage.exchanging:
-        return const Center(child: CircularProgressIndicator());
-
-      case _Stage.invalid:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.link_off, size: 44, color: scheme.textMuted),
-            const SizedBox(height: AppSpacing.space4),
-            Text(
-              'This reset link is invalid or has expired',
-              textAlign: TextAlign.center,
-              style: AppTypography.h3.copyWith(color: scheme.textPrimary),
-            ),
-            const SizedBox(height: AppSpacing.space2),
-            Text(
-              'Request a new password reset from the sign-in screen.',
-              textAlign: TextAlign.center,
-              style: AppTypography.body.copyWith(color: scheme.textSecondary),
-            ),
-            const SizedBox(height: AppSpacing.space6),
-            AppButton.primary(
-              label: 'Back to sign in',
-              onPressed: () => context.go(AppRoutes.signIn),
-              expand: false,
-            ),
-          ],
-        );
-
-      case _Stage.ready:
-      case _Stage.submitting:
-        return Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Set a new password',
-                textAlign: TextAlign.center,
-                style: AppTypography.h3.copyWith(color: scheme.textPrimary),
-              ),
-              const SizedBox(height: AppSpacing.space5),
-              AppTextField(
-                label: 'New password',
-                hint: 'At least 8 characters',
-                obscureText: true,
-                autofillHints: const [AutofillHints.newPassword],
-                errorText: _error,
-                validator: (v) => (v == null || v.length < 8)
-                    ? 'Password must be at least 8 characters'
-                    : null,
-                controller: _passwordController,
-              ),
-              const SizedBox(height: AppSpacing.space5),
-              AppButton.primary(
-                label: 'Update password',
-                isLoading: _stage == _Stage.submitting,
-                onPressed: _stage == _Stage.submitting ? null : _submit,
-              ),
-            ],
-          ),
-        );
-
-      case _Stage.done:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.check_circle_outline, size: 44, color: scheme.primary),
-            const SizedBox(height: AppSpacing.space4),
-            Text(
-              'Password updated',
-              textAlign: TextAlign.center,
-              style: AppTypography.h3.copyWith(color: scheme.textPrimary),
-            ),
-            const SizedBox(height: AppSpacing.space2),
-            Text(
-              'Sign in with your new password.',
-              textAlign: TextAlign.center,
-              style: AppTypography.body.copyWith(color: scheme.textSecondary),
-            ),
-            const SizedBox(height: AppSpacing.space6),
-            AppButton.primary(
-              label: 'Back to sign in',
-              onPressed: () => context.go(AppRoutes.signIn),
-              expand: false,
-            ),
-          ],
-        );
-    }
+  /// A-08, with the way out: a new link, or sign in after all.
+  Widget _expired() {
+    return AuthStepScaffold(
+      icon: Icons.link_off_rounded,
+      title: 'Link expired',
+      body: Text(
+        '${AuthFailure.resetLinkExpired.message} Reset links work once, '
+        'and only on the phone you asked for them on.',
+      ),
+      below: [
+        const SizedBox(height: AppSpacing.space6),
+        AppButton.primary(
+          label: 'Request a new link',
+          onPressed: _requestNewLink,
+        ),
+      ],
+      footer: AppButton.tertiary(
+        label: 'Back to sign in',
+        onPressed: _backToSignIn,
+      ),
+    );
   }
 }

@@ -74,6 +74,42 @@ class FakeAuthGateway implements AuthGateway {
     return googleOutcome;
   }
 
+  int resetEmailCalls = 0;
+  String? lastResetEmail;
+  AuthFailure? resetEmailFailure;
+
+  final List<Uri> openedResetLinks = [];
+  AuthFailure? resetLinkFailure;
+
+  int updatePasswordCalls = 0;
+  String? lastNewPassword;
+  AuthFailure? updatePasswordFailure;
+
+  int cancelResetCalls = 0;
+
+  @override
+  Future<void> sendPasswordReset({required String email}) async {
+    resetEmailCalls++;
+    lastResetEmail = email;
+    if (resetEmailFailure != null) throw resetEmailFailure!;
+  }
+
+  @override
+  Future<void> openResetLink(Uri link) async {
+    openedResetLinks.add(link);
+    if (resetLinkFailure != null) throw resetLinkFailure!;
+  }
+
+  @override
+  Future<void> updatePassword({required String password}) async {
+    updatePasswordCalls++;
+    lastNewPassword = password;
+    if (updatePasswordFailure != null) throw updatePasswordFailure!;
+  }
+
+  @override
+  Future<void> cancelPasswordReset() async => cancelResetCalls++;
+
   @override
   String? get currentUserId => 'user-1';
 }

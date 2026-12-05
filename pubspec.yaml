@@ -39,6 +39,8 @@ dependencies:
   firebase_auth: ^6.0.2
   google_sign_in: ^7.2.0
   crypto: ^3.0.6
+  app_links: ^7.2.2
+  url_launcher: ^6.3.2
   
   # Media & Camera
   camera: ^0.12.2
