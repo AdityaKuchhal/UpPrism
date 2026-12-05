@@ -1,325 +1,293 @@
-import 'dart:math' as math;
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/glass_components.dart';
-import '../../../../core/theme/theme_provider.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/config/app_config.dart';
-import '../../../../core/constants/app_constants.dart';
 import '../../../../core/monitoring/analytics_event.dart';
 import '../../../../core/monitoring/analytics_service.dart';
 import '../../../../core/router/app_routes.dart';
-import '../../../../core/services/navigation_service.dart';
 import '../../../../core/services/supabase_service.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_motion.dart';
+import '../../../../core/theme/app_radius.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/brand/brand_lockup.dart';
+import '../../../../core/widgets/buttons/app_button.dart';
+import '../../../../core/widgets/cards/raised_surface.dart';
+import '../../../../core/widgets/inputs/app_text_field.dart';
 import '../../../onboarding/presentation/widgets/debug_intro_reset_button.dart';
+import '../../data/auth_gateway.dart';
+import '../../domain/auth_failure.dart';
+import '../../domain/auth_validators.dart';
+import '../auth_handoff.dart';
 import '../providers/auth_provider.dart';
+import '../widgets/auth_layout.dart';
 
-// ─────────────────────────────────────────────────────────────────────────────
-// AuthPage — unified Sign Up / Sign In screen
-// Default tab: Sign Up (initialIsSignUp: true)
-// ─────────────────────────────────────────────────────────────────────────────
-
+/// Create account / Sign in (deck 2-5 and 2-7).
+///
+/// FT-011 owns Create account and the unverified-email path out of Sign in
+/// (A-02 → code screen). The rest of Sign in, Google and Apple are FT-014;
+/// they keep their existing behaviour here, only restyled.
 class AuthPage extends ConsumerStatefulWidget {
   final String? email;
   final bool initialIsSignUp;
 
-  const AuthPage({
-    super.key,
-    this.email,
-    this.initialIsSignUp = true,
-  });
+  const AuthPage({super.key, this.email, this.initialIsSignUp = true});
 
   @override
   ConsumerState<AuthPage> createState() => _AuthPageState();
 }
 
-class _AuthPageState extends ConsumerState<AuthPage>
-    with TickerProviderStateMixin {
-  // ── Form keys ────────────────────────────────────────────────────────────
-  final _signUpFormKey = GlobalKey<FormState>();
-  final _signInFormKey = GlobalKey<FormState>();
+class _AuthPageState extends ConsumerState<AuthPage> {
+  late bool _isSignUp = widget.initialIsSignUp;
+  bool _busy = false;
 
-  // ── Sign-up controllers ───────────────────────────────────────────────────
-  final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _confirmController = TextEditingController();
+  // Create account
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
 
-  // ── Sign-in controllers ───────────────────────────────────────────────────
-  final _siEmailController = TextEditingController();
-  final _siPasswordController = TextEditingController();
+  // Sign in
+  final _siEmail = TextEditingController();
+  final _siPassword = TextEditingController();
 
-  // ── UI state ─────────────────────────────────────────────────────────────
-  bool _isSignUp = true;
-  bool _isLoading = false;
-
-  // ── Animation controllers ─────────────────────────────────────────────────
-  late final AnimationController _bgCtrl;
-  late final AnimationController _shakeCtrl;
-  late final AnimationController _entryCtrl;
-  late final Animation<double> _shakeAnim;
+  /// Inline errors, keyed by field. [AuthField.form] shows above the button.
+  final Map<AuthField, String> _errors = {};
+  String? _notice;
 
   @override
   void initState() {
     super.initState();
-    _isSignUp = widget.initialIsSignUp;
-
-    _bgCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 8),
-    )..repeat(reverse: true);
-
-    _shakeCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 400),
-    );
-    _shakeAnim = Tween<double>(begin: 0.0, end: 1.0).animate(_shakeCtrl);
-
-    _entryCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 600),
-    );
-
-    if (widget.email != null && widget.email!.isNotEmpty) {
-      _emailController.text = widget.email!;
-      _siEmailController.text = widget.email!;
+    final email = widget.email?.trim();
+    if (email != null && email.isNotEmpty) {
+      _email.text = email;
+      _siEmail.text = email;
     }
-
-    WidgetsBinding.instance.addPostFrameCallback((_) => _entryCtrl.forward());
   }
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
-    _confirmController.dispose();
-    _siEmailController.dispose();
-    _siPasswordController.dispose();
-    _bgCtrl.dispose();
-    _shakeCtrl.dispose();
-    _entryCtrl.dispose();
+    for (final c in [
+      _name,
+      _email,
+      _password,
+      _confirm,
+      _siEmail,
+      _siPassword,
+    ]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
   void _setTab(bool isSignUp) {
-    if (_isSignUp == isSignUp) return;
-    setState(() => _isSignUp = isSignUp);
-    _entryCtrl.forward(from: 0);
+    if (_isSignUp == isSignUp || _busy) return;
+    setState(() {
+      _isSignUp = isSignUp;
+      _errors.clear();
+      _notice = null;
+    });
   }
 
-  // ── Sign Up — Supabase logic untouched ────────────────────────────────────
-  Future<void> _handleSignUp() async {
-    if (!_signUpFormKey.currentState!.validate()) {
-      _shakeCtrl.forward(from: 0);
-      return;
+  /// Editing a field clears its own error (and any form-level one).
+  void _clearError(AuthField field) {
+    if (_errors.containsKey(field) || _errors.containsKey(AuthField.form)) {
+      setState(() {
+        _errors.remove(field);
+        _errors.remove(AuthField.form);
+      });
     }
-    setState(() => _isLoading = true);
+  }
+
+  void _showFailure(AuthFailure f) {
+    setState(() {
+      _errors[f.field] = f.message;
+      _notice = null;
+    });
+  }
+
+  // ── Create account ─────────────────────────────────────────────────────────
+
+  Future<void> _createAccount() async {
+    // In-flight guard: a second tap can't start a second sign-up.
+    if (_busy) return;
+    FocusScope.of(context).unfocus();
+
+    final errors = <AuthField, String>{
+      if (AuthValidators.name(_name.text) case final e?) AuthField.name: e,
+      if (AuthValidators.email(_email.text) case final e?) AuthField.email: e,
+      if (AuthValidators.newPassword(_password.text) case final e?)
+        AuthField.password: e,
+      if (AuthValidators.confirmPassword(_confirm.text, _password.text)
+          case final e?)
+        AuthField.confirmPassword: e,
+    };
+    setState(() {
+      _errors
+        ..clear()
+        ..addAll(errors);
+      _notice = null;
+    });
+    if (errors.isNotEmpty) return;
+
+    setState(() => _busy = true);
     ref.read(analyticsServiceProvider).capture(const SignupStarted());
+    final email = _email.text.trim();
     try {
-      await ref.read(authProvider.notifier).signUp(
-            email: _emailController.text.trim(),
-            password: _passwordController.text,
-            fullName: _nameController.text.trim(),
-          );
-
-      if (mounted) {
-        // Check if user is immediately authenticated
-        // (email confirmation is disabled in Supabase)
-        final user = SupabaseService.currentUser;
-        if (user != null && user.emailConfirmedAt != null) {
-          // Confirmed immediately (no OTP step) — this is the actual
-          // completion moment for this path. The OTP-required path's
-          // completion is wired at email_verification_page.dart's
-          // successful _verifyOTP() instead, not here.
-          ref.read(analyticsServiceProvider).capture(const SignupCompleted(method: 'email'));
-          ref.read(analyticsServiceProvider).identify(user.id);
-          // User is confirmed — load their child (if any) for theme/state,
-          // then go to /home; route_guards.dart redirects to the right
-          // onboarding step if one isn't finished yet.
-          await NavigationService.loadActiveChildIfAny(ref);
-          if (mounted) context.go(AppRoutes.home); // ignore: use_build_context_synchronously
-        } else {
-          // User needs email confirmation
-          context.go(
-            '/verify-email?email=${Uri.encodeComponent(
-              _emailController.text.trim())}',
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        _shakeCtrl.forward(from: 0);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(ref.read(authProvider).error ?? e.toString()),
-          backgroundColor: AppColors.error,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        ));
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  // ── Sign In — Supabase logic untouched ────────────────────────────────────
-  Future<void> _signIn() async {
-    if (!_signInFormKey.currentState!.validate()) {
-      _shakeCtrl.forward(from: 0);
-      return;
-    }
-    setState(() => _isLoading = true);
-    try {
-      await ref.read(authProvider.notifier).signIn(
-            email: _siEmailController.text.trim(),
-            password: _siPasswordController.text,
-          );
+      final outcome = await ref
+          .read(authGatewayProvider)
+          .signUp(name: _name.text, email: email, password: _password.text);
       if (!mounted) return;
-      ref.read(analyticsServiceProvider).capture(const SigninCompleted(method: 'email'));
-      final user = SupabaseService.currentUser;
-      if (user != null) {
-        ref.read(analyticsServiceProvider).identify(user.id);
+      switch (outcome) {
+        case SignUpOutcome.needsVerification:
+          context.go(
+            '${AppRoutes.verifyEmail}?email=${Uri.encodeComponent(email)}',
+          );
+        case SignUpOutcome.signedIn:
+          // Confirmations are off in this environment: no code step.
+          await completeAuthHandoff(
+            context,
+            ref,
+            event: const SignupCompleted(method: 'email'),
+          );
       }
-      await NavigationService.loadActiveChildIfAny(ref);
-      if (mounted) context.go(AppRoutes.home);
-    } catch (e) {
-      if (mounted) {
-        _shakeCtrl.forward(from: 0);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(ref.read(authProvider).error ?? e.toString()),
-          backgroundColor: AppColors.error,
-        ));
-      }
+    } on AuthFailure catch (f) {
+      if (mounted) _showFailure(f);
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  // ── Forgot Password — logic untouched ─────────────────────────────────────
-  Future<void> _forgotPassword() async {
-    final email = _siEmailController.text.trim();
-    if (email.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter your email above first')),
+  // ── Sign in ────────────────────────────────────────────────────────────────
+
+  Future<void> _signIn() async {
+    if (_busy) return;
+    FocusScope.of(context).unfocus();
+
+    final errors = <AuthField, String>{
+      if (AuthValidators.email(_siEmail.text) case final e?) AuthField.email: e,
+      if (AuthValidators.existingPassword(_siPassword.text) case final e?)
+        AuthField.password: e,
+    };
+    setState(() {
+      _errors
+        ..clear()
+        ..addAll(errors);
+      _notice = null;
+    });
+    if (errors.isNotEmpty) return;
+
+    setState(() => _busy = true);
+    final email = _siEmail.text.trim();
+    try {
+      await ref
+          .read(authGatewayProvider)
+          .signIn(email: email, password: _siPassword.text);
+      if (!mounted) return;
+      await completeAuthHandoff(
+        context,
+        ref,
+        event: const SigninCompleted(method: 'email'),
       );
+    } on AuthFailure catch (f) {
+      if (!mounted) return;
+      if (f.code == AuthFailure.emailNotVerified.code) {
+        // A-02: straight to the code screen, which sends a fresh code.
+        context.go(
+          '${AppRoutes.verifyEmail}?email=${Uri.encodeComponent(email)}&resend=1',
+        );
+        return;
+      }
+      _showFailure(f);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  // FT-014 owns the real reset flow; this keeps today's behaviour.
+  Future<void> _forgotPassword() async {
+    if (_busy) return;
+    final emailError = AuthValidators.email(_siEmail.text);
+    if (emailError != null) {
+      setState(() {
+        _errors[AuthField.email] =
+            'Enter your email above, then tap Forgot password.';
+        _notice = null;
+      });
       return;
     }
     try {
-      await ref.read(authProvider.notifier).resetPassword(email);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Password reset email sent')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
-        );
-      }
+      await ref.read(authProvider.notifier).resetPassword(_siEmail.text.trim());
+      if (!mounted) return;
+      setState(() {
+        _errors.clear();
+        _notice =
+            'If there’s an account for that email, we’ve sent a reset link.';
+      });
+    } catch (_) {
+      if (mounted) _showFailure(AuthFailure.unknown);
     }
   }
 
-  // ── Google Sign-In handler ────────────────────────────────────────────────
-  Future<void> _handleGoogleSignIn() async {
-    setState(() => _isLoading = true);
+  // ── Providers (FT-014) ─────────────────────────────────────────────────────
+
+  Future<void> _googleSignIn() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _errors.clear();
+      _notice = null;
+    });
     try {
-      final GoogleSignIn googleSignIn = GoogleSignIn(
+      final googleSignIn = GoogleSignIn(
         clientId: AppConfig.googleIosClientId,
         serverClientId: AppConfig.googleWebClientId,
         scopes: ['email', 'profile'],
       );
+      final googleUser = await googleSignIn.signIn();
+      if (googleUser == null) return; // cancelled
 
-      final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
-
-      if (googleUser == null) {
-        // User cancelled
-        setState(() => _isLoading = false);
-        return;
-      }
-
-      final GoogleSignInAuthentication googleAuth =
-          await googleUser.authentication;
-
+      final googleAuth = await googleUser.authentication;
       await SupabaseService.client.auth.signInWithIdToken(
         provider: OAuthProvider.google,
         idToken: googleAuth.idToken!,
         accessToken: googleAuth.accessToken,
       );
-
       if (!mounted) return;
-      // Supabase's signInWithIdToken() both signs up a new user and signs
-      // in a returning one — there's no separate "was this a new account"
-      // signal available here to distinguish signup vs signin, so this is
-      // recorded as signin_completed either way (a reasonable
-      // simplification, flagged rather than silently picked).
-      ref.read(analyticsServiceProvider).capture(const SigninCompleted(method: 'google'));
-      final user = SupabaseService.currentUser;
-      if (user != null) {
-        ref.read(analyticsServiceProvider).identify(user.id);
-      }
-      await NavigationService.loadActiveChildIfAny(ref);
-      if (mounted) context.go(AppRoutes.home);
-    } catch (e) {
+      // signInWithIdToken covers both new and returning users and doesn't
+      // say which, so this is always recorded as a sign-in.
+      await completeAuthHandoff(
+        context,
+        ref,
+        event: const SigninCompleted(method: 'google'),
+      );
+    } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Google Sign-In failed. Please try again.'),
-            backgroundColor: AppColors.error,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16)),
+        _showFailure(
+          const AuthFailure(
+            'G-00',
+            'Google sign-in didn’t work. Please try again.',
           ),
         );
       }
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  // ── Apple Sign-In handler ─────────────────────────────────────────────────
-  Future<void> _handleAppleSignIn() async {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Apple Sign-In coming soon'),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16)),
-      ),
-    );
+  void _appleSignIn() {
+    setState(() {
+      _errors.clear();
+      _notice = 'Sign in with Apple is coming soon.';
+    });
   }
 
-  // ── Field stagger helper ──────────────────────────────────────────────────
-  Widget _fieldWrap(int i, Widget child) {
-    const stagger = 50.0 / 600.0;
-    const dur = 320.0 / 600.0;
-    final start = (i * stagger).clamp(0.0, 1.0);
-    final end = (start + dur).clamp(0.0, 1.0);
-    return AnimatedBuilder(
-      animation: _entryCtrl,
-      builder: (_, __) {
-        final t = CurvedAnimation(
-          parent: _entryCtrl,
-          curve: Interval(start, end, curve: Curves.easeOut),
-        ).value;
-        return Transform.translate(
-          offset: Offset(0, 18 * (1 - t)),
-          child: Opacity(opacity: t.clamp(0.0, 1.0), child: child),
-        );
-      },
-    );
-  }
-
-  // ─────────────────────────────────────────────────────────────────────────
-  // BUILD
-  // ─────────────────────────────────────────────────────────────────────────
+  // ── UI ─────────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -327,594 +295,550 @@ class _AuthPageState extends ConsumerState<AuthPage>
 
     return Scaffold(
       backgroundColor: scheme.background,
-      body: Stack(
-        children: [
-          // ── Animated gradient background ──────────────────────────────────
-          AnimatedBuilder(
-            animation: _bgCtrl,
-            builder: (_, __) {
-              final t = _bgCtrl.value;
-              return Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color.lerp(scheme.background,
-                          scheme.primary.withValues(alpha: 0.12), t)!,
-                      Color.lerp(scheme.primary.withValues(alpha: 0.12),
-                          scheme.accent.withValues(alpha: 0.08), t)!,
-                      Color.lerp(scheme.accent.withValues(alpha: 0.08),
-                          scheme.background, 1 - t)!,
-                      scheme.background,
-                    ],
-                    stops: const [0.0, 0.35, 0.65, 1.0],
-                  ),
-                ),
-              );
-            },
-          ),
-
-          // ── Content ───────────────────────────────────────────────────────
-          SafeArea(
-            child: SingleChildScrollView(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
-              child: Column(
-                children: [
-                  _buildLogo(scheme),
-                  const SizedBox(height: 32),
-                  // Shake wrapper around the glass card
-                  AnimatedBuilder(
-                    animation: _shakeAnim,
-                    builder: (_, child) => Transform.translate(
-                      offset: Offset(
-                        6 * math.sin(_shakeAnim.value * math.pi * 5),
-                        0,
-                      ),
-                      child: child,
-                    ),
-                    child: _buildCard(scheme),
-                  ),
-                  // Debug builds only: renders nothing in release.
-                  const DebugIntroResetButton(),
-                  const SizedBox(height: 40),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ── Logo + wordmark ────────────────────────────────────────────────────────
-  Widget _buildLogo(AppColorScheme scheme) {
-    return Column(
-      children: [
-        SizedBox(
-          width: 48,
-          height: 48,
+      body: AuthBackground(
+        child: SafeArea(
           child: Stack(
-            alignment: Alignment.center,
             children: [
-              for (int i = 0; i < 6; i++)
-                Transform.translate(
-                  offset: Offset(
-                    12 * math.cos((i * 60 - 90) * math.pi / 180),
-                    12 * math.sin((i * 60 - 90) * math.pi / 180),
-                  ),
-                  child: Container(
-                    width: 14,
-                    height: 14,
-                    decoration: BoxDecoration(
-                      color: scheme.primary.withValues(alpha: 0.85),
-                      shape: BoxShape.circle,
+              SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.space5,
+                  AppSpacing.space2,
+                  AppSpacing.space5,
+                  AppSpacing.space3,
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Center(child: BrandLockup.compact()),
+                        const SizedBox(height: AppSpacing.space4),
+                        AuthCard(
+                          padding: const EdgeInsets.all(AppSpacing.space4),
+                          child: AutofillGroup(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _AuthTabs(
+                                  isSignUp: _isSignUp,
+                                  onChanged: _setTab,
+                                ),
+                                const SizedBox(height: AppSpacing.space3),
+                                _TabSwitch(
+                                  isSignUp: _isSignUp,
+                                  slide: true,
+                                  child: Column(
+                                    key: ValueKey(_isSignUp),
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: _isSignUp
+                                        ? _signUpFields()
+                                        : _signInFields(),
+                                  ),
+                                ),
+                                _formMessage(scheme),
+                                AppButton.primary(
+                                  label: _isSignUp
+                                      ? 'Create account'
+                                      : 'Sign in',
+                                  isLoading: _busy,
+                                  onPressed: _busy
+                                      ? null
+                                      : (_isSignUp ? _createAccount : _signIn),
+                                ),
+                                const SizedBox(height: AppSpacing.space3),
+                                const _OrDivider(),
+                                const SizedBox(height: AppSpacing.space3),
+                                AppButton.secondary(
+                                  label: 'Continue with Google',
+                                  onPressed: _busy ? null : _googleSignIn,
+                                ),
+                                const SizedBox(height: AppSpacing.space3),
+                                _AppleButton(
+                                  onPressed: _busy ? null : _appleSignIn,
+                                ),
+                                _TabSwitch(
+                                  isSignUp: _isSignUp,
+                                  child: _isSignUp
+                                      ? const SizedBox(
+                                          key: ValueKey(true),
+                                          width: double.infinity,
+                                        )
+                                      : Padding(
+                                          key: const ValueKey(false),
+                                          padding: const EdgeInsets.only(
+                                            top: AppSpacing.space1,
+                                          ),
+                                          child: _switchToSignUp(scheme),
+                                        ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        _TabSwitch(
+                          isSignUp: _isSignUp,
+                          child: _isSignUp
+                              ? const Padding(
+                                  key: ValueKey(true),
+                                  padding: EdgeInsets.only(
+                                    top: AppSpacing.space3,
+                                  ),
+                                  child: _LegalLine(),
+                                )
+                              : const SizedBox(
+                                  key: ValueKey(false),
+                                  width: double.infinity,
+                                ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: scheme.accent,
-                  shape: BoxShape.circle,
-                ),
+              ),
+              // Debug builds only; kept out of the flow so it doesn't
+              // push the screen into scrolling.
+              const Positioned(
+                top: 0,
+                right: AppSpacing.space1,
+                child: DebugIntroResetButton(compact: true),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 10),
-        Text(
-          AppConstants.appName,
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            color: scheme.textPrimary,
-            letterSpacing: 0.8,
-          ),
+      ),
+    );
+  }
+
+  List<Widget> _signUpFields() => [
+    AppTextField(
+      key: const ValueKey('signup-name'),
+      controller: _name,
+      hint: 'Your name',
+      prefixIcon: Icons.person_outline_rounded,
+      keyboardType: TextInputType.name,
+      autofillHints: const [AutofillHints.name],
+      textInputAction: TextInputAction.next,
+      errorText: _errors[AuthField.name],
+      onChanged: (_) => _clearError(AuthField.name),
+    ),
+    const SizedBox(height: AppSpacing.space2 + 2),
+    AppTextField(
+      key: const ValueKey('signup-email'),
+      controller: _email,
+      hint: 'Email address',
+      prefixIcon: Icons.mail_outline_rounded,
+      keyboardType: TextInputType.emailAddress,
+      autofillHints: const [AutofillHints.email],
+      textInputAction: TextInputAction.next,
+      errorText: _errors[AuthField.email],
+      onChanged: (_) => _clearError(AuthField.email),
+    ),
+    const SizedBox(height: AppSpacing.space2 + 2),
+    AppTextField(
+      key: const ValueKey('signup-password'),
+      controller: _password,
+      hint: 'Password',
+      prefixIcon: Icons.lock_outline_rounded,
+      obscureText: true,
+      autofillHints: const [AutofillHints.newPassword],
+      textInputAction: TextInputAction.next,
+      errorText: _errors[AuthField.password],
+      onChanged: (_) => _clearError(AuthField.password),
+    ),
+    const SizedBox(height: AppSpacing.space2 + 2),
+    AppTextField(
+      key: const ValueKey('signup-confirm'),
+      controller: _confirm,
+      hint: 'Confirm password',
+      prefixIcon: Icons.lock_outline_rounded,
+      obscureText: true,
+      autofillHints: const [AutofillHints.newPassword],
+      textInputAction: TextInputAction.done,
+      errorText: _errors[AuthField.confirmPassword],
+      onChanged: (_) => _clearError(AuthField.confirmPassword),
+      onSubmitted: (_) => _createAccount(),
+      // Reaching the last field scrolls Create account into view
+      // above the keyboard (earlier fields don't move the page).
+      scrollPadding: _revealButtonBelow(16),
+    ),
+    const SizedBox(height: AppSpacing.space4),
+  ];
+
+  List<Widget> _signInFields() => [
+    AppTextField(
+      key: const ValueKey('signin-email'),
+      controller: _siEmail,
+      hint: 'Email address',
+      prefixIcon: Icons.mail_outline_rounded,
+      keyboardType: TextInputType.emailAddress,
+      autofillHints: const [AutofillHints.email],
+      textInputAction: TextInputAction.next,
+      errorText: _errors[AuthField.email],
+      onChanged: (_) => _clearError(AuthField.email),
+    ),
+    const SizedBox(height: AppSpacing.space2 + 2),
+    AppTextField(
+      key: const ValueKey('signin-password'),
+      controller: _siPassword,
+      hint: 'Password',
+      prefixIcon: Icons.lock_outline_rounded,
+      obscureText: true,
+      autofillHints: const [AutofillHints.password],
+      textInputAction: TextInputAction.done,
+      errorText: _errors[AuthField.password],
+      onChanged: (_) => _clearError(AuthField.password),
+      onSubmitted: (_) => _signIn(),
+      // Same for Sign in; the "Forgot password?" row sits in between.
+      scrollPadding: _revealButtonBelow(16 + 48 + 4),
+    ),
+    Align(
+      alignment: Alignment.centerRight,
+      child: _TextLink(
+        label: 'Forgot password?',
+        onTap: _busy ? null : _forgotPassword,
+      ),
+    ),
+    const SizedBox(height: AppSpacing.space1),
+  ];
+
+  Widget _formMessage(AppColorScheme scheme) {
+    final error = _errors[AuthField.form];
+    final text = error ?? _notice;
+    if (text == null) return const SizedBox.shrink();
+    final color = error != null
+        ? AppColors.statusFor(AppColors.error, isDark: scheme.isDark)
+        : scheme.textSecondary;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.space2),
+      child: Semantics(
+        liveRegion: true,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(
+                error != null
+                    ? Icons.error_outline_rounded
+                    : Icons.info_outline_rounded,
+                size: 16,
+                color: color,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.space2),
+            Expanded(
+              child: Text(
+                text,
+                style: AppTypography.typeCaption.copyWith(color: color),
+              ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+
+  Widget _switchToSignUp(AppColorScheme scheme) {
+    final style = AppTypography.typeBody.copyWith(color: scheme.textSecondary);
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text('New to UpPrism? ', style: style),
+        _TextLink(label: 'Create an account', onTap: () => _setTab(true)),
       ],
     );
   }
+}
 
-  // ── Glass card ─────────────────────────────────────────────────────────────
-  Widget _buildCard(AppColorScheme scheme) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(28),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          decoration: BoxDecoration(
-            color: scheme.glassBase,
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: scheme.glassBorder, width: 1.0),
-            boxShadow: const [
-              BoxShadow(
-                color: Color.fromRGBO(0, 0, 0, 0.08),
-                blurRadius: 32,
-                offset: Offset(0, 8),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              RepaintBoundary(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildTabControl(scheme),
-                    const SizedBox(height: 24),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 220),
-                      switchInCurve: Curves.easeOut,
-                      switchOutCurve: Curves.easeIn,
-                      layoutBuilder: (currentChild, previousChildren) {
-                        return Stack(
-                          alignment: Alignment.topCenter,
-                          children: [
-                            ...previousChildren,
-                            if (currentChild != null) currentChild,
-                          ],
-                        );
-                      },
-                      transitionBuilder: (child, animation) {
-                        return FadeTransition(
-                          opacity: animation,
-                          child: SlideTransition(
-                            position: Tween<Offset>(
-                              begin: const Offset(0.04, 0),
-                              end: Offset.zero,
-                            ).animate(CurvedAnimation(
-                              parent: animation,
-                              curve: Curves.easeOut,
-                            )),
-                            child: child,
-                          ),
-                        );
-                      },
-                      child: _isSignUp
-                          ? _buildSignUpFields(scheme, key: const ValueKey('signup'))
-                          : _buildSignInFields(scheme, key: const ValueKey('signin')),
+/// Scroll padding for a form's last field that brings the submit button
+/// into view with it. [between] is what sits between the field and the
+/// button. The padding is measured from the text inside the field, so the
+/// field's own inner padding and a possible error line are added too.
+EdgeInsets _revealButtonBelow(double between) => EdgeInsets.fromLTRB(
+  20,
+  20,
+  20,
+  16 /* field inner padding */ +
+      22 /* error line, if shown */ +
+      between +
+      52 /* button */ +
+      12 /* breathing room */,
+);
+
+/// Pill segmented control with a raised selected pill (spec "Auth card").
+/// The pill slides between the two halves; labels cross-fade colour.
+class _AuthTabs extends ConsumerWidget {
+  final bool isSignUp;
+  final ValueChanged<bool> onChanged;
+
+  const _AuthTabs({required this.isSignUp, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final duration = _tabMotion(context);
+
+    Widget tab(String label, bool value) {
+      final selected = isSignUp == value;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: selected,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onChanged(value),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.space3),
+                child: Center(
+                  child: AnimatedDefaultTextStyle(
+                    duration: duration,
+                    curve: AppMotion.standardCurve,
+                    style: AppTypography.typeButton.copyWith(
+                      color: selected ? scheme.onPrimary : scheme.textSecondary,
                     ),
-                  ],
+                    child: Text(label, textAlign: TextAlign.center),
+                  ),
                 ),
               ),
-              const SizedBox(height: 22),
-              _buildDivider(scheme),
-              const SizedBox(height: 18),
-              _buildGoogleButton(scheme),
-              const SizedBox(height: 12),
-              _buildAppleButton(scheme),
-              const SizedBox(height: 20),
-              _buildBottomLink(scheme),
-            ],
+            ),
           ),
         ),
-      ),
-    );
-  }
+      );
+    }
 
-  // ── Tab control ────────────────────────────────────────────────────────────
-  Widget _buildTabControl(AppColorScheme scheme) {
     return Container(
-      height: 46,
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(AppSpacing.space1),
       decoration: BoxDecoration(
-        color: scheme.textMuted.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(24),
+        color: scheme.surfaceSoft,
+        borderRadius: AppRadius.pillRadius,
       ),
       child: Stack(
         children: [
-          // Animated sliding pill
-          AnimatedAlign(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeInOut,
-            alignment:
-                _isSignUp ? Alignment.centerLeft : Alignment.centerRight,
-            child: FractionallySizedBox(
-              widthFactor: 0.5,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: scheme.primary,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: scheme.primary.withValues(alpha: 0.30),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
+          Positioned.fill(
+            child: AnimatedAlign(
+              duration: duration,
+              curve: AppMotion.standardCurve,
+              alignment: isSignUp
+                  ? Alignment.centerLeft
+                  : Alignment.centerRight,
+              child: const FractionallySizedBox(
+                widthFactor: 0.5,
+                heightFactor: 1,
+                child: RaisedSurface(glow: false, child: SizedBox.expand()),
               ),
             ),
           ),
-          // Labels
-          Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _setTab(true),
-                  child: Center(
-                    child: Text(
-                      'Create Account',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: _isSignUp ? scheme.onPrimary : scheme.textMuted,
-                      ),
-                    ),
-                  ),
-                ),
+          Row(children: [tab('Create account', true), tab('Sign in', false)]),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tab-switch timing: a touch longer than [AppMotion.standard] so the pill
+/// and the form read as one movement. None with reduce motion on.
+Duration _tabMotion(BuildContext context) => AppMotion.isReduced(context)
+    ? Duration.zero
+    : const Duration(milliseconds: 260);
+
+/// Cross-fades [child] when the tab changes and eases the height between
+/// the old and new content. With [slide], Create account content moves in
+/// from the left and Sign in from the right, following the pill.
+/// [child] must be keyed by the tab (ValueKey(isSignUp)).
+class _TabSwitch extends StatelessWidget {
+  final bool isSignUp;
+  final bool slide;
+  final Widget child;
+
+  const _TabSwitch({
+    required this.isSignUp,
+    required this.child,
+    this.slide = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // Reduce motion: swap straight away. (AnimatedSize can't run with a
+    // zero duration; it asserts during layout.)
+    if (AppMotion.isReduced(context)) return child;
+    final duration = _tabMotion(context);
+    return AnimatedSize(
+      duration: duration,
+      curve: AppMotion.standardCurve,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: duration,
+        switchInCurve: AppMotion.standardCurve,
+        switchOutCurve: Curves.easeInCubic,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [...previous, ?current],
+        ),
+        transitionBuilder: (child, animation) {
+          Widget out = FadeTransition(opacity: animation, child: child);
+          if (slide) {
+            final fromLeft = child.key == const ValueKey(true);
+            out = SlideTransition(
+              position: Tween<Offset>(
+                begin: Offset(fromLeft ? -0.06 : 0.06, 0),
+                end: Offset.zero,
+              ).animate(animation),
+              child: out,
+            );
+          }
+          return out;
+        },
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Inline bold link in body text ("Forgot password?", "Create an
+/// account"). Keeps a 48dp tap height without the button padding.
+class _TextLink extends ConsumerWidget {
+  final String label;
+  final VoidCallback? onTap;
+
+  const _TextLink({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.smRadius,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              label,
+              style: AppTypography.typeBody.copyWith(
+                color: onTap == null
+                    ? scheme.disabledText
+                    : scheme.primaryStrong,
+                fontWeight: FontWeight.w700,
               ),
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _setTab(false),
-                  child: Center(
-                    child: Text(
-                      'Sign In',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: !_isSignUp ? scheme.onPrimary : scheme.textMuted,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
+}
 
-  // ── Sign Up form ───────────────────────────────────────────────────────────
-  Widget _buildSignUpFields(AppColorScheme scheme, {Key? key}) {
-    return Form(
-      key: _signUpFormKey,
-      child: Column(
-        key: key,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _fieldWrap(0, GlassTextField(
-            hint: 'Full name',
-            controller: _nameController,
-            prefixIcon: Icons.person_outline_rounded,
-            validator: (v) {
-              if (v == null || v.trim().isEmpty) return 'Please enter your full name';
-              if (v.trim().length < 2) return 'Name must be at least 2 characters';
-              return null;
-            },
-          )),
-          const SizedBox(height: 14),
-          _fieldWrap(1, GlassTextField(
-            hint: 'Email address',
-            controller: _emailController,
-            prefixIcon: Icons.email_outlined,
-            keyboardType: TextInputType.emailAddress,
-            validator: (v) {
-              if (v == null || v.trim().isEmpty) return 'Please enter your email';
-              if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(v.trim())) {
-                return 'Please enter a valid email';
-              }
-              return null;
-            },
-          )),
-          const SizedBox(height: 14),
-          _fieldWrap(2, GlassTextField(
-            hint: 'Password',
-            controller: _passwordController,
-            prefixIcon: Icons.lock_outline_rounded,
-            obscure: true,
-            validator: (v) {
-              if (v == null || v.isEmpty) return 'Please enter a password';
-              if (v.length < 6) return 'Password must be at least 6 characters';
-              return null;
-            },
-          )),
-          const SizedBox(height: 14),
-          _fieldWrap(3, GlassTextField(
-            hint: 'Confirm password',
-            controller: _confirmController,
-            prefixIcon: Icons.lock_outline_rounded,
-            obscure: true,
-            validator: (v) {
-              if (v == null || v.isEmpty) return 'Please confirm your password';
-              if (v != _passwordController.text) return 'Passwords do not match';
-              return null;
-            },
-          )),
-          const SizedBox(height: 20),
-          _fieldWrap(4, _buildCTAButton(
-            scheme: scheme,
-            label: 'Create Account',
-            onTap: _isLoading ? null : _handleSignUp,
-          )),
-        ],
-      ),
-    );
-  }
+class _OrDivider extends ConsumerWidget {
+  const _OrDivider();
 
-  // ── Sign In form ───────────────────────────────────────────────────────────
-  Widget _buildSignInFields(AppColorScheme scheme, {Key? key}) {
-    return Form(
-      key: _signInFormKey,
-      child: Column(
-        key: key,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final line = Expanded(child: Divider(color: scheme.border, height: 1));
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
         children: [
-          _fieldWrap(0, GlassTextField(
-            hint: 'Email address',
-            controller: _siEmailController,
-            prefixIcon: Icons.email_outlined,
-            keyboardType: TextInputType.emailAddress,
-            validator: (v) {
-              if (v == null || v.trim().isEmpty) return 'Please enter your email';
-              if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(v.trim())) {
-                return 'Please enter a valid email';
-              }
-              return null;
-            },
-          )),
-          const SizedBox(height: 14),
-          _fieldWrap(1, GlassTextField(
-            hint: 'Password',
-            controller: _siPasswordController,
-            prefixIcon: Icons.lock_outline_rounded,
-            obscure: true,
-            validator: (v) {
-              if (v == null || v.isEmpty) return 'Please enter your password';
-              if (v.length < 6) return 'Password must be at least 6 characters';
-              return null;
-            },
-          )),
-          const SizedBox(height: 8),
-          _fieldWrap(2, Align(
-            alignment: Alignment.centerRight,
-            child: GestureDetector(
-              onTap: _forgotPassword,
+          line,
+          // Capped width so the label wraps at large text sizes instead of
+          // pushing the row past the card.
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.6),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.space3,
+              ),
               child: Text(
-                'Forgot Password?',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: scheme.primaryLight,
-                  fontWeight: FontWeight.w500,
+                'or continue with',
+                textAlign: TextAlign.center,
+                style: AppTypography.typeCaption.copyWith(
+                  color: scheme.textSecondary,
                 ),
               ),
             ),
-          )),
-          const SizedBox(height: 20),
-          _fieldWrap(3, _buildCTAButton(
-            scheme: scheme,
-            label: 'Sign In',
-            onTap: _isLoading ? null : _signIn,
-          )),
+          ),
+          line,
         ],
       ),
     );
   }
+}
 
-  // ── CTA button ─────────────────────────────────────────────────────────────
-  Widget _buildCTAButton({
-    required AppColorScheme scheme,
-    required String label,
-    required VoidCallback? onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 52,
-        decoration: BoxDecoration(
-          color: onTap == null
-              ? scheme.primary.withValues(alpha: 0.5)
-              : scheme.primary,
-          borderRadius: BorderRadius.circular(32),
-          boxShadow: onTap == null
-              ? null
-              : [
-                  BoxShadow(
-                    color: scheme.primary.withValues(alpha: 0.35),
-                    blurRadius: 20,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-        ),
-        child: Center(
-          child: _isLoading
-              ? SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(scheme.onPrimary),
-                  ),
-                )
-              : Text(
-                  label,
-                  style: TextStyle(
-                    color: scheme.onPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-        ),
-      ),
-    );
-  }
+/// Apple's button is black in both themes (their guidelines), so it isn't
+/// an [AppButton] variant.
+class _AppleButton extends StatelessWidget {
+  final VoidCallback? onPressed;
 
-  // ── Divider ────────────────────────────────────────────────────────────────
-  Widget _buildDivider(AppColorScheme scheme) {
-    return Row(
-      children: [
-        Expanded(
-          child: Container(
-            height: 1,
-            color: scheme.textMuted.withValues(alpha: 0.25),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(
-            'or continue with',
-            style: TextStyle(
-              fontSize: 13,
-              color: scheme.textMuted,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Container(
-            height: 1,
-            color: scheme.textMuted.withValues(alpha: 0.25),
-          ),
-        ),
-      ],
-    );
-  }
+  const _AppleButton({required this.onPressed});
 
-  // ── Google button ──────────────────────────────────────────────────────────
-  Widget _buildGoogleButton(AppColorScheme scheme) {
-    return GestureDetector(
-      onTap: _handleGoogleSignIn,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(32),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-          child: Container(
-            height: 52,
-            decoration: BoxDecoration(
-              color: scheme.glassBase,
-              borderRadius: BorderRadius.circular(32),
-              border: Border.all(color: scheme.glassBorder, width: 1.0),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Text(
-                  'G',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    // Exception: Google's own brand color, not an adaptive
-                    // theme token — see AppColors.googleBrandBlue.
-                    color: AppColors.googleBrandBlue,
-                    height: 1.0,
-                  ),
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      child: Material(
+        color: Colors.black,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.space4,
+                  vertical: AppSpacing.space3,
                 ),
-                const SizedBox(width: 10),
-                Text(
-                  'Continue with Google',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.textPrimary,
-                    letterSpacing: 0.2,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ── Apple button ───────────────────────────────────────────────────────────
-  Widget _buildAppleButton(AppColorScheme scheme) {
-    return GestureDetector(
-      onTap: _handleAppleSignIn,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(32),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-          child: Container(
-            height: 52,
-            decoration: BoxDecoration(
-              color: scheme.textPrimary.withValues(alpha: scheme.isDark ? 0.10 : 0.06),
-              borderRadius: BorderRadius.circular(32),
-              border: Border.all(
-                color: scheme.textPrimary.withValues(alpha: scheme.isDark ? 0.20 : 0.12),
-                width: 1.0,
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.apple_rounded,
-                  size: 22,
-                  color: scheme.textPrimary,
-                ),
-                const SizedBox(width: 10),
-                Text(
+                child: Text(
                   'Continue with Apple',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.textPrimary,
-                    letterSpacing: 0.2,
-                  ),
+                  textAlign: TextAlign.center,
+                  style: AppTypography.typeButton.copyWith(color: Colors.white),
                 ),
-              ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
 
-  // ── Bottom link ────────────────────────────────────────────────────────────
-  Widget _buildBottomLink(AppColorScheme scheme) {
-    return GestureDetector(
-      onTap: () => _setTab(!_isSignUp),
-      child: Center(
-        child: RichText(
-          text: TextSpan(
-            children: [
-              TextSpan(
-                text: _isSignUp
-                    ? 'Already have an account? '
-                    : "Don't have an account? ",
-                style: TextStyle(fontSize: 13, color: scheme.textMuted),
-              ),
-              TextSpan(
-                text: _isSignUp ? 'Sign In' : 'Create one',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.primary,
-                ),
-              ),
-            ],
-          ),
-        ),
+class _LegalLine extends ConsumerWidget {
+  const _LegalLine();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final link = TextStyle(
+      color: scheme.primaryStrong,
+      fontWeight: FontWeight.w700,
+      decoration: TextDecoration.underline,
+    );
+    // Terms and Privacy pages don't exist yet (no URLs in AppConfig), so
+    // these aren't tappable until they do.
+    return Text.rich(
+      TextSpan(
+        text: 'By continuing, you agree to our ',
+        children: [
+          TextSpan(text: 'Terms', style: link),
+          const TextSpan(text: ' and '),
+          // Non-breaking space: never split "Privacy policy" across lines.
+          TextSpan(text: 'Privacy\u00A0policy', style: link),
+          const TextSpan(text: '.'),
+        ],
       ),
+      textAlign: TextAlign.center,
+      style: AppTypography.typeCaption.copyWith(color: scheme.textSecondary),
     );
   }
 }

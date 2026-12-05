@@ -68,8 +68,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.verifyEmail,
         name: 'verify-email',
         builder: (context, state) {
-          final email = state.uri.queryParameters['email'] ?? '';
-          return EmailVerificationPage(email: email);
+          final params = state.uri.queryParameters;
+          return EmailVerificationPage(
+            email: params['email'] ?? '',
+            sendOnOpen: params['resend'] == '1',
+          );
         },
       ),
       GoRoute(

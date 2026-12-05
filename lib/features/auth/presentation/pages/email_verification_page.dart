@@ -1,412 +1,478 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/monitoring/analytics_event.dart';
-import '../../../../core/monitoring/analytics_service.dart';
 import '../../../../core/router/app_routes.dart';
-import '../../../../core/services/navigation_service.dart';
-import '../../../../core/services/supabase_service.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radius.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
-import '../../../../core/widgets/cards/glass_card.dart';
+import '../../../../core/widgets/buttons/app_button.dart';
+import '../../../../core/widgets/buttons/app_icon_button.dart';
+import '../../../../core/widgets/cards/raised_surface.dart';
+import '../../../../core/widgets/inputs/code_input.dart';
+import '../../data/auth_gateway.dart';
+import '../../domain/auth_failure.dart';
+import '../auth_handoff.dart';
+import '../widgets/auth_layout.dart';
 
+/// Verify email (FT-011, deck 2-6): the parent types the 6-digit code from
+/// the sign-up email. Wrong/expired codes show A-03 under the boxes; after
+/// [maxAttempts] misses the boxes lock for [lockDuration].
 class EmailVerificationPage extends ConsumerStatefulWidget {
   final String email;
 
-  const EmailVerificationPage({super.key, required this.email});
+  /// Send a fresh code as soon as the screen opens. Used when an unverified
+  /// parent tries to sign in (A-02) and has no code in hand.
+  final bool sendOnOpen;
+
+  const EmailVerificationPage({
+    super.key,
+    required this.email,
+    this.sendOnOpen = false,
+  });
+
+  static const maxAttempts = 5;
+  static const lockDuration = Duration(seconds: 60);
+  static const resendCooldown = Duration(seconds: 60);
 
   @override
   ConsumerState<EmailVerificationPage> createState() =>
       _EmailVerificationPageState();
 }
 
-class _EmailVerificationPageState
-    extends ConsumerState<EmailVerificationPage>
-    with SingleTickerProviderStateMixin {
+class _EmailVerificationPageState extends ConsumerState<EmailVerificationPage> {
+  final _code = TextEditingController();
+  final _focus = FocusNode();
 
-  // ── Animation ──────────────────────────────────────────────────────────────
-  late final AnimationController _bgCtrl;
+  bool _verifying = false;
+  bool _resending = false;
+  AuthFailure? _failure;
+  String? _notice;
+  int _failedAttempts = 0;
 
-  // ── OTP state ──────────────────────────────────────────────────────────────
-  final List<TextEditingController> _otpControllers =
-      List.generate(6, (_) => TextEditingController());
-  final List<FocusNode> _otpFocusNodes =
-      List.generate(6, (_) => FocusNode());
-
-  bool _isLoading = false;
-
-  // ── Resend countdown ───────────────────────────────────────────────────────
-  int _resendSeconds = 0;
-  Timer? _countdownTimer;
-
-  // ─────────────────────────────────────────────────────────────────────────
-  // LIFECYCLE
-  // ─────────────────────────────────────────────────────────────────────────
+  // Seconds left on each countdown; a one-second ticker runs while either
+  // is above zero.
+  Timer? _ticker;
+  int _resendIn = 0;
+  int _lockedFor = 0;
 
   @override
   void initState() {
     super.initState();
-    _bgCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 8),
-    )..repeat(reverse: true);
+    _code.addListener(_onCodeEdited);
+    if (widget.sendOnOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _resend());
+    } else {
+      // A code was just sent by Create account.
+      _startResendCooldown();
+    }
   }
 
   @override
   void dispose() {
-    _bgCtrl.dispose();
-    _countdownTimer?.cancel();
-    for (final c in _otpControllers) { c.dispose(); }
-    for (final n in _otpFocusNodes) { n.dispose(); }
+    _ticker?.cancel();
+    _code.removeListener(_onCodeEdited);
+    _code.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // OTP LOGIC
-  // ─────────────────────────────────────────────────────────────────────────
+  // ── Timers ─────────────────────────────────────────────────────────────────
 
-  void _onOtpChanged(int index, String value) {
-    if (value.length == 1 && index < 5) {
-      _otpFocusNodes[index + 1].requestFocus();
-    }
-    setState(() {});
+  void _startResendCooldown() {
+    _resendIn = EmailVerificationPage.resendCooldown.inSeconds;
+    _ensureTicker();
   }
 
-  void _onOtpKeyEvent(int index, KeyEvent event) {
-    if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.backspace &&
-        _otpControllers[index].text.isEmpty &&
-        index > 0) {
-      _otpFocusNodes[index - 1].requestFocus();
-    }
+  void _lock() {
+    _lockedFor = EmailVerificationPage.lockDuration.inSeconds;
+    _ensureTicker();
   }
 
-  bool get _isOtpComplete =>
-      _otpControllers.every((c) => c.text.isNotEmpty);
-
-  Future<void> _verifyOTP() async {
-    final otp = _otpControllers.map((c) => c.text).join();
-    if (otp.length != 6) return;
-
-    setState(() => _isLoading = true);
-    try {
-      await SupabaseService.client.auth.verifyOTP(
-        email: widget.email,
-        token: otp,
-        type: OtpType.signup,
-      );
-
+  void _ensureTicker() {
+    _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      // The true completion moment for the OTP-required signup path —
-      // auth_page.dart's _handleSignUp() only fires signup_completed for
-      // the immediately-confirmed (no-OTP) branch.
-      ref.read(analyticsServiceProvider).capture(const SignupCompleted(method: 'email'));
-      final user = SupabaseService.currentUser;
-      if (user != null) {
-        ref.read(analyticsServiceProvider).identify(user.id);
-      }
-      await NavigationService.loadActiveChildIfAny(ref);
-      if (!mounted) return; // guard after second await
-      context.go(AppRoutes.home); // ignore: use_build_context_synchronously
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Invalid code. Please try again.'),
-            backgroundColor: AppColors.error,
-          ),
-        );
-        for (final c in _otpControllers) { c.clear(); }
-        _otpFocusNodes.first.requestFocus();
-        setState(() {});
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _resendOTP() async {
-    if (_resendSeconds > 0) return;
-    try {
-      await SupabaseService.client.auth.resend(
-        type: OtpType.signup,
-        email: widget.email,
-      );
-      setState(() => _resendSeconds = 60);
-      _startCountdown();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to resend. Try again.')),
-        );
-      }
-    }
-  }
-
-  void _startCountdown() {
-    _countdownTimer?.cancel();
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (_resendSeconds <= 1) {
-        _countdownTimer?.cancel();
-        if (mounted) setState(() => _resendSeconds = 0);
-      } else {
-        if (mounted) setState(() => _resendSeconds--);
+      setState(() {
+        if (_resendIn > 0) _resendIn--;
+        if (_lockedFor > 0) {
+          _lockedFor--;
+          if (_lockedFor == 0) {
+            _failedAttempts = 0;
+            _failure = null;
+          }
+        }
+      });
+      if (_resendIn == 0 && _lockedFor == 0) {
+        _ticker?.cancel();
+        _ticker = null;
       }
     });
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // BUILD
-  // ─────────────────────────────────────────────────────────────────────────
+  bool get _locked => _lockedFor > 0;
+
+  // ── Actions ────────────────────────────────────────────────────────────────
+
+  String _lastCode = '';
+
+  void _onCodeEdited() {
+    // Selection changes fire this too; only a text change counts.
+    if (_code.text == _lastCode) return;
+    _lastCode = _code.text;
+    // Typing again clears the old error so the boxes go back to normal.
+    setState(() {
+      if (_failure != null && _failure != AuthFailure.tooManyCodeAttempts) {
+        _failure = null;
+      }
+    });
+  }
+
+  Future<void> _verify() async {
+    final code = _code.text;
+    if (_verifying || _locked || code.length != CodeInput.length) return;
+    setState(() {
+      _verifying = true;
+      _failure = null;
+      _notice = null;
+    });
+
+    try {
+      await ref
+          .read(authGatewayProvider)
+          .verifySignupCode(email: widget.email, code: code);
+      if (!mounted) return;
+      await completeAuthHandoff(
+        context,
+        ref,
+        event: const SignupCompleted(method: 'email'),
+      );
+    } on AuthFailure catch (f) {
+      if (!mounted) return;
+      _onVerifyFailed(f);
+    }
+  }
+
+  void _onVerifyFailed(AuthFailure f) {
+    var failure = f;
+    if (f.code == 'A-03') {
+      _failedAttempts++;
+      if (_failedAttempts >= EmailVerificationPage.maxAttempts) {
+        failure = AuthFailure.tooManyCodeAttempts;
+        _lock();
+      }
+    } else if (f.code == 'A-07') {
+      // The server's own limiter: same lock as ours.
+      failure = AuthFailure.tooManyCodeAttempts;
+      _lock();
+    }
+
+    setState(() {
+      _verifying = false;
+      _failure = failure;
+    });
+
+    // Select the digits so typing the next try replaces them.
+    _code.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _code.text.length,
+    );
+    if (!_locked) _focus.requestFocus();
+  }
+
+  Future<void> _resend() async {
+    if (_resending || _resendIn > 0) return;
+    setState(() {
+      _resending = true;
+      _notice = null;
+      if (_failure?.field == AuthField.form) _failure = null;
+    });
+    try {
+      await ref.read(authGatewayProvider).resendSignupCode(email: widget.email);
+      if (!mounted) return;
+      _code.clear();
+      setState(() {
+        _resending = false;
+        _notice = 'We sent a new code. Check your inbox.';
+        if (_failure == AuthFailure.wrongOrExpiredCode) _failure = null;
+      });
+      _startResendCooldown();
+    } on AuthFailure catch (f) {
+      if (!mounted) return;
+      setState(() {
+        _resending = false;
+        _failure = f.field == AuthField.code
+            ? f
+            : AuthFailure(f.code, f.message, field: AuthField.form);
+      });
+      // Rate-limited: don't let them hammer it.
+      if (f.code == 'A-06' || f.code == 'A-07') _startResendCooldown();
+    }
+  }
+
+  void _useDifferentEmail() => context.go(AppRoutes.signUp);
+
+  void _back() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.signUp);
+    }
+  }
+
+  // ── UI ─────────────────────────────────────────────────────────────────────
+
+  String _mmss(Duration d) {
+    final s = d.inSeconds;
+    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = ref.watch(activeColorSchemeProvider);
+    final errorColor = AppColors.statusFor(
+      AppColors.error,
+      isDark: scheme.isDark,
+    );
+    final resendIn = _resendIn > 0 ? Duration(seconds: _resendIn) : null;
+    final lockIn = _lockedFor > 0 ? Duration(seconds: _lockedFor) : null;
+    final canVerify =
+        _code.text.length == CodeInput.length && !_locked && !_verifying;
+    final email = widget.email.trim();
 
     return Scaffold(
       backgroundColor: scheme.background,
-      body: Stack(
-        children: [
-          // ── Animated gradient background ─────────────────────────────────
-          AnimatedBuilder(
-            animation: _bgCtrl,
-            builder: (_, __) {
-              final t = _bgCtrl.value;
-              return Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color.lerp(scheme.background,
-                          scheme.primary.withValues(alpha: 0.12), t)!,
-                      Color.lerp(scheme.primary.withValues(alpha: 0.12),
-                          scheme.accent.withValues(alpha: 0.08), t)!,
-                      Color.lerp(scheme.accent.withValues(alpha: 0.08),
-                          scheme.background, 1 - t)!,
-                      scheme.background,
-                    ],
-                    stops: const [0.0, 0.35, 0.65, 1.0],
-                  ),
-                ),
-              );
-            },
-          ),
-
-          // ── Content ──────────────────────────────────────────────────────
-          SafeArea(
-            child: SingleChildScrollView(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Back button
-                  GestureDetector(
-                    onTap: () => context.go(AppRoutes.signUp),
-                    child: GlassCard(
-                      borderRadius: 18,
-                      padding: EdgeInsets.zero,
-                      child: SizedBox(
-                        width: 36,
-                        height: 36,
-                        child: Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          size: 16,
-                          color: scheme.textPrimary,
-                        ),
+      body: AuthBackground(
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.space6,
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: AppSpacing.space2),
+                      // A Row, not Align: AppIconButton centres itself in
+                      // whatever width it's given.
+                      Row(
+                        children: [
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: scheme.border),
+                            ),
+                            child: AppIconButton(
+                              icon: Icons.arrow_back_rounded,
+                              semanticLabel: 'Back',
+                              shape: AppIconButtonShape.circular,
+                              background: scheme.surface,
+                              onPressed: _back,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 40),
-
-                  // Icon + title + subtitle
-                  Center(
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 72,
-                          height: 72,
-                          decoration: BoxDecoration(
-                            color:
-                                scheme.primary.withValues(alpha: 0.10),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.mark_email_unread_outlined,
-                            color: scheme.primary,
-                            size: 36,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Text(
-                          'Check Your Email',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w700,
-                            color: scheme.textPrimary,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'We sent a 6-digit code to\n${widget.email}',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: scheme.textMuted,
-                            height: 1.5,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 40),
-
-                  // OTP boxes
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: List.generate(
-                        6, (i) => _buildOtpBox(i, scheme)),
-                  ),
-
-                  const SizedBox(height: 32),
-
-                  // Verify button
-                  GestureDetector(
-                    onTap:
-                        (_isOtpComplete && !_isLoading) ? _verifyOTP : null,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      width: double.infinity,
-                      height: 54,
-                      decoration: BoxDecoration(
-                        color: _isOtpComplete
-                            ? scheme.primary
-                            : scheme.primary.withValues(alpha: 0.35),
-                        borderRadius: BorderRadius.circular(27),
-                        boxShadow: _isOtpComplete
-                            ? [
-                                BoxShadow(
-                                  color: scheme.primary
-                                      .withValues(alpha: 0.30),
-                                  blurRadius: 16,
-                                  offset: const Offset(0, 6),
-                                ),
-                              ]
-                            : [],
-                      ),
-                      child: Center(
-                        child: _isLoading
-                            ? SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color: scheme.onPrimary,
-                                ),
-                              )
-                            : Text(
-                                'Verify Email',
-                                style: TextStyle(
-                                  color: scheme.onPrimary,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                      const SizedBox(height: AppSpacing.space6),
+                      Center(
+                        child: SizedBox(
+                          width: 64,
+                          height: 64,
+                          child: RaisedSurface(
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(20),
+                            ),
+                            child: Center(
+                              child: Icon(
+                                Icons.mail_outline_rounded,
+                                size: 30,
+                                color: scheme.onPrimary,
                               ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // Resend link
-                  Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Didn\'t receive the code? ',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: scheme.textMuted,
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap:
-                              _resendSeconds == 0 ? _resendOTP : null,
-                          child: Text(
-                            _resendSeconds > 0
-                                ? 'Resend (${_resendSeconds}s)'
-                                : 'Resend',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: _resendSeconds > 0
-                                  ? scheme.textMuted
-                                  : scheme.primary,
                             ),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: AppSpacing.space6),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          'Verify your email',
+                          textAlign: TextAlign.center,
+                          style: AppTypography.typeTitle.copyWith(
+                            color: scheme.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.space2),
+                      Text.rich(
+                        TextSpan(
+                          text: 'Enter the 6-digit code we sent to ',
+                          children: [
+                            TextSpan(
+                              text: email.isEmpty ? 'your email' : email,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: scheme.textPrimary,
+                              ),
+                            ),
+                            const TextSpan(text: '.'),
+                          ],
+                        ),
+                        textAlign: TextAlign.center,
+                        style: AppTypography.typeBody.copyWith(
+                          color: scheme.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.space6),
+                      AuthCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            CodeInput(
+                              controller: _code,
+                              focusNode: _focus,
+                              hasError: _failure?.field == AuthField.code,
+                              enabled: !_locked && !_verifying,
+                              onCompleted: (_) => _verify(),
+                            ),
+                            if (_failure != null) ...[
+                              const SizedBox(height: AppSpacing.space3),
+                              Semantics(
+                                liveRegion: true,
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 2),
+                                      child: Icon(
+                                        Icons.error_outline_rounded,
+                                        size: 16,
+                                        color: errorColor,
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.space2),
+                                    Expanded(
+                                      child: Text(
+                                        lockIn != null
+                                            ? '${_failure!.message} (${_mmss(lockIn)})'
+                                            : _failure!.message,
+                                        style: AppTypography.typeCaption
+                                            .copyWith(color: errorColor),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ] else if (_notice != null) ...[
+                              const SizedBox(height: AppSpacing.space3),
+                              Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  _notice!,
+                                  textAlign: TextAlign.center,
+                                  style: AppTypography.typeCaption.copyWith(
+                                    color: scheme.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: AppSpacing.space5),
+                            AppButton.primary(
+                              label: 'Verify',
+                              isLoading: _verifying,
+                              onPressed: canVerify ? _verify : null,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.space5),
+                      _ResendLine(
+                        remaining: resendIn,
+                        sending: _resending,
+                        format: _mmss,
+                        onResend: _resend,
+                      ),
+                      const Spacer(),
+                      const SizedBox(height: AppSpacing.space6),
+                      Center(
+                        child: AppButton.tertiary(
+                          label: 'Use a different email',
+                          onPressed: _useDifferentEmail,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.space4),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
+}
 
-  Widget _buildOtpBox(int index, AppColorScheme scheme) {
-    return KeyboardListener(
-      focusNode: FocusNode(),
-      onKeyEvent: (event) => _onOtpKeyEvent(index, event),
-      child: SizedBox(
-        width: 46,
-        height: 56,
-        child: TextField(
-          controller: _otpControllers[index],
-          focusNode: _otpFocusNodes[index],
-          textAlign: TextAlign.center,
-          keyboardType: TextInputType.number,
-          maxLength: 1,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            color: scheme.textPrimary,
+/// "Didn't get it? Resend in 0:42" → "Didn't get it? Resend code".
+class _ResendLine extends ConsumerWidget {
+  final Duration? remaining;
+  final bool sending;
+  final String Function(Duration) format;
+  final VoidCallback onResend;
+
+  const _ResendLine({
+    required this.remaining,
+    required this.sending,
+    required this.format,
+    required this.onResend,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final style = AppTypography.typeBody.copyWith(color: scheme.textSecondary);
+    final waiting = remaining != null;
+
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text('Didn’t get it? ', style: style),
+        if (waiting)
+          Text(
+            'Resend in ${format(remaining!)}',
+            style: style
+                .merge(AppTypography.tabular)
+                .copyWith(color: scheme.textMuted, fontWeight: FontWeight.w600),
+          )
+        else
+          Semantics(
+            button: true,
+            child: InkWell(
+              onTap: sending ? null : onResend,
+              borderRadius: AppRadius.smRadius,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    sending ? 'Sending…' : 'Resend code',
+                    style: style.copyWith(
+                      color: scheme.primaryStrong,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
-          decoration: InputDecoration(
-            counterText: '',
-            filled: true,
-            fillColor: scheme.glassBase,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: scheme.glassBorder),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: scheme.glassBorder),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: scheme.primary, width: 2),
-            ),
-            contentPadding: EdgeInsets.zero,
-          ),
-          onChanged: (value) => _onOtpChanged(index, value),
-        ),
-      ),
+      ],
     );
   }
 }

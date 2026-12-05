@@ -109,7 +109,13 @@ describe('requireAuth', () => {
 
   it('a valid token passes through: req.user carries the verified user id downstream', async () => {
     mockGetUser.mockResolvedValue({
-      data: { user: { id: 'user-abc-123', email: 'parent@example.com' } },
+      data: {
+        user: {
+          id: 'user-abc-123',
+          email: 'parent@example.com',
+          email_confirmed_at: '2026-12-01T10:00:00Z',
+        },
+      },
       error: null,
     });
     const app = buildTestApp();
@@ -124,6 +130,22 @@ describe('requireAuth', () => {
       requestId: expect.any(String),
     });
     expect(mockGetUser).toHaveBeenCalledWith('a-real-looking-token');
+  });
+
+  it('a valid token for an unverified email is rejected with 403 EMAIL_NOT_VERIFIED', async () => {
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: 'user-abc-123', email: 'parent@example.com', email_confirmed_at: null } },
+      error: null,
+    });
+    const app = buildTestApp();
+    const response = await request(app)
+      .get('/test/protected')
+      .set('Authorization', 'Bearer a-real-looking-token');
+
+    expect(response.status).toBe(403);
+    expect(response.body.success).toBe(false);
+    expect(response.body.error.code).toBe('EMAIL_NOT_VERIFIED');
+    expect(response.body.error.userMessage).toBe('Please verify your email before continuing.');
   });
 });
 

@@ -68,6 +68,19 @@ class BrandLockup extends ConsumerWidget {
         letterSpacing: -0.02 * 36,
       );
 
+  /// Smaller stacked lockup above the auth card (deck 2-5 / 2-7).
+  const BrandLockup.compact({super.key})
+    : stacked = true,
+      markSize = 48,
+      wordmarkStyle = const TextStyle(
+        fontFamily: AppTypography.manrope,
+        fontSize: 30,
+        fontWeight: FontWeight.w800,
+        height: 36 / 30,
+        letterSpacing: -0.02 * 30,
+      ),
+      showTagline = false;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
@@ -103,7 +116,9 @@ class BrandLockup extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           UpPrismMark(size: markSize),
-          const SizedBox(height: AppSpacing.space6),
+          SizedBox(
+            height: markSize < 100 ? AppSpacing.space2 : AppSpacing.space6,
+          ),
           wordmark,
           if (showTagline) ...[
             const SizedBox(height: AppSpacing.space2),
