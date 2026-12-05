@@ -186,8 +186,8 @@ class OnboardingCompleteCache extends Notifier<Set<String>> {
   }
 
   /// Called wherever onboarding status could actually change for a user:
-  /// sign-out (see evaluateRedirectFor's unauthenticated branch, which
-  /// clears the whole cache), a child being created
+  /// sign-out (see [clearOnboardingCacheOnSignOut], which clears the whole
+  /// cache), a child being created
   /// (child_profile_page.dart), or an assessment being completed
   /// (questionnaire_provider.dart). In the current flows these mostly fire
   /// for a user who wasn't cached as complete yet anyway — you can't have
@@ -201,7 +201,22 @@ class OnboardingCompleteCache extends Notifier<Set<String>> {
     }
   }
 
-  void clear() => state = {};
+  void clear() {
+    if (state.isNotEmpty) state = {};
+  }
+}
+
+/// Sign-out (or a session that just expired): drop any cached "complete"
+/// result so a later sign-in — by this user or another one on the same
+/// device — re-verifies live rather than trusting a stale cache entry.
+///
+/// Called from a `ref.listen(authProvider, ...)` in `appRouterProvider`, not
+/// from [evaluateRedirectFor]: the redirect runs during the Router's build,
+/// where writing a provider throws.
+void clearOnboardingCacheOnSignOut(Ref ref, AppAuthState authState) {
+  if (authState.isUnauthenticated) {
+    ref.read(onboardingCompleteCacheProvider.notifier).clear();
+  }
 }
 
 final onboardingCompleteCacheProvider =
@@ -276,11 +291,9 @@ Future<String?> evaluateRedirectFor(
 
   // ── 1. Auth check ────────────────────────────────────────────────────
   if (!isAuthenticated) {
-    // Sign-out (or a session that just expired): drop any cached
-    // "complete" result so a later sign-in — by this user or another one
-    // on the same device — re-verifies live rather than trusting a stale
-    // cache entry.
-    ref.read(onboardingCompleteCacheProvider.notifier).clear();
+    // No provider writes in here: GoRouter runs the redirect while the
+    // Router widget builds, and Riverpod throws on a write during build.
+    // The sign-out cache clear lives in [clearOnboardingCacheOnSignOut].
     if (AppRoutes.signedOutGroup.contains(location)) return null;
     return AppRoutes.signIn;
   }
