@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'app_colors.dart';
+
 /// Elevation tokens per the Frontend Spec.
 ///
 /// The spec's shadow values (§ shadow-1/shadow-2) read as light-mode-tuned
@@ -53,4 +55,44 @@ class AppShadows {
   /// Shadow list for a "raised" elevated surface (modals, hero cards).
   /// Empty in dark mode — pair with `darkElevationBorder(opacity: 0.14)`.
   static List<BoxShadow> elevation2(bool isDark) => isDark ? const [] : shadow2;
+
+  // ─── Raised teal finish (Frontend Spec v3 §3.2) ───────────────────────
+  // Selected and completed states share one finish: a gradient from
+  // primary to primary-strong, a soft top highlight and a lower inner
+  // shadow, with on-primary content. Rendered by RaisedSurface
+  // (lib/core/widgets/cards/raised_surface.dart) — never rebuilt per screen.
+
+  /// Base fill: primary at the top to primary-strong at the bottom.
+  static LinearGradient raisedGradient(AppColorScheme scheme) => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [scheme.primary, scheme.primaryStrong],
+      );
+
+  /// Painted over the fill: a soft top highlight fading out, then a lower
+  /// inner shadow. Dark themes get a gentler highlight, since their
+  /// gradient already runs light.
+  static LinearGradient raisedSheen(AppColorScheme scheme) => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: const [0, 0.45, 0.75, 1],
+        colors: [
+          Colors.white.withValues(alpha: scheme.isDark ? 0.10 : 0.18),
+          Colors.white.withValues(alpha: 0),
+          Colors.black.withValues(alpha: 0),
+          Colors.black.withValues(alpha: scheme.isDark ? 0.06 : 0.10),
+        ],
+      );
+
+  /// The soft primary-tinted glow under a raised control in light themes.
+  /// None in dark themes (see the class comment on dark elevation).
+  static List<BoxShadow> raisedGlow(AppColorScheme scheme) => scheme.isDark
+      ? const []
+      : [
+          BoxShadow(
+            color: scheme.primaryStrong.withValues(alpha: 0.22),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ];
 }

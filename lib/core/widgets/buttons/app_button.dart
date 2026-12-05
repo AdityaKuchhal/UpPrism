@@ -3,13 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../theme/app_colors.dart';
 import '../../theme/app_motion.dart';
+import '../../theme/app_radius.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
+import '../cards/raised_surface.dart';
 
-/// Buttons get their own 14dp corner radius — distinct from the
-/// radius-*(AppRadius) scale on purpose (Frontend Spec component section
-/// gives buttons a radius separate from the general scale).
-const double _kButtonRadius = 14;
+/// Buttons are pills (Frontend Spec v3 §6.1).
+const BorderRadius _kButtonRadius = AppRadius.pillRadius;
 
 /// Minimum visual height for Primary/Secondary/Destructive fills.
 /// Tertiary is visually shorter (it's low-emphasis) but still meets the
@@ -22,8 +22,15 @@ const double _kMinTapTarget = 48;
 
 enum AppButtonVariant { primary, secondary, tertiary, destructive, destructiveOutline }
 
-/// A button following the Frontend Spec's Primary/Secondary/Tertiary/
-/// Destructive system. Always theme-resolved — never pass a raw [Color].
+/// A button following the Frontend Spec v3 §6.1 system. Always
+/// theme-resolved — never pass a raw [Color].
+///
+/// - Primary: raised teal finish ([RaisedSurface]), on-primary label;
+///   flat primary-strong while pressed. Pass [trailingIcon] (usually
+///   `Icons.arrow_forward`) for forward actions.
+/// - Secondary (the spec's "Outlined"): surface fill, 1px border-strong,
+///   primary-strong label.
+/// - Tertiary (the spec's "Text button"): no fill, primary-strong label.
 ///
 /// - Disabled: pass `onPressed: null`. Visually unambiguous (dedicated
 ///   disabled fill/text pair) — but *why* it's disabled is a caller-level
@@ -42,6 +49,9 @@ class AppButton extends ConsumerWidget {
   final AppButtonVariant variant;
   final bool isLoading;
   final IconData? icon;
+
+  /// Shown after the label — the spec's trailing arrow on forward actions.
+  final IconData? trailingIcon;
   final bool expand;
 
   const AppButton({
@@ -51,6 +61,7 @@ class AppButton extends ConsumerWidget {
     this.variant = AppButtonVariant.primary,
     this.isLoading = false,
     this.icon,
+    this.trailingIcon,
     this.expand = true,
   });
 
@@ -60,6 +71,7 @@ class AppButton extends ConsumerWidget {
     required VoidCallback? onPressed,
     bool isLoading = false,
     IconData? icon,
+    IconData? trailingIcon,
     bool expand = true,
   }) : this(
           key: key,
@@ -68,6 +80,7 @@ class AppButton extends ConsumerWidget {
           variant: AppButtonVariant.primary,
           isLoading: isLoading,
           icon: icon,
+          trailingIcon: trailingIcon,
           expand: expand,
         );
 
@@ -137,6 +150,7 @@ class AppButton extends ConsumerWidget {
       onPressed: disabled ? null : onPressed,
       isLoading: isLoading,
       icon: icon,
+      trailingIcon: trailingIcon,
       expand: expand,
       disabled: disabled,
       scheme: scheme,
@@ -150,6 +164,7 @@ class _ButtonShell extends StatefulWidget {
   final VoidCallback? onPressed;
   final bool isLoading;
   final IconData? icon;
+  final IconData? trailingIcon;
   final bool expand;
   final bool disabled;
   final AppColorScheme scheme;
@@ -160,6 +175,7 @@ class _ButtonShell extends StatefulWidget {
     required this.onPressed,
     required this.isLoading,
     required this.icon,
+    required this.trailingIcon,
     required this.expand,
     required this.disabled,
     required this.scheme,
@@ -181,19 +197,23 @@ class _ButtonShellState extends State<_ButtonShell> {
   ({Color fill, Color text, Color? border}) _colors() {
     final scheme = widget.scheme;
     if (widget.disabled) {
-      return (fill: scheme.disabledFill, text: scheme.disabledText, border: null);
+      // Spec: pale surface-soft fill with a muted label.
+      final isTertiary = widget.variant == AppButtonVariant.tertiary;
+      return (
+        fill: isTertiary ? Colors.transparent : scheme.surfaceSoft,
+        text: scheme.disabledText,
+        border: null,
+      );
     }
     switch (widget.variant) {
       case AppButtonVariant.primary:
-        return (
-          fill: _pressed ? scheme.primaryStrong : scheme.primary,
-          text: Colors.white,
-          border: null,
-        );
+        // The resting raised finish is drawn by RaisedSurface; this flat
+        // fill is the pressed state.
+        return (fill: scheme.primaryStrong, text: scheme.onPrimary, border: null);
       case AppButtonVariant.secondary:
-        return (fill: scheme.surface, text: scheme.textPrimary, border: scheme.border);
+        return (fill: scheme.surface, text: scheme.primaryStrong, border: scheme.borderStrong);
       case AppButtonVariant.tertiary:
-        return (fill: Colors.transparent, text: scheme.primary, border: null);
+        return (fill: Colors.transparent, text: scheme.primaryStrong, border: null);
       case AppButtonVariant.destructive:
         return (fill: AppColors.error, text: Colors.white, border: null);
       case AppButtonVariant.destructiveOutline:
@@ -228,6 +248,10 @@ class _ButtonShellState extends State<_ButtonShell> {
                   style: AppTypography.button.copyWith(color: colors.text),
                 ),
               ),
+              if (widget.trailingIcon != null) ...[
+                const SizedBox(width: 8),
+                Icon(widget.trailingIcon, size: 22, color: colors.text),
+              ],
             ],
           ),
         ),
@@ -243,6 +267,20 @@ class _ButtonShellState extends State<_ButtonShell> {
       ],
     );
 
+    final raised = widget.variant == AppButtonVariant.primary &&
+        !widget.disabled &&
+        !_pressed;
+
+    final body = Container(
+      constraints: BoxConstraints(minHeight: isTertiary ? _kMinTapTarget : _kButtonHeight),
+      padding: EdgeInsets.symmetric(
+        horizontal: 20,
+        vertical: isTertiary ? 12 : 8,
+      ),
+      alignment: Alignment.center,
+      child: content,
+    );
+
     return Semantics(
       button: true,
       enabled: !widget.disabled,
@@ -256,23 +294,24 @@ class _ButtonShellState extends State<_ButtonShell> {
             onTapDown: (_) => _setPressed(true),
             onTapCancel: () => _setPressed(false),
             onTapUp: (_) => _setPressed(false),
-            borderRadius: BorderRadius.circular(_kButtonRadius),
-            child: AnimatedContainer(
-              duration: AppMotion.standard,
-              curve: AppMotion.standardCurve,
-              constraints: BoxConstraints(minHeight: isTertiary ? _kMinTapTarget : _kButtonHeight),
-              padding: EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: isTertiary ? 12 : 8,
-              ),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: colors.fill,
-                borderRadius: BorderRadius.circular(_kButtonRadius),
-                border: colors.border != null ? Border.all(color: colors.border!, width: 1) : null,
-              ),
-              child: content,
-            ),
+            borderRadius: _kButtonRadius,
+            child: raised
+                ? RaisedSurface(
+                    borderRadius: _kButtonRadius,
+                    child: body,
+                  )
+                : AnimatedContainer(
+                    duration: AppMotion.standard,
+                    curve: AppMotion.standardCurve,
+                    decoration: BoxDecoration(
+                      color: colors.fill,
+                      borderRadius: _kButtonRadius,
+                      border: colors.border != null
+                          ? Border.all(color: colors.border!, width: 1)
+                          : null,
+                    ),
+                    child: body,
+                  ),
           ),
         ),
       ),

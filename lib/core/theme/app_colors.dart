@@ -1,73 +1,99 @@
 import 'package:flutter/material.dart';
 
-/// A single resolved color scheme for one palette family + brightness pair.
+/// The three theme families from Frontend Spec v3 §3.1. Sprout is the brand
+/// family and the default for everyone; Ocean and Blossom are optional looks
+/// chosen in Profile > Appearance. A family is never derived from a child's
+/// gender.
+enum ThemeFamily { sprout, ocean, blossom }
+
+/// A single resolved color scheme for one theme family + brightness pair.
 ///
-/// Field names intentionally match the existing internal convention
-/// (`primary`, `textPrimary`, ...) rather than the Frontend Spec's
-/// "token-case" names (`primary`, `text-primary`, ...) — Dart naming, same
-/// values. See [AppColors] for where each hex comes from.
+/// Field names are the Frontend Spec v3 §3.2 tokens in Dart case
+/// (`primary-strong` -> [primaryStrong], `surface-soft` -> [surfaceSoft]...).
+/// See [AppColors] for where each hex comes from.
 class AppColorScheme {
-  final Color background;
-  final Color surface;
-
-  /// The spec's "surface-soft" (light themes) / "surface-raised" (dark
-  /// themes) tier — a secondary background layer distinct from [surface].
-  /// Named neutrally since one field serves both roles depending on [isDark].
-  final Color surfaceElevated;
-
   final Color primary;
 
-  /// Pressed/active state for primary-filled controls (spec: "theme
-  /// primary-strong token"). The Frontend Spec only gives explicit values
-  /// for the two Light palettes; the two Dark values are derived (see
-  /// [AppColors] for the exact method) since the spec doesn't specify them.
+  /// Pressed/hover state of primary buttons and the lower stop of the raised
+  /// finish. Darker in light themes, lighter in dark themes.
   final Color primaryStrong;
 
+  /// Text and icons on a filled primary surface. White in light themes; the
+  /// theme background in dark themes, where white fails contrast.
+  final Color onPrimary;
+
+  /// Selected answer rows (quiet state), selected filter chips and soft
+  /// brand highlights.
+  final Color primaryTint;
+
   final Color secondary;
+
+  /// Soft highlights and illustration fills. Decorative only.
   final Color accent;
-  final Color textPrimary;
-  final Color textSecondary;
+
+  final Color background;
+
+  /// Cards, sheets, fields and inputs.
+  final Color surface;
+
+  /// Soft top panels, section groups and grouped content.
+  final Color surfaceSoft;
+
+  /// Modals, sheets and elevated cards.
+  final Color surfaceRaised;
+
+  /// Decorative card borders and dividers (~1.3:1) — never the only cue for
+  /// a control.
   final Color border;
 
-  /// Disabled-state fill/text — fixed per brightness (not per palette
-  /// family), per the spec. Light values are spec-given; dark values are
-  /// derived (see [AppColors]) since the spec only gives a light-mode pair.
+  /// Input outlines, unselected answer rows and checkbox frames. Meets 3:1
+  /// against [surface].
+  final Color borderStrong;
+
+  final Color textPrimary;
+  final Color textSecondary;
+
+  /// Disabled-state fill/text — fixed per brightness, not per family.
   final Color disabledFill;
   final Color disabledText;
 
+  final ThemeFamily family;
   final bool isDark;
 
   const AppColorScheme({
-    required this.background,
-    required this.surface,
-    required this.surfaceElevated,
     required this.primary,
     required this.primaryStrong,
+    required this.onPrimary,
+    required this.primaryTint,
     required this.secondary,
     required this.accent,
+    required this.background,
+    required this.surface,
+    required this.surfaceSoft,
+    required this.surfaceRaised,
+    required this.border,
+    required this.borderStrong,
     required this.textPrimary,
     required this.textSecondary,
-    required this.border,
     required this.disabledFill,
     required this.disabledText,
+    required this.family,
     required this.isDark,
   });
 
   // ─── Compatibility aliases ────────────────────────────────────────────
-  // Pre-FT-002 call sites (~180 across the app) read these field names.
-  // Rewriting every call site to the spec-named fields above is out of
-  // FT-002's scope (see docs/audit-findings.md Section F / the FT-002
-  // ticket's scope boundary) — but the VALUES they resolve to are now
-  // fully spec-correct, derived from the fields above rather than
-  // hardcoded. New code should prefer the fields above directly.
+  // Pre-V2 call sites read these names. They resolve to V2 tokens so those
+  // screens pick up the new look without per-screen edits. New code should
+  // use the spec-named fields above.
 
-  /// = [accent]. Was previously its own literal; the spec's "accent" token
-  /// serves the same "lighter/brighter than primary" role.
+  /// The pre-V2 secondary background tier: [surfaceSoft] in light themes,
+  /// [surfaceRaised] in dark themes.
+  Color get surfaceElevated => isDark ? surfaceRaised : surfaceSoft;
+
+  /// = [accent].
   Color get primaryLight => accent;
 
-  /// Derived from [textSecondary] at reduced opacity — the spec's
-  /// four-palette table only defines text-primary/text-secondary, not a
-  /// third "muted" tier.
+  /// [textSecondary] at reduced opacity — a third, quieter text tier.
   Color get textMuted => textSecondary.withValues(alpha: 0.7);
 
   /// Semi-opaque [surface] for glass effects — see GlassCard
@@ -77,110 +103,151 @@ class AppColorScheme {
   /// Semi-opaque [border] to match [glassBase].
   Color get glassBorder => border.withValues(alpha: 0.6);
 
-  // ─── On-color content tokens ────────────────────────────────────────────
-  // High-contrast text/icon color for content placed directly on a
-  // [primary]- or [secondary]-colored surface (filled buttons, pills,
-  // badges) — fixed white across all four palettes by design, mirroring
-  // `onPrimary`/`onSecondary` in lib/core/theme/app_theme.dart's Material
-  // ColorScheme. Not palette-adaptive, since [primary]/[secondary] are
-  // themselves chosen per palette to stay legible against white — same
-  // category as [AppColors.googleBrandBlue]: a documented, intentional
-  // fixed value, not a hardcoded literal.
-
-  /// Text/icon color for content on a [primary]-colored surface.
-  Color get onPrimary => Colors.white;
-
-  /// Text/icon color for content on a [secondary]-colored surface.
-  Color get onSecondary => Colors.white;
+  /// Text/icon color on a [secondary]-colored surface. Same rule as
+  /// [onPrimary].
+  Color get onSecondary => onPrimary;
 }
 
-/// Static color tokens: the four adaptive palettes, semantic colors,
+/// Static color tokens: the six theme token sets, semantic colors,
 /// developmental-domain accents, and fixed accessibility constants.
 ///
-/// Use [AppColors.forProfile] to resolve the correct [AppColorScheme] for a
-/// gender + brightness pair, or resolve directly against a manual
-/// Ocean/Blossom override — see lib/core/theme/theme_provider.dart.
+/// Resolve the active scheme through `activeColorSchemeProvider`
+/// (lib/core/theme/theme_provider.dart), or directly with [AppColors.of].
 class AppColors {
   AppColors._();
 
-  // ─── Ocean Light (internal name: boyLight) ─────────────────────────────
-  // Frontend Spec §3, "Ocean Light" column.
+  // All six sets are Frontend Spec v3 §3.2, verbatim.
 
-  static const boyLight = AppColorScheme(
-    primary:         Color(0xFF356FA8),
-    primaryStrong:   Color(0xFF255780),
-    secondary:       Color(0xFF66A6B8),
-    accent:          Color(0xFF8FC7D8),
-    background:      Color(0xFFF6FAFD),
-    surface:         Color(0xFFFFFFFF),
-    surfaceElevated: Color(0xFFEAF3F8), // "surface-soft"
-    textPrimary:     Color(0xFF183247),
-    textSecondary:   Color(0xFF607585),
-    border:          Color(0xFFD8E6EE),
-    disabledFill:    _disabledFillLight,
-    disabledText:    _disabledTextLight,
-    isDark:          false,
+  // ─── Sprout Light (brand + default) ────────────────────────────────────
+  static const sproutLight = AppColorScheme(
+    primary:       Color(0xFF25786C),
+    primaryStrong: Color(0xFF145C53),
+    onPrimary:     Color(0xFFFFFFFF),
+    primaryTint:   Color(0xFFE5EFED),
+    secondary:     Color(0xFF648B6C),
+    accent:        Color(0xFF99CABC),
+    background:    Color(0xFFF6FBFA),
+    surface:       Color(0xFFFFFFFF),
+    surfaceSoft:   Color(0xFFE5F4F0),
+    surfaceRaised: Color(0xFFFFFFFF),
+    border:        Color(0xFFD6E5E2),
+    borderStrong:  Color(0xFF879895),
+    textPrimary:   Color(0xFF112E30),
+    textSecondary: Color(0xFF536868),
+    disabledFill:  _disabledFillLight,
+    disabledText:  _disabledTextLight,
+    family:        ThemeFamily.sprout,
+    isDark:        false,
   );
 
-  // ─── Ocean Dark (internal name: boyDark) ───────────────────────────────
-  // Frontend Spec §3, "Ocean Dark" column. primary-strong is not given by
-  // the spec for dark palettes — derived by mixing 20% black into
-  // `primary` (a standard "pressed" darkening that stays visible against a
-  // dark background; see AppColors._darken).
-
-  static const boyDark = AppColorScheme(
-    primary:         Color(0xFF73A9DB),
-    primaryStrong:   Color(0xFF5C87AF), // derived: primary darkened ~20%
-    secondary:       Color(0xFF65B1BE),
-    accent:          Color(0xFF9ACCDD),
-    background:      Color(0xFF0D1822),
-    surface:         Color(0xFF152532),
-    surfaceElevated: Color(0xFF1C3040), // "surface-raised"
-    textPrimary:     Color(0xFFF2F7FA),
-    textSecondary:   Color(0xFFA7BBC8),
-    border:          Color(0xFF29404F),
-    disabledFill:    _disabledFillDark,
-    disabledText:    _disabledTextDark,
-    isDark:          true,
+  // ─── Sprout Dark ───────────────────────────────────────────────────────
+  static const sproutDark = AppColorScheme(
+    primary:       Color(0xFF74C2B5),
+    primaryStrong: Color(0xFF8ED8CB),
+    onPrimary:     Color(0xFF0B1718),
+    primaryTint:   Color(0xFF243F3D),
+    secondary:     Color(0xFF8EB795),
+    accent:        Color(0xFFA9D6C9),
+    background:    Color(0xFF0B1718),
+    surface:       Color(0xFF122223),
+    surfaceSoft:   Color(0xFF162829),
+    surfaceRaised: Color(0xFF1B2E2F),
+    border:        Color(0xFF2C4041),
+    borderStrong:  Color(0xFF586E6F),
+    textPrimary:   Color(0xFFF1F6F5),
+    textSecondary: Color(0xFFAABCBA),
+    disabledFill:  _disabledFillDark,
+    disabledText:  _disabledTextDark,
+    family:        ThemeFamily.sprout,
+    isDark:        true,
   );
 
-  // ─── Blossom Light (internal name: girlLight) ──────────────────────────
-  // Frontend Spec §3, "Blossom Light" column.
-
-  static const girlLight = AppColorScheme(
-    primary:         Color(0xFFA95F86),
-    primaryStrong:   Color(0xFF85476A),
-    secondary:       Color(0xFF9875B5),
-    accent:          Color(0xFFD7A3BC),
-    background:      Color(0xFFFCF8FB),
-    surface:         Color(0xFFFFFFFF),
-    surfaceElevated: Color(0xFFF7EAF1), // "surface-soft"
-    textPrimary:     Color(0xFF442C3B),
-    textSecondary:   Color(0xFF796471),
-    border:          Color(0xFFECD9E3),
-    disabledFill:    _disabledFillLight,
-    disabledText:    _disabledTextLight,
-    isDark:          false,
+  // ─── Ocean Light (optional look) ───────────────────────────────────────
+  static const oceanLight = AppColorScheme(
+    primary:       Color(0xFF356FA8),
+    primaryStrong: Color(0xFF255780),
+    onPrimary:     Color(0xFFFFFFFF),
+    primaryTint:   Color(0xFFE7EEF5),
+    secondary:     Color(0xFF66A6B8),
+    accent:        Color(0xFF8FC7D8),
+    background:    Color(0xFFF6FAFD),
+    surface:       Color(0xFFFFFFFF),
+    surfaceSoft:   Color(0xFFEAF3F8),
+    surfaceRaised: Color(0xFFFFFFFF),
+    border:        Color(0xFFD8E6EE),
+    borderStrong:  Color(0xFF89979F),
+    textPrimary:   Color(0xFF183247),
+    textSecondary: Color(0xFF607585),
+    disabledFill:  _disabledFillLight,
+    disabledText:  _disabledTextLight,
+    family:        ThemeFamily.ocean,
+    isDark:        false,
   );
 
-  // ─── Blossom Dark (internal name: girlDark) ────────────────────────────
-  // Frontend Spec §3, "Blossom Dark" column. primary-strong derived the
-  // same way as Ocean Dark's (see above).
+  // ─── Ocean Dark ────────────────────────────────────────────────────────
+  static const oceanDark = AppColorScheme(
+    primary:       Color(0xFF73A9DB),
+    primaryStrong: Color(0xFF8BBFF0),
+    onPrimary:     Color(0xFF0D1822),
+    primaryTint:   Color(0xFF263D50),
+    secondary:     Color(0xFF65B1BE),
+    accent:        Color(0xFF9ACCDD),
+    background:    Color(0xFF0D1822),
+    surface:       Color(0xFF152532),
+    surfaceSoft:   Color(0xFF182B39),
+    surfaceRaised: Color(0xFF1C3040),
+    border:        Color(0xFF29404F),
+    borderStrong:  Color(0xFF587081),
+    textPrimary:   Color(0xFFF2F7FA),
+    textSecondary: Color(0xFFA7BBC8),
+    disabledFill:  _disabledFillDark,
+    disabledText:  _disabledTextDark,
+    family:        ThemeFamily.ocean,
+    isDark:        true,
+  );
 
-  static const girlDark = AppColorScheme(
-    primary:         Color(0xFFD58FB2),
-    primaryStrong:   Color(0xFFAA728E), // derived: primary darkened ~20%
-    secondary:       Color(0xFFB49AD0),
-    accent:          Color(0xFFE1B3CB),
-    background:      Color(0xFF1B1218),
-    surface:         Color(0xFF291C25),
-    surfaceElevated: Color(0xFF35242F), // "surface-raised"
-    textPrimary:     Color(0xFFFAF3F7),
-    textSecondary:   Color(0xFFCBB5C1),
-    border:          Color(0xFF493340),
-    disabledFill:    _disabledFillDark,
-    disabledText:    _disabledTextDark,
-    isDark:          true,
+  // ─── Blossom Light (optional look) ─────────────────────────────────────
+  static const blossomLight = AppColorScheme(
+    primary:       Color(0xFFA95F86),
+    primaryStrong: Color(0xFF85476A),
+    onPrimary:     Color(0xFFFFFFFF),
+    primaryTint:   Color(0xFFF5ECF0),
+    secondary:     Color(0xFF9875B5),
+    accent:        Color(0xFFD7A3BC),
+    background:    Color(0xFFFCF8FB),
+    surface:       Color(0xFFFFFFFF),
+    surfaceSoft:   Color(0xFFF7EAF1),
+    surfaceRaised: Color(0xFFFFFFFF),
+    border:        Color(0xFFECD9E3),
+    borderStrong:  Color(0xFFA29099),
+    textPrimary:   Color(0xFF442C3B),
+    textSecondary: Color(0xFF796471),
+    disabledFill:  _disabledFillLight,
+    disabledText:  _disabledTextLight,
+    family:        ThemeFamily.blossom,
+    isDark:        false,
+  );
+
+  // ─── Blossom Dark ──────────────────────────────────────────────────────
+  static const blossomDark = AppColorScheme(
+    primary:       Color(0xFFD58FB2),
+    primaryStrong: Color(0xFFEAA6C8),
+    onPrimary:     Color(0xFF1B1218),
+    primaryTint:   Color(0xFF48313E),
+    secondary:     Color(0xFFB49AD0),
+    accent:        Color(0xFFE1B3CB),
+    background:    Color(0xFF1B1218),
+    surface:       Color(0xFF291C25),
+    surfaceSoft:   Color(0xFF2F202A),
+    surfaceRaised: Color(0xFF35242F),
+    border:        Color(0xFF493340),
+    borderStrong:  Color(0xFF7B6371),
+    textPrimary:   Color(0xFFFAF3F7),
+    textSecondary: Color(0xFFCBB5C1),
+    disabledFill:  _disabledFillDark,
+    disabledText:  _disabledTextDark,
+    family:        ThemeFamily.blossom,
+    isDark:        true,
   );
 
   // ─── Disabled state ─────────────────────────────────────────────────────
@@ -208,31 +275,43 @@ class AppColors {
 
   // ─── Resolver ──────────────────────────────────────────────────────────
 
-  /// Returns the correct [AppColorScheme] for a given gender + brightness
-  /// pair. [gender] should be `'boy'`, `'girl'`, or `'unset'` (defaults to
-  /// Ocean/boy — see lib/core/theme/theme_provider.dart for the full
-  /// gender-default vs. manual-override resolution, which this helper
-  /// doesn't itself implement).
-  static AppColorScheme forProfile({
-    required String gender,
-    required bool isDark,
-  }) {
-    final isGirl = gender == 'girl';
-    if (isGirl) return isDark ? girlDark : girlLight;
-    return isDark ? boyDark : boyLight;
-  }
+  /// The [AppColorScheme] for a theme family + brightness pair.
+  static AppColorScheme of(ThemeFamily family, {required bool isDark}) =>
+      switch (family) {
+        ThemeFamily.sprout => isDark ? sproutDark : sproutLight,
+        ThemeFamily.ocean => isDark ? oceanDark : oceanLight,
+        ThemeFamily.blossom => isDark ? blossomDark : blossomLight,
+      };
 
-  // ─── Semantic colors (single set, not palette-specific) ────────────────
-  // Frontend Spec §3.2.
+  // ─── Semantic colors (single set, not family-specific) ────────────────
+  // Frontend Spec v3 §3.4. The light values are also used for filled
+  // buttons with white text in every theme; dark themes use the lighter
+  // value for status text and icons (see [statusFor]).
 
   static const success = Color(0xFF15803D);
   static const warning = Color(0xFFB45309);
   static const error   = Color(0xFFB91C1C);
   static const info    = Color(0xFF0369A1);
 
+  static const successDark = Color(0xFF4ADE80);
+  static const warningDark = Color(0xFFFBBF24);
+  static const errorDark   = Color(0xFFF87171);
+  static const infoDark    = Color(0xFF38BDF8);
+
+  /// Status text/icon colour for the current brightness: the light value
+  /// in light themes, the lighter value in dark themes.
+  static Color statusFor(Color lightStatus, {required bool isDark}) {
+    if (!isDark) return lightStatus;
+    if (lightStatus == success) return successDark;
+    if (lightStatus == warning) return warningDark;
+    if (lightStatus == error) return errorDark;
+    if (lightStatus == info) return infoDark;
+    return lightStatus;
+  }
+
   // ─── Fixed accessibility constants (same across all palettes) ──────────
   // Deliberately palette-independent per the Frontend Spec — kept
-  // consistent across all four themes as an accessibility convention.
+  // consistent across all six themes as an accessibility convention.
 
   /// Text input focus ring.
   static const focusRing = Color(0xFF2563EB);
@@ -240,54 +319,69 @@ class AppColors {
   /// Modal/bottom-sheet scrim, ~45% black.
   static const scrim = Color.fromRGBO(0, 0, 0, 0.45);
 
-  // ─── Developmental domain accents (single set, not palette-specific) ───
-  // Secondary encoding only — never the sole indicator of a domain.
+  // ─── Developmental domain accents (single set, not family-specific) ───
+  // Frontend Spec v3 §3.5: the muted V2 set. Secondary encoding only — a
+  // 3px bar, a 10-12% tinted icon tile or a small tag colour; never the
+  // sole indicator of a domain and never a full card fill. The constants
+  // below are the light-theme values; dark themes use [domainColorsDark].
 
-  static const domainAttentionPlay      = Color(0xFF7C3AED);
-  static const domainCognitive          = Color(0xFF2563EB);
-  static const domainDailyLiving        = Color(0xFF059669);
-  static const domainFineMotor          = Color(0xFFDB2777);
-  static const domainGrossMotor         = Color(0xFFEA580C);
-  static const domainSensory            = Color(0xFF0891B2);
+  static const domainFineMotor          = Color(0xFFA15B7B); // Berry
+  static const domainGrossMotor         = Color(0xFFA16336); // Clay
+  static const domainDailyLiving        = Color(0xFF538349); // Sage
+  static const domainSensory            = Color(0xFF268099); // Lagoon
+  static const domainAttentionPlay      = Color(0xFF8D619A); // Plum
+  static const domainCognitive          = Color(0xFF4079AC); // Slate blue
+  static const domainSocialEmotional    = Color(0xFF926E24); // Ochre
+  static const domainCommunication      = Color(0xFF6F6BAD); // Periwinkle
 
   /// = [domainDailyLiving]. Pre-FT-002 name for the same domain — kept so
   /// existing call sites (priority_cards.dart, activity_card.dart) keep
   /// compiling; new code should use [domainDailyLiving] or [domainColors].
   static const domainAdaptive = domainDailyLiving;
-  static const domainSocialEmotional    = Color(0xFFE11D48);
-  static const domainCommunication      = Color(0xFF4F46E5);
 
-  /// Domain name -> accent color, keyed exactly as the Frontend Spec names
-  /// them. Prefer this map (or the named constants above) over inventing a
-  /// new domain color inline.
+  /// Domain name -> light-theme accent, keyed exactly as the Frontend Spec
+  /// names them, in questionnaire order.
   static const Map<String, Color> domainColors = {
-    'Attention & Play':   domainAttentionPlay,
-    'Cognitive':          domainCognitive,
-    'Daily Living':       domainDailyLiving,
     'Fine Motor':         domainFineMotor,
     'Gross Motor':        domainGrossMotor,
+    'Daily Living':       domainDailyLiving,
     'Sensory':            domainSensory,
+    'Attention & Play':   domainAttentionPlay,
+    'Cognitive':          domainCognitive,
     'Social & Emotional': domainSocialEmotional,
     'Communication':      domainCommunication,
   };
 
+  /// Domain name -> dark-theme accent.
+  static const Map<String, Color> domainColorsDark = {
+    'Fine Motor':         Color(0xFFE19DBA),
+    'Gross Motor':        Color(0xFFE1A57C),
+    'Daily Living':       Color(0xFF96C38C),
+    'Sensory':            Color(0xFF72C1DA),
+    'Attention & Play':   Color(0xFFCDA2DA),
+    'Cognitive':          Color(0xFF86BAEB),
+    'Social & Emotional': Color(0xFFD1AF70),
+    'Communication':      Color(0xFFAEADEC),
+  };
+
+  /// The accent for [domain] in the current brightness, or null if the
+  /// name isn't one of the eight domains.
+  static Color? domainColorFor(String domain, {required bool isDark}) =>
+      (isDark ? domainColorsDark : domainColors)[domain];
+
   // ─── Legacy static aliases (used by existing screens pre-FT-002) ──────
-  // These are non-adaptive (they don't follow palette family or dark
-  // mode) — new code should use AppColorScheme fields via
-  // activeColorSchemeProvider instead. Kept, with corrected values, so
-  // ~30 existing call sites across features/ keep compiling; rewriting
-  // them to the adaptive scheme is out of FT-002's scope (design-system
-  // foundation, not a full app re-skin).
+  // Non-adaptive (they don't follow theme family or dark mode) — new code
+  // should use AppColorScheme fields via activeColorSchemeProvider instead.
+  // They mirror Sprout Light, the V2 default, so the screens still using
+  // them pick up the V2 look without per-screen edits. Literals rather
+  // than `sproutLight.field` because Dart const expressions can't read
+  // instance fields.
+  static const primary      = Color(0xFF25786C); // = sproutLight.primary
+  static const primaryLight = Color(0xFF99CABC); // = sproutLight.accent
 
-  // Values below duplicate Ocean Light's literals directly (rather than
-  // referencing `boyLight.field`) because Dart doesn't allow instance
-  // field access on a const object inside another const expression.
-  static const primary      = Color(0xFF356FA8); // = boyLight.primary
-  static const primaryLight = Color(0xFF8FC7D8); // = boyLight.accent
-
-  static const textPrimary   = Color(0xFF183247); // = boyLight.textPrimary
-  static const textSecondary = Color(0xFF607585); // = boyLight.textSecondary
-  static const textMuted     = Color(0xFF94A3B8);
+  static const textPrimary   = Color(0xFF112E30); // = sproutLight.textPrimary
+  static const textSecondary = Color(0xFF536868); // = sproutLight.textSecondary
+  static const textMuted     = Color(0xFF879895); // = sproutLight.borderStrong
 
   static const grey50  = Color(0xFFFAFAFA);
   static const grey100 = Color(0xFFF5F5F5);
@@ -303,18 +397,18 @@ class AppColors {
   static const white = Color(0xFFFFFFFF);
   static const black = Color(0xFF000000);
 
-  static const secondary      = Color(0xFF66A6B8); // = boyLight.secondary
-  static const secondaryLight = Color(0xFFB8D6DE);
+  static const secondary      = Color(0xFF648B6C); // = sproutLight.secondary
+  static const secondaryLight = Color(0xFFC1D1C4); // secondary at ~40% over white
 
-  static const accent      = Color(0xFF8FC7D8); // = boyLight.accent
-  static const accentLight = Color(0xFFC3DEE8);
+  static const accent      = Color(0xFF99CABC); // = sproutLight.accent
+  static const accentLight = Color(0xFFCCE5DE); // accent at ~50% over white
 
   static const successLight = Color(0xFF86D4A3);
   static const infoLight    = Color(0xFF7EB8DC);
 
-  static const backgroundPrimary   = Color(0xFFF6FAFD); // = boyLight.background
-  static const backgroundSecondary = Color(0xFFEAF3F8); // = boyLight.surfaceElevated
+  static const backgroundPrimary   = Color(0xFFF6FBFA); // = sproutLight.background
+  static const backgroundSecondary = Color(0xFFE5F4F0); // = sproutLight.surfaceSoft
 
-  static const border = Color(0xFFD8E6EE); // = boyLight.border
+  static const border = Color(0xFFD6E5E2); // = sproutLight.border
   static const shadow = Color(0x0D0F172A);
 }

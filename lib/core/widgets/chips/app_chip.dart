@@ -5,6 +5,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
+import '../cards/raised_surface.dart';
 
 /// A pale-tinted chip labeling a developmental domain. Domain color is a
 /// secondary encoding only — [icon]/[label] must always carry the meaning
@@ -60,8 +61,9 @@ class DomainChip extends ConsumerWidget {
   }
 }
 
-/// A selectable filter chip. Selected = tinted primary fill + theme
-/// `primary` border/text. Unselected = theme `surface` + theme `border`.
+/// A selectable filter chip. Selected = the raised teal finish with
+/// on-primary text; unselected = theme `surface` + `border-strong`
+/// (Frontend Spec v3 §6.2 choice chips).
 ///
 /// Named `AppFilterChip` (not `FilterChip`) to avoid colliding with
 /// Flutter's own `material.dart` `FilterChip`.
@@ -82,13 +84,10 @@ class AppFilterChip extends ConsumerWidget {
     final scheme = ref.watch(activeColorSchemeProvider);
     final disabled = onChanged == null;
 
-    final fill = selected
-        ? scheme.primary.withValues(alpha: scheme.isDark ? 0.24 : 0.12)
-        : scheme.surface;
-    final borderColor = selected ? scheme.primary : scheme.border;
+    final raised = selected && !disabled;
     final textColor = disabled
         ? scheme.disabledText
-        : (selected ? scheme.primary : scheme.textPrimary);
+        : (selected ? scheme.onPrimary : scheme.textPrimary);
 
     return Semantics(
       button: true,
@@ -102,35 +101,55 @@ class AppFilterChip extends ConsumerWidget {
           child: InkWell(
             borderRadius: AppRadius.pillRadius,
             onTap: disabled ? null : () => onChanged!(!selected),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 36),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: fill,
-                borderRadius: AppRadius.pillRadius,
-                border: Border.all(color: borderColor, width: 1),
-              ),
-              // Row+Flexible (not a bare centered Text) so the label wraps
-              // instead of hard-overflowing when constrained — same
-              // reasoning as DomainChip above.
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Flexible(
-                    child: Text(
-                      label,
-                      softWrap: true,
-                      textAlign: TextAlign.center,
-                      style: AppTypography.label.copyWith(color: textColor),
+            child: _wrap(
+              raised: raised,
+              fill: selected ? scheme.primaryTint : scheme.surface,
+              border: selected ? scheme.primary : scheme.borderStrong,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 36),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                // Row+Flexible (not a bare centered Text) so the label wraps
+                // instead of hard-overflowing when constrained — same
+                // reasoning as DomainChip above.
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        label,
+                        softWrap: true,
+                        textAlign: TextAlign.center,
+                        style: AppTypography.label.copyWith(color: textColor),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  /// Selected chips use the shared raised finish; everything else is flat.
+  Widget _wrap({
+    required bool raised,
+    required Color fill,
+    required Color border,
+    required Widget child,
+  }) {
+    if (raised) {
+      return RaisedSurface(glow: false, child: child);
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: AppRadius.pillRadius,
+        border: Border.all(color: border, width: 1),
+      ),
+      child: child,
     );
   }
 }
