@@ -13,6 +13,7 @@ import '../../features/auth/presentation/pages/forgot_password_page.dart';
 import '../../features/auth/presentation/pages/reset_password_page.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../../features/auth/presentation/providers/password_recovery_provider.dart';
+import '../../features/auth/presentation/providers/user_scope.dart';
 import '../../features/dashboard/presentation/pages/dashboard_page.dart';
 import '../../features/onboarding/presentation/pages/child_profile_page.dart';
 import '../../features/onboarding/presentation/pages/intro_page.dart';
@@ -36,10 +37,10 @@ import 'route_guards.dart';
 final appRouterProvider = Provider<GoRouter>((ref) {
   // Registered before _AuthRefreshNotifier so the cache is already cleared
   // when the router re-runs its redirect after a sign-out.
-  ref.listen(
-    authProvider,
-    (_, next) => clearOnboardingCacheOnSignOut(ref, next),
-  );
+  ref.listen(authProvider, (previous, next) {
+    clearOnboardingCacheOnSignOut(ref, next);
+    clearUserScopeOnUserChange(ref, previous, next);
+  });
 
   return GoRouter(
     initialLocation: AppRoutes.splash,
@@ -74,6 +75,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             email: params['email'],
             initialIsSignUp: false,
             passwordWasReset: params['reset'] == 'done',
+            sessionExpired: params['session'] == 'expired',
           );
         },
       ),

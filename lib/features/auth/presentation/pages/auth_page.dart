@@ -38,11 +38,15 @@ class AuthPage extends ConsumerStatefulWidget {
   /// Just came back from setting a new password (FT-015).
   final bool passwordWasReset;
 
+  /// Supabase ended the session (A-07); see [AppRoutes.signInSessionExpired].
+  final bool sessionExpired;
+
   const AuthPage({
     super.key,
     this.email,
     this.initialIsSignUp = true,
     this.passwordWasReset = false,
+    this.sessionExpired = false,
   });
 
   /// Wrong passwords in a row before Sign in locks (A-01 → A-09). Supabase
@@ -104,6 +108,8 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     super.initState();
     if (widget.passwordWasReset) {
       _notice = 'Password updated. Sign in with your new password.';
+    } else if (widget.sessionExpired) {
+      _notice = AuthFailure.sessionExpired.message;
     }
     final email = widget.email?.trim();
     if (email != null && email.isNotEmpty) {
