@@ -40,13 +40,20 @@ class AuthFailure implements Exception {
     field: AuthField.email,
   );
   static const tooManyRequests = AuthFailure(
-    'A-07',
+    'A-09',
     'Too many tries for now. Please wait a few minutes and try again.',
   );
   static const tooManyEmails = AuthFailure(
-    'A-06',
+    'A-09',
     'We’ve sent a few emails already. Please wait a moment before asking '
         'for another.',
+  );
+
+  /// Google (or later Apple) said no, or its token didn't check out with
+  /// Supabase. Cancelling is not a failure: that returns quietly (A-05).
+  static const providerFailed = AuthFailure(
+    'A-06',
+    'We couldn’t sign you in right now. Please try again.',
   );
   static const network = AuthFailure(
     'G-01',

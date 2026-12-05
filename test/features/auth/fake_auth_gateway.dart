@@ -17,6 +17,13 @@ class FakeAuthGateway implements AuthGateway {
   AuthFailure? signInFailure;
   AuthFailure? resendFailure;
 
+  int googleCalls = 0;
+  ProviderOutcome googleOutcome = ProviderOutcome.signedIn;
+  AuthFailure? googleFailure;
+
+  /// Leave a Google sign-in hanging (to test the in-flight guard).
+  Completer<ProviderOutcome>? pendingGoogle;
+
   /// The one code that verifies; anything else is A-03.
   String goodCode = '123456';
 
@@ -51,6 +58,14 @@ class FakeAuthGateway implements AuthGateway {
   Future<void> signIn({required String email, required String password}) async {
     signInCalls++;
     if (signInFailure != null) throw signInFailure!;
+  }
+
+  @override
+  Future<ProviderOutcome> signInWithGoogle() async {
+    googleCalls++;
+    if (pendingGoogle != null) return pendingGoogle!.future;
+    if (googleFailure != null) throw googleFailure!;
+    return googleOutcome;
   }
 
   @override

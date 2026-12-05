@@ -1,14 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_sign_in/google_sign_in.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../../core/config/app_config.dart';
 import '../../../../core/monitoring/analytics_event.dart';
 import '../../../../core/monitoring/analytics_service.dart';
 import '../../../../core/router/app_routes.dart';
-import '../../../../core/services/supabase_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_motion.dart';
 import '../../../../core/theme/app_radius.dart';
@@ -30,8 +26,9 @@ import '../widgets/auth_layout.dart';
 /// Create account / Sign in (deck 2-5 and 2-7).
 ///
 /// FT-011 owns Create account and the unverified-email path out of Sign in
-/// (A-02 → code screen). The rest of Sign in, Google and Apple are FT-014;
-/// they keep their existing behaviour here, only restyled.
+/// (A-02 → code screen); FT-012 owns Continue with Google on both tabs.
+/// The rest of Sign in is FT-014 and Apple is FT-013; they keep their
+/// existing behaviour here, only restyled.
 class AuthPage extends ConsumerStatefulWidget {
   final String? email;
   final bool initialIsSignUp;
@@ -234,47 +231,39 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     }
   }
 
-  // ── Providers (FT-014) ─────────────────────────────────────────────────────
+  // ── Providers ──────────────────────────────────────────────────────────────
 
+  /// FT-012. Cancel returns quietly (A-05); a failure shows inline with
+  /// the email form still right there as the fallback (A-06).
   Future<void> _googleSignIn() async {
     if (_busy) return;
+    FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
       _errors.clear();
       _notice = null;
     });
     try {
-      final googleSignIn = GoogleSignIn(
-        clientId: AppConfig.googleIosClientId,
-        serverClientId: AppConfig.googleWebClientId,
-        scopes: ['email', 'profile'],
-      );
-      final googleUser = await googleSignIn.signIn();
-      if (googleUser == null) return; // cancelled
-
-      final googleAuth = await googleUser.authentication;
-      await SupabaseService.client.auth.signInWithIdToken(
-        provider: OAuthProvider.google,
-        idToken: googleAuth.idToken!,
-        accessToken: googleAuth.accessToken,
-      );
+      final outcome = await ref.read(authGatewayProvider).signInWithGoogle();
       if (!mounted) return;
-      // signInWithIdToken covers both new and returning users and doesn't
-      // say which, so this is always recorded as a sign-in.
-      await completeAuthHandoff(
-        context,
-        ref,
-        event: const SigninCompleted(method: 'google'),
-      );
-    } catch (_) {
-      if (mounted) {
-        _showFailure(
-          const AuthFailure(
-            'G-00',
-            'Google sign-in didn’t work. Please try again.',
-          ),
-        );
+      switch (outcome) {
+        case ProviderOutcome.cancelled:
+          return;
+        case ProviderOutcome.signedUp:
+          await completeAuthHandoff(
+            context,
+            ref,
+            event: const SignupCompleted(method: 'google'),
+          );
+        case ProviderOutcome.signedIn:
+          await completeAuthHandoff(
+            context,
+            ref,
+            event: const SigninCompleted(method: 'google'),
+          );
       }
+    } on AuthFailure catch (f) {
+      if (mounted) _showFailure(f);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

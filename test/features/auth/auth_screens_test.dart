@@ -1,4 +1,5 @@
-// FT-011: Create account, Sign in (A-02 path only) and Verify email,
+// FT-011: Create account, Sign in (A-02 path only) and Verify email;
+// FT-012: Continue with Google on both tabs. All
 // driven through a fake AuthGateway so no Supabase is involved.
 import 'dart:async';
 
@@ -443,6 +444,125 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
       await tester.pump(const Duration(seconds: 61));
+    });
+  });
+
+  group('Continue with Google', () {
+    Future<_Host> open(WidgetTester tester, String route) async {
+      final host = _Host();
+      await tester.pumpWidget(host.build(route));
+      await tester.pumpAndSettle();
+      return host;
+    }
+
+    Future<void> tapGoogle(WidgetTester tester) async {
+      final button = find.text('Continue with Google');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pump();
+    }
+
+    for (final route in [AppRoutes.signUp, AppRoutes.signIn]) {
+      testWidgets('signs in and goes Home from $route', (tester) async {
+        final host = await open(tester, route);
+
+        await tapGoogle(tester);
+        await tester.pumpAndSettle();
+
+        expect(host.gateway.googleCalls, 1);
+        expect(host.location, AppRoutes.home);
+        expect(host.analytics.events, contains('signin_completed'));
+      });
+    }
+
+    testWidgets('a brand-new Google account is recorded as a sign-up', (
+      tester,
+    ) async {
+      final host = _Host()..gateway.googleOutcome = ProviderOutcome.signedUp;
+      await tester.pumpWidget(host.build(AppRoutes.signUp));
+      await tester.pumpAndSettle();
+
+      await tapGoogle(tester);
+      await tester.pumpAndSettle();
+
+      expect(host.location, AppRoutes.home);
+      expect(host.analytics.events, contains('signup_completed'));
+      expect(host.analytics.events, isNot(contains('signin_completed')));
+    });
+
+    testWidgets('cancelling returns quietly and Google can be tried again', (
+      tester,
+    ) async {
+      final host = _Host()..gateway.googleOutcome = ProviderOutcome.cancelled;
+      await tester.pumpWidget(host.build(AppRoutes.signIn));
+      await tester.pumpAndSettle();
+
+      await tapGoogle(tester);
+      await tester.pumpAndSettle();
+
+      expect(host.location, AppRoutes.signIn);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.textContaining('cancel'), findsNothing);
+      expect(find.text(AuthFailure.providerFailed.message), findsNothing);
+
+      await tapGoogle(tester);
+      await tester.pumpAndSettle();
+      expect(host.gateway.googleCalls, 2);
+    });
+
+    testWidgets('a provider failure (A-06) shows inline and can be retried', (
+      tester,
+    ) async {
+      final host = _Host()..gateway.googleFailure = AuthFailure.providerFailed;
+      await tester.pumpWidget(host.build(AppRoutes.signIn));
+      await tester.pumpAndSettle();
+
+      await tapGoogle(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text(AuthFailure.providerFailed.message), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(host.location, AppRoutes.signIn);
+
+      host.gateway
+        ..googleFailure = null
+        ..googleOutcome = ProviderOutcome.signedIn;
+      await tapGoogle(tester);
+      await tester.pumpAndSettle();
+      expect(host.location, AppRoutes.home);
+    });
+
+    testWidgets('no connection shows the network message', (tester) async {
+      final host = _Host()..gateway.googleFailure = AuthFailure.network;
+      await tester.pumpWidget(host.build(AppRoutes.signUp));
+      await tester.pumpAndSettle();
+
+      await tapGoogle(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text(AuthFailure.network.message), findsOneWidget);
+      expect(host.location, AppRoutes.signUp);
+    });
+
+    testWidgets('a second tap while Google is open starts nothing else', (
+      tester,
+    ) async {
+      final host = _Host()
+        ..gateway.pendingGoogle = Completer<ProviderOutcome>();
+      await tester.pumpWidget(host.build(AppRoutes.signIn));
+      await tester.pumpAndSettle();
+
+      await tapGoogle(tester);
+      await tester.tap(find.text('Continue with Google'), warnIfMissed: false);
+      await tester.pump();
+      expect(host.gateway.googleCalls, 1);
+
+      // The email form is locked too while Google is in flight.
+      await _tapPrimary(tester, 'Sign in');
+      expect(host.gateway.signInCalls, 0);
+
+      host.gateway.pendingGoogle!.complete(ProviderOutcome.cancelled);
+      await tester.pumpAndSettle();
     });
   });
 }
