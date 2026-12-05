@@ -172,7 +172,8 @@ class SupabaseAuthGateway implements AuthGateway {
       throw failure;
     } on AuthFailure {
       rethrow;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Google sign-in failed: ${e.runtimeType}: $e');
       throw AuthFailure.providerFailed;
     }
 
@@ -188,14 +189,17 @@ class SupabaseAuthGateway implements AuthGateway {
       return isNewUser(res.user)
           ? ProviderOutcome.signedUp
           : ProviderOutcome.signedIn;
-    } on AuthRetryableFetchException {
+    } on AuthRetryableFetchException catch (e) {
+      debugPrint('Google token exchange could not reach Supabase: $e');
       throw AuthFailure.network;
     } on AuthException catch (e) {
       debugPrint(
-        'Supabase rejected the Google token: ${e.code ?? e.statusCode}',
+        'Supabase rejected the Google token: '
+        '${e.code ?? e.statusCode} ${e.message}',
       );
       throw AuthFailure.providerFailed;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Google sign-in failed after Supabase: ${e.runtimeType}: $e');
       throw AuthFailure.network;
     } finally {
       // Drop the Google SDK's own signed-in state so it isn't a second
