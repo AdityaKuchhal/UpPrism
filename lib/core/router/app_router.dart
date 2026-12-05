@@ -16,13 +16,13 @@ import '../../features/auth/presentation/providers/password_recovery_provider.da
 import '../../features/auth/presentation/providers/user_scope.dart';
 import '../../features/dashboard/presentation/pages/dashboard_page.dart';
 import '../../features/onboarding/presentation/pages/child_profile_page.dart';
+import '../../features/onboarding/presentation/pages/consent_page.dart';
 import '../../features/onboarding/presentation/pages/intro_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/progress/presentation/pages/progress_page.dart';
 import '../../features/search/presentation/pages/search_page.dart';
 import '../../features/splash/presentation/pages/splash_page.dart';
 import '../widgets/feedback/not_found_screen.dart';
-import '../widgets/feedback/placeholder_screen.dart';
 import 'app_routes.dart';
 import 'app_shell.dart';
 import 'route_guards.dart';
@@ -108,16 +108,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.onboardingConsent,
         name: 'onboarding-consent',
-        // STUB: ConsentStepCheck always reports satisfied today (FT-017 owns
-        // the real table), so the guard never actually routes anyone here —
-        // this route exists so FT-017 only has to flip the check, not add a
-        // route. See route_guards.dart's ConsentStepCheck.
-        builder: (context, state) => const PlaceholderScreen(
-          title: 'Consent',
-          message: 'Consent collection is coming soon.',
-          safeActionLabel: 'Continue',
-          safeActionRoute: AppRoutes.onboardingChildProfile,
-        ),
+        builder: (context, state) => const ConsentPage(),
       ),
       GoRoute(
         path: AppRoutes.onboardingChildProfile,

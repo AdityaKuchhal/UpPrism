@@ -110,6 +110,10 @@ class FakeAuthGateway implements AuthGateway {
   @override
   Future<void> cancelPasswordReset() async => cancelResetCalls++;
 
+  int signOutCalls = 0;
+  @override
+  Future<void> signOut() async => signOutCalls++;
+
   @override
   String? get currentUserId => 'user-1';
 }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../../features/auth/presentation/providers/password_recovery_provider.dart';
+import '../../features/onboarding/data/consent_repository.dart';
 import '../services/supabase_service.dart';
 import 'app_routes.dart';
 
@@ -47,10 +48,16 @@ class ConsentStepCheck extends OnboardingStepCheck {
 
   @override
   Future<bool> isSatisfied(Ref ref, String userId) async {
-    // TODO(FT-017): query consents table once it exists; currently a
-    // no-op pass-through so existing users aren't blocked on a table that
-    // doesn't exist.
-    return true;
+    // Every required acknowledgement, for the current wording. A new
+    // ConsentDocument.version sends everyone back here once.
+    try {
+      final accepted =
+          await ref.read(consentRepositoryProvider).acceptedTypes(userId);
+      return accepted.containsAll(ConsentDocument.required);
+    } catch (_) {
+      // Fail closed, like the other steps.
+      return false;
+    }
   }
 }
 
