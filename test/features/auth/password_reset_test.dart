@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:upprism/core/router/app_routes.dart';
 import 'package:upprism/features/auth/data/auth_gateway.dart';
+import 'package:upprism/features/auth/data/email_apps.dart';
 import 'package:upprism/features/auth/domain/auth_failure.dart';
 import 'package:upprism/features/auth/presentation/pages/auth_page.dart';
 import 'package:upprism/features/auth/presentation/pages/forgot_password_page.dart';
@@ -22,6 +23,9 @@ final _goodLink = Uri.parse(
 );
 
 class _Host {
+  _Host({this.emailApps = const []});
+
+  final List<EmailApp> emailApps;
   final gateway = FakeAuthGateway();
   final links = StreamController<Uri>.broadcast();
   late final ProviderContainer container;
@@ -32,6 +36,7 @@ class _Host {
       overrides: [
         authGatewayProvider.overrideWithValue(gateway),
         appLinkStreamProvider.overrideWithValue(links.stream),
+        installedEmailAppsProvider.overrideWith((_) async => emailApps),
       ],
     );
     final refresh = ValueNotifier(0);
@@ -246,6 +251,43 @@ void main() {
 
       expect(host.location, startsWith(AppRoutes.signIn));
       expect(find.text('sam@example.com'), findsOneWidget);
+    });
+
+    testWidgets('Open email app only shows when an email app is installed', (
+      tester,
+    ) async {
+      final host = _Host();
+      await tester.pumpWidget(
+        host.build('${AppRoutes.forgotPassword}?email=sam@example.com'),
+      );
+      await tester.pumpAndSettle();
+      await _tap(tester, 'Send reset link');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Check your email'), findsOneWidget);
+      expect(find.text('Open email app'), findsNothing);
+      await tester.pump(ForgotPasswordPage.resendCooldown);
+    });
+
+    testWidgets('with more than one email app, the parent picks', (
+      tester,
+    ) async {
+      final host = _Host(emailApps: knownEmailApps.take(2).toList());
+      await tester.pumpWidget(
+        host.build('${AppRoutes.forgotPassword}?email=sam@example.com'),
+      );
+      await tester.pumpAndSettle();
+      await _tap(tester, 'Send reset link');
+      await tester.pumpAndSettle();
+
+      await _tap(tester, 'Open email app');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Open Mail'), findsOneWidget);
+      expect(find.text('Open Gmail'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await tester.pump(ForgotPasswordPage.resendCooldown);
     });
 
     testWidgets('lays out at 200% text without overflow', (tester) async {

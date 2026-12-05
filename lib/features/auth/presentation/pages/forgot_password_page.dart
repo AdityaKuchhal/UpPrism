@@ -1,10 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_radius.dart';
@@ -14,6 +12,7 @@ import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/inputs/app_text_field.dart';
 import '../../data/auth_gateway.dart';
+import '../../data/email_apps.dart';
 import '../../domain/auth_failure.dart';
 import '../../domain/auth_validators.dart';
 import '../widgets/auth_step_scaffold.dart';
@@ -125,12 +124,39 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
     _backToSignIn();
   }
 
-  /// iOS has a URL for the Mail app; Android has no equivalent that a link
-  /// can open, so the button is iOS only.
-  Future<void> _openEmailApp() async {
-    try {
-      await launchUrl(Uri.parse('message://'));
-    } catch (_) {}
+  /// One app: straight there. More than one: let the parent pick, since
+  /// Mail being installed doesn't mean it's where their email is.
+  Future<void> _openEmailApp(List<EmailApp> apps) async {
+    if (apps.length == 1) return openEmailApp(apps.single);
+    final scheme = ref.read(activeColorSchemeProvider);
+    final picked = await showModalBottomSheet<EmailApp>(
+      context: context,
+      backgroundColor: scheme.surface,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final app in apps)
+              ListTile(
+                leading: Icon(
+                  Icons.mail_outline_rounded,
+                  color: scheme.textSecondary,
+                ),
+                title: Text(
+                  'Open ${app.name}',
+                  style: AppTypography.typeBody.copyWith(
+                    color: scheme.textPrimary,
+                  ),
+                ),
+                onTap: () => Navigator.of(context).pop(app),
+              ),
+            const SizedBox(height: AppSpacing.space2),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) await openEmailApp(picked);
   }
 
   static String _mmss(int seconds) =>
@@ -196,6 +222,8 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
   Widget _checkEmail() {
     final scheme = ref.watch(activeColorSchemeProvider);
     final email = _email.text.trim();
+    final emailApps =
+        ref.watch(installedEmailAppsProvider).value ?? const <EmailApp>[];
     return AuthStepScaffold(
       icon: Icons.mark_email_read_outlined,
       title: 'Check your email',
@@ -228,11 +256,11 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
             const SizedBox(height: AppSpacing.space3),
             AuthFormMessage(_failure!.message),
           ],
-          if (defaultTargetPlatform == TargetPlatform.iOS) ...[
+          if (emailApps.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.space4),
             AppButton.primary(
               label: 'Open email app',
-              onPressed: _openEmailApp,
+              onPressed: () => _openEmailApp(emailApps),
             ),
           ],
         ],
