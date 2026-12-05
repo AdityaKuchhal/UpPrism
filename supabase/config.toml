@@ -279,6 +279,23 @@ url = ""
 # If enabled, the nonce check will be skipped. Required for local sign in with Google auth.
 skip_nonce_check = false
 
+# Continue with Google (FT-012). The app uses the native SDK and hands
+# Supabase the ID token (signInWithIdToken), so there is no redirect URL.
+# client_id lists every audience the token can carry: the web client ID
+# first (the app's serverClientId), then the iOS client ID. Off by default
+# so `supabase start` works without Google credentials; to try it locally,
+# set the two env vars and flip enabled. The hosted projects are set in the
+# dashboard (see README, "Google Sign-In").
+[auth.external.google]
+enabled = false
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
+# DO NOT commit the secret. It stays server-side; the app never sees it.
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+redirect_uri = ""
+url = ""
+# Keep the nonce check on: the app sends a fresh nonce per attempt.
+skip_nonce_check = false
+
 # Allow Solana wallet holders to sign in to your project via the Sign in with Solana (SIWS, EIP-4361) standard.
 # You can configure "web3" rate limit in the [auth.rate_limit] section and set up [auth.captcha] if self-hosting.
 [auth.web3.solana]

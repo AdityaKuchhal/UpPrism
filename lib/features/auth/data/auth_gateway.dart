@@ -1,9 +1,15 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/services/supabase_service.dart';
 import '../domain/auth_failure.dart';
+import 'google_nonce.dart';
 
 /// What happened after Create account.
 enum SignUpOutcome {
@@ -12,6 +18,18 @@ enum SignUpOutcome {
 
   /// Email confirmation is off for this environment: already signed in.
   signedIn,
+}
+
+/// What happened after Continue with Google.
+enum ProviderOutcome {
+  /// First time this Google account was used: a new UpPrism account.
+  signedUp,
+
+  /// An existing account (Google before, or the same verified email).
+  signedIn,
+
+  /// The parent closed the Google sheet. Not an error (A-05).
+  cancelled,
 }
 
 /// The email/password auth calls the sign-up, sign-in and verify screens
@@ -35,6 +53,10 @@ abstract class AuthGateway {
   Future<void> resendSignupCode({required String email});
 
   Future<void> signIn({required String email, required String password});
+
+  /// Native Google sign-in exchanged for a Supabase session (FT-012).
+  /// Throws [AuthFailure.providerFailed] (A-06) or [AuthFailure.network].
+  Future<ProviderOutcome> signInWithGoogle();
 
   String? get currentUserId;
 }
@@ -124,6 +146,68 @@ class SupabaseAuthGateway implements AuthGateway {
   }
 
   @override
+  Future<ProviderOutcome> signInWithGoogle() async {
+    final google = GoogleSignIn.instance;
+    // A fresh nonce per attempt. initialize() only stores its config on
+    // iOS and Android, so calling it again for each attempt is safe.
+    final nonce = GoogleNonce.generate();
+    final String idToken;
+    try {
+      await google.initialize(
+        // iOS needs its own client ID; Android is identified by package
+        // name + signing SHA-1 and ignores this.
+        clientId: Platform.isIOS ? AppConfig.googleIosClientId : null,
+        // The web client ID is the audience Supabase checks the token for.
+        serverClientId: AppConfig.googleWebClientId,
+        nonce: nonce.hashed,
+      );
+      final account = await google.authenticate();
+      final token = account.authentication.idToken;
+      if (token == null) throw AuthFailure.providerFailed;
+      idToken = token;
+    } on GoogleSignInException catch (e) {
+      final failure = googleFailureFor(e);
+      if (failure == null) return ProviderOutcome.cancelled;
+      debugPrint('Google sign-in failed: ${e.code.name}');
+      throw failure;
+    } on AuthFailure {
+      rethrow;
+    } catch (_) {
+      throw AuthFailure.providerFailed;
+    }
+
+    try {
+      // Only the ID token is sent: no Google access token is requested,
+      // so there's none to store. Supabase's session is the only one kept.
+      final res = await _auth.signInWithIdToken(
+        provider: OAuthProvider.google,
+        idToken: idToken,
+        nonce: nonce.raw,
+      );
+      await _storeToken(res.session);
+      return isNewUser(res.user)
+          ? ProviderOutcome.signedUp
+          : ProviderOutcome.signedIn;
+    } on AuthRetryableFetchException {
+      throw AuthFailure.network;
+    } on AuthException catch (e) {
+      debugPrint(
+        'Supabase rejected the Google token: ${e.code ?? e.statusCode}',
+      );
+      throw AuthFailure.providerFailed;
+    } catch (_) {
+      throw AuthFailure.network;
+    } finally {
+      // Drop the Google SDK's own signed-in state so it isn't a second
+      // session alongside Supabase's (and the next attempt can pick a
+      // different account).
+      try {
+        await google.signOut();
+      } catch (_) {}
+    }
+  }
+
+  @override
   String? get currentUserId {
     try {
       return SupabaseService.currentUser?.id;
@@ -131,4 +215,33 @@ class SupabaseAuthGateway implements AuthGateway {
       return null;
     }
   }
+}
+
+/// Maps a Google SDK error to what the parent sees. `null` means the
+/// parent backed out: return quietly (Security & Access A-05).
+@visibleForTesting
+AuthFailure? googleFailureFor(GoogleSignInException e) {
+  switch (e.code) {
+    case GoogleSignInExceptionCode.canceled:
+      return null;
+    case GoogleSignInExceptionCode.interrupted:
+    case GoogleSignInExceptionCode.uiUnavailable:
+    case GoogleSignInExceptionCode.clientConfigurationError:
+    case GoogleSignInExceptionCode.providerConfigurationError:
+    case GoogleSignInExceptionCode.userMismatch:
+    case GoogleSignInExceptionCode.unknownError:
+      return AuthFailure.providerFailed;
+  }
+}
+
+/// Supabase doesn't say whether an ID-token sign-in created the user, so
+/// treat it as new when the account was created moments before this
+/// sign-in. Only used to label analytics (sign-up vs sign-in).
+@visibleForTesting
+bool isNewUser(User? user) {
+  if (user == null) return false;
+  final created = DateTime.tryParse(user.createdAt);
+  final lastSignIn = DateTime.tryParse(user.lastSignInAt ?? '');
+  if (created == null || lastSignIn == null) return false;
+  return lastSignIn.difference(created).abs() < const Duration(seconds: 30);
 }

@@ -66,8 +66,13 @@ void main() {
         map('User already registered', code: 'user_already_exists').code,
         'A-04',
       );
-      expect(map('rate', code: 'over_email_send_rate_limit').code, 'A-06');
-      expect(map('slow down', status: '429').code, 'A-07');
+      expect(
+        map('rate', code: 'over_email_send_rate_limit'),
+        AuthFailure.tooManyEmails,
+      );
+      expect(map('slow down', status: '429'), AuthFailure.tooManyRequests);
+      expect(AuthFailure.tooManyEmails.code, 'A-09');
+      expect(AuthFailure.tooManyRequests.code, 'A-09');
     });
 
     test('A-03 and A-04 land on the right field', () {
