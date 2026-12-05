@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -121,13 +119,21 @@ class _IntroPageState extends ConsumerState<IntroPage> {
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                // The top panel takes a bit over half the space on a normal
-                // phone and gives ground to the text on short screens or at
-                // large text sizes, so nothing overflows.
-                final panelHeight = math.min(
-                  topInset + 400,
-                  constraints.maxHeight * 0.58,
-                );
+                // As in the V2 deck, the text sits directly above the
+                // buttons and the top panel takes whatever height is left.
+                // Reserve room for the longest copy (2-line headline,
+                // 3-line body) at the current text size so the panel is the
+                // same height on every slide; on short screens or at large
+                // text the panel keeps a floor and the text scrolls.
+                final scaler = MediaQuery.textScalerOf(context);
+                final textReserve =
+                    scaler.scale(36) * 2 +
+                    AppSpacing.space3 +
+                    scaler.scale(24) * 3 +
+                    AppSpacing.space4;
+                final panelHeight =
+                    (constraints.maxHeight - _Slide.dotsSpace - textReserve)
+                        .clamp(constraints.maxHeight * 0.4, topInset + 420);
 
                 return Stack(
                   children: [
@@ -244,6 +250,9 @@ class _Slide extends ConsumerWidget {
   final double panelHeight;
   final double topInset;
 
+  /// Gap under the panel that holds the fixed pager dots.
+  static const dotsSpace = AppSpacing.space10;
+
   const _Slide({
     required this.index,
     required this.panelHeight,
@@ -256,7 +265,8 @@ class _Slide extends ConsumerWidget {
     final copy = IntroCopy.slides[index];
 
     // Room left for the header row inside the panel.
-    const headerSpace = 64.0;
+    // Header row (48) plus the deck's ~40pt gap above the visual.
+    const headerSpace = 88.0;
 
     final visual = switch (index) {
       0 => const _SeedlingDome(),
@@ -302,7 +312,7 @@ class _Slide extends ConsumerWidget {
           ),
         ),
         // Space for the fixed pager dots.
-        const SizedBox(height: AppSpacing.space10),
+        const SizedBox(height: dotsSpace),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space6),
@@ -357,22 +367,32 @@ class _SeedlingDome extends ConsumerWidget {
         child: Stack(
           alignment: Alignment.bottomCenter,
           children: [
-            // The soft dome: a translucent arch with a light rim.
-            Container(
-              width: width * 0.78,
-              height: height * 0.86,
-              decoration: BoxDecoration(
-                color: scheme.surface.withValues(
-                  alpha: scheme.isDark ? 0.10 : 0.45,
-                ),
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(width * 0.39),
-                ),
-                border: Border.all(
+            // The soft dome: a translucent arch with a light rim that
+            // fades out at the base instead of ending in a hard edge.
+            ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (rect) => const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.white, Colors.white, Colors.transparent],
+                stops: [0, 0.6, 1],
+              ).createShader(rect),
+              child: Container(
+                width: width * 0.78,
+                height: height * 0.86,
+                decoration: BoxDecoration(
                   color: scheme.surface.withValues(
-                    alpha: scheme.isDark ? 0.16 : 0.85,
+                    alpha: scheme.isDark ? 0.10 : 0.45,
                   ),
-                  width: 1.5,
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(width * 0.39),
+                  ),
+                  border: Border.all(
+                    color: scheme.surface.withValues(
+                      alpha: scheme.isDark ? 0.16 : 0.85,
+                    ),
+                    width: 1.5,
+                  ),
                 ),
               ),
             ),
@@ -425,18 +445,20 @@ class _StatCards extends StatelessWidget {
     return Semantics(
       label: '8 areas of development, 40 simple questions, 3 focus areas you choose',
       excludeSemantics: true,
+      // Sizes measured from the V2 deck: 352pt block, 308pt cards,
+      // 44pt stagger, 6pt between cards.
       child: SizedBox(
-        width: 340,
+        width: 352,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             for (var i = 0; i < _facts.length; i++) ...[
-              if (i > 0) const SizedBox(height: AppSpacing.space3),
+              if (i > 0) const SizedBox(height: 6),
               // Staggered like the deck: the middle card sits further right.
               Padding(
                 padding: EdgeInsets.only(
-                  left: i == 1 ? AppSpacing.space8 : 0,
-                  right: i == 1 ? 0 : AppSpacing.space8,
+                  left: i == 1 ? 44 : 0,
+                  right: i == 1 ? 0 : 44,
                 ),
                 child: _StatCard(
                   number: _facts[i].number,
@@ -480,7 +502,7 @@ class _StatCard extends ConsumerWidget {
       child: Row(
         children: [
           SizedBox(
-            width: 60,
+            width: 52,
             child: Text(
               number,
               textAlign: TextAlign.center,
@@ -505,6 +527,8 @@ class _StatCard extends ConsumerWidget {
                 Text(
                   title,
                   style: AppTypography.typeCardTitle.copyWith(
+                    fontSize: 16.5,
+                    height: 21 / 16.5,
                     color: scheme.textPrimary,
                   ),
                 ),
@@ -512,6 +536,8 @@ class _StatCard extends ConsumerWidget {
                 Text(
                   detail,
                   style: AppTypography.typeLabel.copyWith(
+                    fontSize: 13.5,
+                    height: 18 / 13.5,
                     color: scheme.textSecondary,
                   ),
                 ),
@@ -579,7 +605,10 @@ class _ProgressPreview extends ConsumerWidget {
         Container(
           width: 10,
           height: 10,
-          decoration: BoxDecoration(color: c, borderRadius: AppRadius.smRadius),
+          decoration: BoxDecoration(
+            color: c,
+            borderRadius: BorderRadius.circular(3),
+          ),
         ),
         const SizedBox(width: AppSpacing.space1),
         Text(label, style: caption),
@@ -590,7 +619,7 @@ class _ProgressPreview extends ConsumerWidget {
       label: 'Example progress chart across all 8 areas',
       excludeSemantics: true,
       child: SizedBox(
-        width: 340,
+        width: 360,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -654,7 +683,7 @@ class _ProgressPreview extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(height: AppSpacing.space4),
+            const SizedBox(height: AppSpacing.space6),
             Container(
               margin: const EdgeInsets.symmetric(horizontal: AppSpacing.space5),
               padding: const EdgeInsets.symmetric(
