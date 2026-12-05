@@ -32,6 +32,13 @@ import 'route_guards.dart';
 // for the guard design.
 
 final appRouterProvider = Provider<GoRouter>((ref) {
+  // Registered before _AuthRefreshNotifier so the cache is already cleared
+  // when the router re-runs its redirect after a sign-out.
+  ref.listen(
+    authProvider,
+    (_, next) => clearOnboardingCacheOnSignOut(ref, next),
+  );
+
   return GoRouter(
     initialLocation: AppRoutes.splash,
     refreshListenable: _AuthRefreshNotifier(ref),

@@ -279,6 +279,18 @@ void main() {
       );
     });
 
+    test('a signed-in auth change leaves the cache alone', () async {
+      final steps = [const _AlwaysSatisfied(AppRoutes.onboardingConsent)];
+      await evaluateRedirectFor(_authed, ref, AppRoutes.home, steps: steps);
+
+      clearOnboardingCacheOnSignOut(ref, _authed);
+
+      expect(
+        ref.read(onboardingCompleteCacheProvider.notifier).isComplete('user-1'),
+        isTrue,
+      );
+    });
+
     test('sign-out clears the cache so a later sign-in re-verifies live', () async {
       final steps = [const _AlwaysSatisfied(AppRoutes.onboardingConsent)];
       await evaluateRedirectFor(_authed, ref, AppRoutes.home, steps: steps);
@@ -287,7 +299,7 @@ void main() {
         isTrue,
       );
 
-      await evaluateRedirectFor(_unauth, ref, AppRoutes.signIn);
+      clearOnboardingCacheOnSignOut(ref, _unauth);
 
       expect(
         ref.read(onboardingCompleteCacheProvider.notifier).isComplete('user-1'),
