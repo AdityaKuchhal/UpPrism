@@ -1,204 +1,520 @@
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/app_routes.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_motion.dart';
+import '../../../../core/theme/app_radius.dart';
+import '../../../../core/theme/app_shadows.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/brand/brand_lockup.dart';
+import '../../../../core/widgets/buttons/app_button.dart';
+import '../../data/intro_seen_store.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// IntroPage
+// FT-010: Onboarding intro (3 slides) and welcome actions.
+//
+// Rebuilt from the approved App Flow V2 deck (Frontend Spec v3 §3.7 A):
+// brand lockup top-left, Skip pill top-right (slides 1–2), a soft mint top
+// panel holding one illustration or preview card, a three-dot pager, the
+// headline and body, then a full-width raised Continue ("Get started" on
+// slide 3), "I already have an account" and the trust line.
+//
+// Slide 3 is the welcome step: Get started opens Create account, "I already
+// have an account" opens Sign in. Skip opens Create account. Leaving the
+// intro any of these ways marks it seen, so later signed-out launches go
+// straight to Sign in (see splashDestination).
+//
+// Copy rule: plain and calm — no diagnostic or treatment claims, and never
+// daily or scheduled check-ins (daily wording is for activities only).
 // ─────────────────────────────────────────────────────────────────────────────
+
+/// The three slides' V2 copy, verbatim from the App Flow V2 deck.
+class IntroCopy {
+  IntroCopy._();
+
+  static const slides = [
+    (
+      title: 'Support your child, one small step at a time',
+      body: "One short questionnaire, then everyday activities picked for your child's age.",
+    ),
+    (
+      title: 'See their strengths, then what to practise',
+      body:
+          'Answer the questionnaire at your own pace. Then choose 3 focus areas '
+          'and get activities for each.',
+    ),
+    (
+      title: "See how far you've come together",
+      body: "Retake the questionnaire any time to see what's changed. It's all saved.",
+    ),
+  ];
+
+  static const skip = 'Skip';
+  static const next = 'Continue';
+  static const getStarted = 'Get started';
+  static const haveAccount = 'I already have an account';
+  static const trustAges = 'Ages 1 to 5';
+  static const trustPrivate = 'Private by default';
+}
 
 class IntroPage extends ConsumerStatefulWidget {
   const IntroPage({super.key});
+
+  /// Dedicated clay illustration for slide 1 (seedling on a pebble inside a
+  /// soft dome). Until the artwork is added at this path, the slide shows
+  /// the UpPrism mark in the dome instead.
+  static const seedlingAsset = 'assets/images/onboarding_seedling.png';
 
   @override
   ConsumerState<IntroPage> createState() => _IntroPageState();
 }
 
-class _IntroPageState extends ConsumerState<IntroPage>
-    with TickerProviderStateMixin {
+class _IntroPageState extends ConsumerState<IntroPage> {
   final _pageController = PageController();
-  int _currentPage = 0;
+  int _page = 0;
 
-  // 6-second background gradient cycle
-  late final AnimationController _bgController;
-
-  // 3-second float loop for slide 1 cards
-  late final AnimationController _floatController;
-
-  // Slide 1 card entry (700ms total, 3 cards staggered 150ms × 400ms each)
-  late final AnimationController _slide1Entry;
-
-  // Bar chart grow animation for slide 3
-  late final AnimationController _barController;
-
-  @override
-  void initState() {
-    super.initState();
-
-    _bgController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 6),
-    )..repeat(reverse: true);
-
-    _floatController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 8),
-    )..repeat(reverse: true);
-
-    _slide1Entry = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 700),
-    );
-
-    _barController = AnimationController(
-      vsync: this,
-      duration:
-          const Duration(milliseconds: 1020), // 8 bars × 60ms stagger + 600ms
-    );
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _slide1Entry.forward();
-    });
-  }
+  static const _lastPage = 2;
 
   @override
   void dispose() {
     _pageController.dispose();
-    _bgController.dispose();
-    _floatController.dispose();
-    _slide1Entry.dispose();
-    _barController.dispose();
     super.dispose();
   }
 
-  void _onPageChanged(int index) {
-    setState(() => _currentPage = index);
-    if (index == 0) _slide1Entry.forward(from: 0);
-    if (index == 2) _barController.forward(from: 0);
+  void _leaveTo(String route) {
+    IntroSeenStore.markSeen();
+    context.go(route);
   }
 
-  // ── Navigation — untouched ────────────────────────────────────────────────
-  void _nextPage() {
-    if (_currentPage < 2) {
-      _pageController.nextPage(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
-      );
+  void _onPrimary() {
+    if (_page < _lastPage) {
+      final duration = AppMotion.sheetOrNone(context);
+      if (duration == Duration.zero) {
+        _pageController.jumpToPage(_page + 1);
+      } else {
+        _pageController.nextPage(
+          duration: duration,
+          curve: AppMotion.sheetCurve,
+        );
+      }
     } else {
-      _goToSignup();
+      _leaveTo(AppRoutes.signUp);
     }
   }
-
-  void _skipIntro() => _goToSignup();
-  void _goToSignup() => context.go(AppRoutes.signUp);
-  // ─────────────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
     final scheme = ref.watch(activeColorSchemeProvider);
+    final isLast = _page == _lastPage;
+    final topInset = MediaQuery.paddingOf(context).top;
 
     return Scaffold(
-      body: Stack(
+      backgroundColor: scheme.background,
+      body: Column(
         children: [
-          // ── Layer 1: animated gradient background ─────────────────────────
-          AnimatedBuilder(
-            animation: _bgController,
-            builder: (_, __) {
-              final t = _bgController.value;
-              return Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color.lerp(scheme.background,
-                          scheme.primary.withValues(alpha: 0.12), t)!,
-                      Color.lerp(scheme.primary.withValues(alpha: 0.12),
-                          scheme.accent.withValues(alpha: 0.08), t)!,
-                      Color.lerp(scheme.accent.withValues(alpha: 0.08),
-                          scheme.background, 1 - t)!,
-                      scheme.background,
-                    ],
-                    stops: const [0.0, 0.35, 0.65, 1.0],
-                  ),
-                ),
-              );
-            },
-          ),
+          // ── Swipeable slides, with fixed header and pager on top ─────────
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // The top panel takes a bit over half the space on a normal
+                // phone and gives ground to the text on short screens or at
+                // large text sizes, so nothing overflows.
+                final panelHeight = math.min(
+                  topInset + 400,
+                  constraints.maxHeight * 0.58,
+                );
 
-          // ── Layer 2: slides ───────────────────────────────────────────────
-          SafeArea(
-            child: Stack(
-              children: [
-                PageView(
-                  controller: _pageController,
-                  onPageChanged: _onPageChanged,
+                return Stack(
                   children: [
-                    _Slide1(
-                      scheme: scheme,
-                      floatCtrl: _floatController,
-                      entryCtrl: _slide1Entry,
-                      currentPage: _currentPage,
-                      onNext: _nextPage,
-                      onSignIn: () => context.go(AppRoutes.signIn),
+                    PageView.builder(
+                      controller: _pageController,
+                      itemCount: IntroCopy.slides.length,
+                      onPageChanged: (i) => setState(() => _page = i),
+                      itemBuilder: (context, i) => _Slide(
+                        index: i,
+                        panelHeight: panelHeight,
+                        topInset: topInset,
+                      ),
                     ),
-                    _Slide2(
-                      scheme: scheme,
-                      currentPage: _currentPage,
-                      onNext: _nextPage,
-                      onSignIn: () => context.go(AppRoutes.signIn),
-                    ),
-                    _Slide3(
-                      scheme: scheme,
-                      barCtrl: _barController,
-                      currentPage: _currentPage,
-                      onNext: _nextPage,
-                      onSignIn: () => context.go(AppRoutes.signIn),
-                    ),
-                  ],
-                ),
-
-                // Skip — slides 1 & 2 only
-                if (_currentPage < 2)
-                  Positioned(
-                    top: 8,
-                    right: 16,
-                    child: GestureDetector(
-                      onTap: _skipIntro,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: AppColors.white.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: AppColors.white.withValues(alpha: 0.20),
-                                width: 1.0,
+                    // Header: brand lockup and Skip (slides 1–2 only).
+                    Positioned(
+                      top: topInset + AppSpacing.space3,
+                      left: AppSpacing.space5,
+                      right: AppSpacing.space4,
+                      // Fixed min height so the lockup doesn't jump when the
+                      // Skip pill disappears on the last slide.
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Row(
+                          children: [
+                            // The lockup shrinks (never wraps) if a large
+                            // Skip pill needs the room on a narrow phone.
+                            const Expanded(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: BrandLockup.inline(),
+                                ),
                               ),
                             ),
-                            child: Text(
-                              'Skip',
-                              style: TextStyle(
-                                color: scheme.textSecondary,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
+                            const SizedBox(width: AppSpacing.space2),
+                            if (!isLast)
+                              _SkipPill(
+                                onTap: () => _leaveTo(AppRoutes.signUp),
                               ),
-                            ),
-                          ),
+                          ],
                         ),
                       ),
                     ),
+                    // Pager dots, fixed just under the panel.
+                    Positioned(
+                      top: panelHeight + AppSpacing.space4,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: _PagerDots(
+                          index: _page,
+                          count: IntroCopy.slides.length,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+
+          // ── Actions ─────────────────────────────────────────────────────
+          // Capped at half the screen and scrollable, so at 200% text on a
+          // small phone the slide keeps room and nothing overflows.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.5,
+            ),
+            child: SingleChildScrollView(
+              child: SafeArea(
+                top: false,
+                minimum: const EdgeInsets.only(bottom: AppSpacing.space4),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.space5,
+                    AppSpacing.space4,
+                    AppSpacing.space5,
+                    0,
                   ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppButton.primary(
+                        key: const ValueKey('intro-primary'),
+                        label: isLast ? IntroCopy.getStarted : IntroCopy.next,
+                        trailingIcon: Icons.arrow_forward,
+                        onPressed: _onPrimary,
+                      ),
+                      const SizedBox(height: AppSpacing.space2),
+                      AppButton.tertiary(
+                        label: IntroCopy.haveAccount,
+                        expand: true,
+                        onPressed: () => _leaveTo(AppRoutes.signIn),
+                      ),
+                      const SizedBox(height: AppSpacing.space1),
+                      const _TrustLine(),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── One slide: soft top panel + headline and body ───────────────────────────
+
+class _Slide extends ConsumerWidget {
+  final int index;
+  final double panelHeight;
+  final double topInset;
+
+  const _Slide({
+    required this.index,
+    required this.panelHeight,
+    required this.topInset,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final copy = IntroCopy.slides[index];
+
+    // Room left for the header row inside the panel.
+    const headerSpace = 64.0;
+
+    final visual = switch (index) {
+      0 => const _SeedlingDome(),
+      1 => const _StatCards(),
+      _ => const _ProgressPreview(),
+    };
+
+    return Column(
+      children: [
+        // Soft mint gradient from the top, fading towards the background,
+        // with a rounded bottom edge.
+        Container(
+          height: panelHeight,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                scheme.surfaceSoft,
+                Color.lerp(scheme.surfaceSoft, scheme.background, 0.45)!,
+              ],
+            ),
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(32),
+            ),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.space5,
+            topInset + headerSpace,
+            AppSpacing.space5,
+            AppSpacing.space6,
+          ),
+          // Scale the visual down on short screens rather than clip it.
+          child: Center(
+            // The visual is an illustration with its own semantics label;
+            // the headline and body below carry the meaning and do scale.
+            // It keeps fixed text sizes and shrinks as a whole to fit.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: MediaQuery.withNoTextScaling(child: visual),
+            ),
+          ),
+        ),
+        // Space for the fixed pager dots.
+        const SizedBox(height: AppSpacing.space10),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space6),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: Column(
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      copy.title,
+                      textAlign: TextAlign.center,
+                      style: AppTypography.typeTitle.copyWith(
+                        color: scheme.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.space3),
+                  Text(
+                    copy.body,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.typeBodyLarge.copyWith(
+                      color: scheme.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.space4),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── Slide 1: clay seedling in a soft dome ───────────────────────────────────
+
+class _SeedlingDome extends ConsumerWidget {
+  const _SeedlingDome();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    const width = 240.0;
+    const height = 260.0;
+
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: Stack(
+          alignment: Alignment.bottomCenter,
+          children: [
+            // The soft dome: a translucent arch with a light rim.
+            Container(
+              width: width * 0.78,
+              height: height * 0.86,
+              decoration: BoxDecoration(
+                color: scheme.surface.withValues(
+                  alpha: scheme.isDark ? 0.10 : 0.45,
+                ),
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(width * 0.39),
+                ),
+                border: Border.all(
+                  color: scheme.surface.withValues(
+                    alpha: scheme.isDark ? 0.16 : 0.85,
+                  ),
+                  width: 1.5,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.space4),
+              child: Image.asset(
+                IntroPage.seedlingAsset,
+                width: width * 0.9,
+                height: height * 0.8,
+                fit: BoxFit.contain,
+                // Until the clay artwork lands, show the mark in the dome.
+                errorBuilder: (context, error, stack) => const Padding(
+                  padding: EdgeInsets.only(bottom: AppSpacing.space12),
+                  child: UpPrismMark(size: 132),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Slide 2: real product facts as stat cards (8, 40, 3) ────────────────────
+
+class _StatCards extends StatelessWidget {
+  const _StatCards();
+
+  static const _facts = [
+    (
+      number: '8',
+      title: 'Areas of development',
+      detail: 'From talking to moving to daily routines',
+    ),
+    (
+      number: '40',
+      title: 'Simple questions',
+      detail: 'Stop anytime, pick up where you left off',
+    ),
+    (
+      number: '3',
+      title: 'Focus areas you choose',
+      detail: 'We suggest them, you decide',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '8 areas of development, 40 simple questions, 3 focus areas you choose',
+      excludeSemantics: true,
+      child: SizedBox(
+        width: 340,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < _facts.length; i++) ...[
+              if (i > 0) const SizedBox(height: AppSpacing.space3),
+              // Staggered like the deck: the middle card sits further right.
+              Padding(
+                padding: EdgeInsets.only(
+                  left: i == 1 ? AppSpacing.space8 : 0,
+                  right: i == 1 ? 0 : AppSpacing.space8,
+                ),
+                child: _StatCard(
+                  number: _facts[i].number,
+                  title: _facts[i].title,
+                  detail: _facts[i].detail,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatCard extends ConsumerWidget {
+  final String number;
+  final String title;
+  final String detail;
+
+  const _StatCard({
+    required this.number,
+    required this.title,
+    required this.detail,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.space5,
+        vertical: AppSpacing.space4,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: AppRadius.xlRadius,
+        boxShadow: AppShadows.elevation1(scheme.isDark),
+        border: scheme.isDark ? AppShadows.darkElevationBorder() : null,
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 60,
+            child: Text(
+              number,
+              textAlign: TextAlign.center,
+              style:
+                  const TextStyle(
+                        fontFamily: AppTypography.manrope,
+                        fontSize: 40,
+                        fontWeight: FontWeight.w800,
+                        height: 1,
+                        letterSpacing: -0.02 * 40,
+                      )
+                      .merge(AppTypography.tabular)
+                      .copyWith(color: scheme.primaryStrong),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.space3),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: AppTypography.typeCardTitle.copyWith(
+                    color: scheme.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  detail,
+                  style: AppTypography.typeLabel.copyWith(
+                    color: scheme.textSecondary,
+                  ),
+                ),
               ],
             ),
           ),
@@ -208,454 +524,14 @@ class _IntroPageState extends ConsumerState<IntroPage>
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Slide 1 — "See Your Child Clearly"
-// ─────────────────────────────────────────────────────────────────────────────
+// ─── Slide 3: progress preview (sample data, built as widgets) ───────────────
 
-class _Slide1 extends StatelessWidget {
-  final AppColorScheme scheme;
-  final AnimationController floatCtrl;
-  final AnimationController entryCtrl;
-  final int currentPage;
-  final VoidCallback onNext;
-  final VoidCallback onSignIn;
+class _ProgressPreview extends ConsumerWidget {
+  const _ProgressPreview();
 
-  const _Slide1({
-    required this.scheme,
-    required this.floatCtrl,
-    required this.entryCtrl,
-    required this.currentPage,
-    required this.onNext,
-    required this.onSignIn,
-  });
-
-  // Entry intervals: card i starts at i*150ms, lasts 400ms, total 700ms
-  Animation<double> _entryFade(int i) => CurvedAnimation(
-        parent: entryCtrl,
-        curve: Interval(i * 150 / 700, (i * 150 + 400) / 700,
-            curve: Curves.easeOut),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-
-    return Column(
-      children: [
-        // ── Top 55%: illustration ─────────────────────────────────────────
-        Expanded(
-          flex: 55,
-          child: AnimatedBuilder(
-            animation: Listenable.merge([floatCtrl, entryCtrl]),
-            builder: (_, __) {
-              final card1Float = math.sin(floatCtrl.value * 2 * math.pi) * 8;
-              final card2Float =
-                  math.sin(floatCtrl.value * 2 * math.pi + math.pi / 3) * 8;
-              final card3Float =
-                  math.sin(floatCtrl.value * 2 * math.pi + 2 * math.pi / 3) * 8;
-
-              return Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  // Card 1 — center-left, primary card (renders first = behind)
-                  Positioned(
-                    left: 24,
-                    top: size.height * 0.15,
-                    child: _entryWrap(
-                      fade: _entryFade(0),
-                      enter: const Offset(0, 30),
-                      floatY: card1Float,
-                      rotation: -5,
-                      scale: 1.0,
-                      child: _CognitiveCard(
-                          scheme: scheme, width: size.width * 0.65),
-                    ),
-                  ),
-
-                  // Card 3 — bottom left (renders second)
-                  Positioned(
-                    right: 85,
-                    top: size.height * 0.32,
-                    child: _entryWrap(
-                      fade: _entryFade(2),
-                      enter: const Offset(-30, 0),
-                      floatY: card3Float,
-                      rotation: 4,
-                      scale: 1.0,
-                      child:
-                          _StreakCard(scheme: scheme, width: size.width * 0.52),
-                    ),
-                  ),
-
-                  // Card 2 — top right (renders last = front)
-                  Positioned(
-                    right: 8,
-                    top: size.height * 0.08,
-                    child: _entryWrap(
-                      fade: _entryFade(1),
-                      enter: const Offset(30, 0),
-                      floatY: card2Float,
-                      rotation: 8,
-                      scale: 1.0,
-                      child:
-                          _CommCard(scheme: scheme, width: size.width * 0.55),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-
-        // ── Bottom 45%: content card ──────────────────────────────────────
-        Expanded(
-          flex: 45,
-          child: _ContentCard(
-            scheme: scheme,
-            title: 'See Your Child Clearly',
-            subtitle: 'A structured assessment across 8 developmental domains, '
-                'designed for parents — not clinicians.',
-            currentPage: currentPage,
-            totalPages: 3,
-            onNext: onNext,
-            onSignIn: onSignIn,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _entryWrap({
-    required Animation<double> fade,
-    required Offset enter,
-    required double floatY,
-    required double rotation,
-    required double scale,
-    required Widget child,
-  }) {
-    return FadeTransition(
-      opacity: fade,
-      child: SlideTransition(
-        position: Tween<Offset>(
-          begin: Offset(enter.dx / 400, enter.dy / 400),
-          end: Offset.zero,
-        ).animate(fade),
-        child: Transform.translate(
-          offset: Offset(0, floatY),
-          child: Transform.rotate(
-            angle: rotation * math.pi / 180,
-            child: Transform.scale(
-              scale: scale,
-              child: child,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Slide 1 illustration cards ────────────────────────────────────────────────
-
-class _CognitiveCard extends StatelessWidget {
-  final AppColorScheme scheme;
-  final double width;
-  const _CognitiveCard({required this.scheme, this.width = 170});
-
-  @override
-  Widget build(BuildContext context) {
-    return _GlassIllustrationCard(
-      scheme: scheme,
-      width: width,
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.psychology_outlined, size: 18, color: scheme.primary),
-              const SizedBox(width: 6),
-              Text('Cognitive',
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.textPrimary)),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text('78%',
-              style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.textPrimary)),
-          const SizedBox(height: 8),
-          _SmallChip(label: 'On Track', color: AppColors.success),
-        ],
-      ),
-    );
-  }
-}
-
-class _CommCard extends StatelessWidget {
-  final AppColorScheme scheme;
-  final double width;
-  const _CommCard({required this.scheme, this.width = 160});
-
-  @override
-  Widget build(BuildContext context) {
-    return _GlassIllustrationCard(
-      scheme: scheme,
-      width: width,
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.chat_bubble_outline_rounded,
-                  size: 16, color: scheme.primary),
-              const SizedBox(width: 6),
-              Text('Communication',
-                  style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.textPrimary)),
-            ],
-          ),
-          const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: 0.60,
-              backgroundColor: scheme.textMuted.withValues(alpha: 0.2),
-              valueColor: AlwaysStoppedAnimation<Color>(scheme.primaryLight),
-              minHeight: 5,
-            ),
-          ),
-          const SizedBox(height: 8),
-          _SmallChip(label: 'Developing', color: AppColors.warning),
-        ],
-      ),
-    );
-  }
-}
-
-class _StreakCard extends StatelessWidget {
-  final AppColorScheme scheme;
-  final double width;
-  const _StreakCard({required this.scheme, this.width = 155});
-
-  @override
-  Widget build(BuildContext context) {
-    return _GlassIllustrationCard(
-      scheme: scheme,
-      width: width,
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Today\'s Streak 🔥',
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: scheme.textSecondary)),
-          const SizedBox(height: 6),
-          Text('7 days',
-              style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.textPrimary)),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: List.generate(7, (i) {
-              final filled = i < 5;
-              return Container(
-                margin: const EdgeInsets.only(right: 4),
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: filled
-                      ? scheme.primary
-                      : scheme.textMuted.withValues(alpha: 0.25),
-                ),
-              );
-            }),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Slide 2 — "Know What To Do Next"
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _Slide2 extends StatelessWidget {
-  final AppColorScheme scheme;
-  final int currentPage;
-  final VoidCallback onNext;
-  final VoidCallback onSignIn;
-
-  const _Slide2({
-    required this.scheme,
-    required this.currentPage,
-    required this.onNext,
-    required this.onSignIn,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final cardWidth = size.width * 0.72;
-
-    return Column(
-      children: [
-        Expanded(
-          flex: 55,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // Back card — offset right + down, rotated +6°, 85% opacity
-              Transform.translate(
-                offset: const Offset(20, 16),
-                child: Transform.rotate(
-                  angle: 6 * math.pi / 180,
-                  child: Opacity(
-                    opacity: 0.85,
-                    child: _GlassIllustrationCard(
-                      scheme: scheme,
-                      width: cardWidth,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _SmallChip(
-                              label: 'Fine Motor', color: scheme.primary),
-                          const SizedBox(height: 10),
-                          Text(
-                            'Threading Beads',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: scheme.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          _SmallChip(
-                              label: '12 min', color: scheme.textSecondary),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-              // Front card — centered, rotated -3°, full opacity
-              Transform.rotate(
-                angle: -3 * math.pi / 180,
-                child: _GlassIllustrationCard(
-                  scheme: scheme,
-                  width: cardWidth,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _SmallChip(label: 'Communication', color: scheme.primary),
-                      const SizedBox(height: 10),
-                      Text(
-                        'Name That Object',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: scheme.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '1. Hold up a familiar object...',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: scheme.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          _SmallChip(
-                              label: '10 min', color: scheme.textSecondary),
-                          Container(
-                            height: 28,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 0),
-                            decoration: BoxDecoration(
-                              color: scheme.primary,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Center(
-                              child: Text(
-                                'Start',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: scheme.onPrimary,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          flex: 45,
-          child: _ContentCard(
-            scheme: scheme,
-            title: 'Know What To Do Next',
-            subtitle: 'Daily activities personalized to your child\'s age, '
-                'profile, and focus areas.',
-            currentPage: currentPage,
-            totalPages: 3,
-            onNext: onNext,
-            onSignIn: onSignIn,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Slide 3 — "Track Real Progress"
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _Slide3 extends StatelessWidget {
-  final AppColorScheme scheme;
-  final AnimationController barCtrl;
-  final int currentPage;
-  final VoidCallback onNext;
-  final VoidCallback onSignIn;
-
-  const _Slide3({
-    required this.scheme,
-    required this.barCtrl,
-    required this.currentPage,
-    required this.onNext,
-    required this.onSignIn,
-  });
-
-  static const _labels = [
+  // Sample values only — the preview shows the vocabulary ("All 8 areas",
+  // first vs latest), not any child's results.
+  static const _domains = [
     'ATT',
     'COG',
     'DAL',
@@ -663,259 +539,264 @@ class _Slide3 extends StatelessWidget {
     'GRS',
     'SEN',
     'SOC',
-    'COM'
+    'COM',
   ];
-  static const _values = [78, 45, 62, 55, 80, 38, 70, 60];
+  static const _first = [0.62, 0.56, 0.60, 0.52, 0.70, 0.58, 0.62, 0.60];
+  static const _latest = [0.80, 0.72, 0.68, 0.64, 0.88, 0.72, 0.82, 0.76];
+  static const _monthly = [
+    0.30,
+    0.45,
+    0.25,
+    0.55,
+    0.40,
+    0.70,
+    0.50,
+    0.65,
+    0.85,
+    0.75,
+    1.0,
+    0.60,
+  ];
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Expanded(
-          flex: 55,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Last Assessment',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: scheme.textMuted,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Expanded(
-                  child: AnimatedBuilder(
-                    animation: barCtrl,
-                    builder: (_, __) {
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: List.generate(_labels.length, (i) {
-                          // Stagger: bar i starts at i*60ms / totalDuration
-                          final start = (i * 60) / 1020;
-                          final end = (i * 60 + 600) / 1020;
-                          final t = CurvedAnimation(
-                            parent: barCtrl,
-                            curve: Interval(start, end, curve: Curves.easeOut),
-                          ).value;
-                          final pct = _values[i] / 100;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final cardDecoration = BoxDecoration(
+      color: scheme.surface,
+      borderRadius: AppRadius.xlRadius,
+      boxShadow: AppShadows.elevation1(scheme.isDark),
+      border: scheme.isDark ? AppShadows.darkElevationBorder() : null,
+    );
+    final firstColor = scheme.accent.withValues(alpha: 0.45);
+    final latestColor = scheme.primary;
+    final caption = AppTypography.typeCaption.copyWith(
+      color: scheme.textSecondary,
+    );
 
-                          return Expanded(
-                            child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 3),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  Expanded(
-                                    child: Align(
-                                      alignment: Alignment.bottomCenter,
-                                      child: FractionallySizedBox(
-                                        heightFactor: pct * t,
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            color: scheme.primary,
-                                            borderRadius:
-                                                const BorderRadius.only(
-                                              topLeft: Radius.circular(4),
-                                              topRight: Radius.circular(4),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    _labels[i],
-                                    style: TextStyle(
-                                      fontSize: 9,
-                                      color: scheme.textMuted,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        }),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
+    Widget legendDot(Color c, String label) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: c, borderRadius: AppRadius.smRadius),
         ),
-        Expanded(
-          flex: 45,
-          child: _ContentCard(
-            scheme: scheme,
-            title: 'Track Real Progress',
-            subtitle: 'Watch your child grow across every domain. '
-                'Share progress reports with therapists.',
-            currentPage: currentPage,
-            totalPages: 3,
-            onNext: onNext,
-            onSignIn: onSignIn,
-          ),
-        ),
+        const SizedBox(width: AppSpacing.space1),
+        Text(label, style: caption),
       ],
     );
-  }
-}
 
-// ──────────────────────────────────────────────────────────────────────────���──
-// Shared: bottom content card
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _ContentCard extends StatelessWidget {
-  final AppColorScheme scheme;
-  final String title;
-  final String subtitle;
-  final int currentPage;
-  final int totalPages;
-  final VoidCallback onNext;
-  final VoidCallback onSignIn;
-
-  const _ContentCard({
-    required this.scheme,
-    required this.title,
-    required this.subtitle,
-    required this.currentPage,
-    required this.totalPages,
-    required this.onNext,
-    required this.onSignIn,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-          child: Container(
-            decoration: BoxDecoration(
-              color: scheme.glassBase,
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: scheme.glassBorder, width: 1.0),
-            ),
-            padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Title
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    color: scheme.textPrimary,
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                // Subtitle
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w400,
-                    color: scheme.textSecondary,
-                    height: 1.5,
-                  ),
-                ),
-                const Spacer(),
-                // Dots + Next button row
-                Row(
-                  children: [
-                    // Page dots
-                    Row(
-                      children: List.generate(totalPages, (i) {
-                        final active = i == currentPage;
-                        return AnimatedContainer(
-                          duration: const Duration(milliseconds: 250),
-                          margin: const EdgeInsets.only(right: 6),
-                          width: active ? 20 : 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: active
-                                ? scheme.primary
-                                : scheme.textMuted.withValues(alpha: 0.35),
-                            borderRadius: BorderRadius.circular(4),
+    return Semantics(
+      label: 'Example progress chart across all 8 areas',
+      excludeSemantics: true,
+      child: SizedBox(
+        width: 340,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.space5),
+              decoration: cardDecoration,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'All 8 areas',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.typeCardTitle.copyWith(
+                            color: scheme.textPrimary,
                           ),
-                        );
-                      }),
-                    ),
-                    const Spacer(),
-                    // Next / Get Started button
-                    GestureDetector(
-                      onTap: onNext,
-                      child: Container(
-                        height: 52,
-                        padding: const EdgeInsets.symmetric(horizontal: 28),
-                        decoration: BoxDecoration(
-                          color: scheme.primary,
-                          borderRadius: BorderRadius.circular(32),
-                          boxShadow: [
-                            BoxShadow(
-                              color: scheme.primary.withValues(alpha: 0.35),
-                              blurRadius: 20,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
                         ),
-                        child: Center(
+                      ),
+                      legendDot(firstColor, 'First'),
+                      const SizedBox(width: AppSpacing.space3),
+                      legendDot(latestColor, 'Latest'),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.space4),
+                  SizedBox(
+                    height: 120,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        for (var i = 0; i < _domains.length; i++)
+                          _BarPair(
+                            first: _first[i],
+                            latest: _latest[i],
+                            firstColor: firstColor,
+                            latestColor: latestColor,
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.space2),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      for (final d in _domains)
+                        SizedBox(
+                          width: 34,
                           child: Text(
-                            currentPage == totalPages - 1
-                                ? 'Get Started'
-                                : 'Next',
-                            style: TextStyle(
-                              color: scheme.onPrimary,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 0.3,
+                            d,
+                            textAlign: TextAlign.center,
+                            style: AppTypography.typeMicro.copyWith(
+                              color: scheme.textSecondary,
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                // Sign in link
-                GestureDetector(
-                  onTap: onSignIn,
-                  child: Center(
-                    child: RichText(
-                      text: TextSpan(
-                        children: [
-                          TextSpan(
-                            text: 'Already have an account? ',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: scheme.textMuted,
-                            ),
-                          ),
-                          TextSpan(
-                            text: 'Sign In',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: scheme.primary,
-                            ),
-                          ),
-                        ],
-                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.space4),
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: AppSpacing.space5),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.space5,
+                vertical: AppSpacing.space4,
+              ),
+              decoration: cardDecoration,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '18',
+                          style: AppTypography.typeFeature
+                              .merge(AppTypography.tabular)
+                              .copyWith(color: scheme.primaryStrong),
+                        ),
+                        Text(
+                          'activities this month',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: caption,
+                        ),
+                      ],
                     ),
                   ),
+                  const SizedBox(width: AppSpacing.space3),
+                  SizedBox(
+                    height: 36,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        for (var i = 0; i < _monthly.length; i++)
+                          Container(
+                            width: 6,
+                            height: 36 * _monthly[i],
+                            margin: const EdgeInsets.only(left: 3),
+                            decoration: BoxDecoration(
+                              color: i < 7 ? firstColor : latestColor,
+                              borderRadius: AppRadius.pillRadius,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BarPair extends StatelessWidget {
+  final double first;
+  final double latest;
+  final Color firstColor;
+  final Color latestColor;
+
+  const _BarPair({
+    required this.first,
+    required this.latest,
+    required this.firstColor,
+    required this.latestColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 34,
+      height: 120,
+      child: Stack(
+        alignment: Alignment.bottomCenter,
+        children: [
+          Container(
+            width: 22,
+            height: 120 * first,
+            decoration: BoxDecoration(
+              color: firstColor,
+              borderRadius: AppRadius.smRadius,
+            ),
+          ),
+          Container(
+            width: 14,
+            height: 120 * latest,
+            decoration: BoxDecoration(
+              color: latestColor,
+              borderRadius: AppRadius.smRadius,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Chrome ──────────────────────────────────────────────────────────────────
+
+class _SkipPill extends ConsumerWidget {
+  final VoidCallback onTap;
+
+  const _SkipPill({required this.onTap});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Semantics(
+      button: true,
+      label: IntroCopy.skip,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: AppRadius.pillRadius,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.space4,
+                  vertical: AppSpacing.space2,
                 ),
-              ],
+                decoration: BoxDecoration(
+                  color: scheme.surface.withValues(
+                    alpha: scheme.isDark ? 0.6 : 0.85,
+                  ),
+                  borderRadius: AppRadius.pillRadius,
+                ),
+                child: Text(
+                  IntroCopy.skip,
+                  style: AppTypography.typeLabel.copyWith(
+                    color: scheme.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -924,74 +805,74 @@ class _ContentCard extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Reusable primitives
-// ─────────────────────────────────────────────────────────────────────────────
+/// Three dots with a longer active dot.
+class _PagerDots extends ConsumerWidget {
+  final int index;
+  final int count;
 
-/// A glass card used inside illustrations (not the bottom content card).
-class _GlassIllustrationCard extends StatelessWidget {
-  final AppColorScheme scheme;
-  final Widget child;
-  final double width;
-  final EdgeInsets padding;
-
-  const _GlassIllustrationCard({
-    required this.scheme,
-    required this.child,
-    this.width = 160,
-    this.padding = const EdgeInsets.all(14),
-  });
+  const _PagerDots({required this.index, required this.count});
 
   @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: Container(
-          width: width == double.infinity ? null : width,
-          decoration: BoxDecoration(
-            color: scheme.glassBase,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: scheme.glassBorder, width: 1.0),
-            boxShadow: const [
-              BoxShadow(
-                color: Color.fromRGBO(0, 0, 0, 0.08),
-                blurRadius: 20,
-                offset: Offset(0, 4),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Semantics(
+      label: 'Slide ${index + 1} of $count',
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < count; i++)
+            AnimatedContainer(
+              duration: AppMotion.standardOrNone(context),
+              curve: AppMotion.standardCurve,
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: i == index ? 26 : 7,
+              height: 7,
+              decoration: BoxDecoration(
+                color: i == index ? scheme.primary : scheme.border,
+                borderRadius: AppRadius.pillRadius,
               ),
-            ],
-          ),
-          padding: padding,
-          child: child,
-        ),
+            ),
+        ],
       ),
     );
   }
 }
 
-/// Small rounded pill chip.
-class _SmallChip extends StatelessWidget {
-  final String label;
-  final Color color;
-
-  const _SmallChip({required this.label, required this.color});
+/// "Ages 1 to 5 · Private by default". Wraps onto two lines on narrow
+/// phones or at large text sizes.
+class _TrustLine extends ConsumerWidget {
+  const _TrustLine();
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: color,
-        ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final style = AppTypography.typeCaption.copyWith(
+      color: scheme.textSecondary,
+    );
+
+    Widget item(IconData icon, String text) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 16, color: scheme.textSecondary),
+        const SizedBox(width: AppSpacing.space1),
+        Flexible(child: Text(text, style: style)),
+      ],
+    );
+
+    return Semantics(
+      label: '${IntroCopy.trustAges}. ${IntroCopy.trustPrivate}.',
+      excludeSemantics: true,
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSpacing.space2,
+        runSpacing: AppSpacing.space1,
+        children: [
+          item(Icons.people_outline, IntroCopy.trustAges),
+          Text('·', style: style),
+          item(Icons.shield_outlined, IntroCopy.trustPrivate),
+        ],
       ),
     );
   }

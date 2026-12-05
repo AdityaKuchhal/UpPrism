@@ -1,16 +1,24 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/constants/app_constants.dart';
-import '../../../../core/router/app_routes.dart';
+import '../../../../core/theme/app_motion.dart';
+import '../../../../core/theme/app_radius.dart';
+import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/brand/brand_lockup.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../onboarding/data/intro_seen_store.dart';
 
+/// Launch screen (FT-010, Frontend Spec v3 "Splash"): the UpPrism mark,
+/// wordmark and the tagline "Brighter paths together" centred on a flat
+/// canvas, with a short progress bar. Then: first launch → intro, intro
+/// already seen → Sign in, signed in → Home (see [splashDestination]).
 class SplashPage extends ConsumerStatefulWidget {
   const SplashPage({super.key});
+
+  /// How long the splash stays up — also the progress bar's run time.
+  static const duration = Duration(milliseconds: 1800);
 
   @override
   ConsumerState<SplashPage> createState() => _SplashPageState();
@@ -18,155 +26,73 @@ class SplashPage extends ConsumerStatefulWidget {
 
 class _SplashPageState extends ConsumerState<SplashPage>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _fade;
-  late final Animation<double> _scale;
+  late final AnimationController _progress;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      duration: const Duration(milliseconds: 600),
-      vsync: this,
-    );
-
-    _fade = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-    );
-
-    _scale = Tween<double>(begin: 0.92, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-    );
-
-    _controller.forward();
-    _navigateToNextScreen();
+    _progress = AnimationController(vsync: this, duration: SplashPage.duration)
+      ..forward();
+    _navigateWhenReady();
   }
 
-  // ── Navigation logic — untouched ──────────────────────────────────────────
-  void _navigateToNextScreen() {
-    Future.delayed(const Duration(seconds: 3), () {
-      if (!mounted) return;
-      final isAuthenticated = ref.read(authProvider).isAuthenticated;
-      context.go(isAuthenticated ? AppRoutes.home : AppRoutes.welcome);
-    });
+  Future<void> _navigateWhenReady() async {
+    final introSeen = IntroSeenStore.isSeen();
+    await Future<void>.delayed(SplashPage.duration);
+    final seen = await introSeen;
+    if (!mounted) return;
+    final isAuthenticated = ref.read(authProvider).isAuthenticated;
+    context.go(
+      splashDestination(isAuthenticated: isAuthenticated, introSeen: seen),
+    );
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _progress.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = ref.watch(activeColorSchemeProvider);
+    final reduced = AppMotion.isReduced(context);
 
     return Scaffold(
       backgroundColor: scheme.background,
-      body: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, _) => FadeTransition(
-          opacity: _fade,
-          child: Transform.scale(
-            scale: _scale.value,
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // ── Logo ─────────────────────────────────────────────────
-                  _BrandMark(
-                    primaryColor: scheme.primary,
-                    accentColor: scheme.accent,
-                  ),
-
-                  const SizedBox(height: 28),
-
-                  // ── App name ──────────────────────────────────────────────
-                  Text(
-                    AppConstants.appName,
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w700,
-                      color: scheme.textPrimary,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  // ── Tagline ───────────────────────────────────────────────
-                  Text(
-                    AppConstants.tagline,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w400,
-                      color: scheme.textMuted,
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-                ],
-              ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            const Spacer(),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: AppSpacing.space5),
+              child: BrandLockup.stacked(),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Brand mark ───────────────────────────────────────────────────────────────
-
-/// 6-petal flower — 6 circles arranged at 60° intervals around a center dot.
-/// Total bounding box: 72 × 72 px.
-class _BrandMark extends StatelessWidget {
-  final Color primaryColor;
-  final Color accentColor;
-
-  const _BrandMark({
-    required this.primaryColor,
-    required this.accentColor,
-  });
-
-  static const double _size       = 72.0;
-  static const double _petalSize  = 22.0;
-  static const double _centerSize = 18.0;
-  static const double _orbitR     = 18.0; // center-to-petal distance
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: _size,
-      height: _size,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // 6 petals at 60° steps (starting from top, i.e. -90°)
-          for (int i = 0; i < 6; i++)
-            Transform.translate(
-              offset: Offset(
-                _orbitR * math.cos((i * 60 - 90) * math.pi / 180),
-                _orbitR * math.sin((i * 60 - 90) * math.pi / 180),
-              ),
-              child: Container(
-                width: _petalSize,
-                height: _petalSize,
-                decoration: BoxDecoration(
-                  color: primaryColor.withValues(alpha: 0.85),
-                  shape: BoxShape.circle,
+            const Spacer(),
+            // Short progress bar near the bottom, as in the V2 deck.
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.space12),
+              child: SizedBox(
+                width: 96,
+                height: 4,
+                child: ClipRRect(
+                  borderRadius: AppRadius.pillRadius,
+                  child: AnimatedBuilder(
+                    animation: _progress,
+                    builder: (context, _) => LinearProgressIndicator(
+                      // Reduce motion: show a steady partial bar instead of
+                      // an animated fill.
+                      value: reduced ? 0.4 : _progress.value,
+                      minHeight: 4,
+                      backgroundColor: scheme.border,
+                      valueColor: AlwaysStoppedAnimation<Color>(scheme.primary),
+                    ),
+                  ),
                 ),
               ),
             ),
-
-          // Center accent dot
-          Container(
-            width: _centerSize,
-            height: _centerSize,
-            decoration: BoxDecoration(
-              color: accentColor,
-              shape: BoxShape.circle,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

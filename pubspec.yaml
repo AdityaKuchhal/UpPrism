@@ -101,7 +101,8 @@ flutter:
     # environment's file to .env before build/run. See "Development Setup"
     # in README.md.
     - .env
-    # - assets/images/
+    # UpPrism mark (supplied artwork, never recoloured) and clay illustrations.
+    - assets/images/
     # - assets/animations/
     # - assets/icons/
     # - assets/videos/
