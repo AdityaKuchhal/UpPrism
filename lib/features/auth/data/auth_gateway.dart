@@ -246,7 +246,9 @@ class SupabaseAuthGateway implements AuthGateway {
     } catch (e) {
       // The type and Supabase's code only: the link itself carries the
       // one-time code and must not be logged.
-      final code = e is AuthException ? (e.code ?? e.statusCode) : null;
+      // For a redirect error, code is the OAuth error (access_denied) and
+      // statusCode is Supabase's reason (otp_expired, ...).
+      final code = e is AuthException ? '${e.code} ${e.statusCode}' : '';
       debugPrint('Reset link rejected: ${e.runtimeType} $code');
       throw AuthFailure.resetLinkExpired;
     }
