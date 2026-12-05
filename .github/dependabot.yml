@@ -1,0 +1,41 @@
+# Dependabot version updates. Security updates are separate: turn on
+# "Dependabot security updates" in Settings -> Code security.
+# https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
+version: 2
+updates:
+  # Flutter / Dart packages (pubspec.yaml)
+  - package-ecosystem: "pub"
+    directory: "/"
+    target-branch: "mvp"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      pub-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  # Backend (backend/package.json)
+  - package-ecosystem: "npm"
+    directory: "/backend"
+    target-branch: "mvp"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  # Android Gradle plugin and Kotlin
+  - package-ecosystem: "gradle"
+    directory: "/android"
+    target-branch: "mvp"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 3
+
+  # GitHub Actions used in .github/workflows
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "mvp"
+    schedule:
+      interval: "monthly"

@@ -1,0 +1,15 @@
+# Code owners are requested for review automatically on every PR that
+# touches matching paths. Later rules win over earlier ones.
+# https://docs.github.com/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+#
+# Owners must be users or teams with write access to this repo. When an
+# org team exists (e.g. @AmazingPathKids/mobile), prefer it over people.
+
+# Default: everything
+*                       @AdityaKuchhal
+
+# Security-sensitive areas: CI, database schema/policies, backend
+/.github/               @AdityaKuchhal
+/supabase/              @AdityaKuchhal
+/database/              @AdityaKuchhal
+/backend/               @AdityaKuchhal
