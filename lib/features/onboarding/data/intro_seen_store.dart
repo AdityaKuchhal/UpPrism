@@ -20,6 +20,13 @@ class IntroSeenStore {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(key, true);
   }
+
+  /// Forget the flag so the intro shows again. Used by the debug-only
+  /// `DebugIntroResetButton`; not reachable in release builds.
+  static Future<void> reset() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(key);
+  }
 }
 
 /// Where the splash sends someone (FT-010):

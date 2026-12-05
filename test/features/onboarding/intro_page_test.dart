@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:upprism/core/router/app_routes.dart';
 import 'package:upprism/features/onboarding/data/intro_seen_store.dart';
 import 'package:upprism/features/onboarding/presentation/pages/intro_page.dart';
+import 'package:upprism/features/onboarding/presentation/widgets/debug_intro_reset_button.dart';
 
 /// Hosts the intro at /welcome with stub Sign up / Sign in pages.
 Widget _host({double textScale = 1.0}) {
@@ -77,6 +78,40 @@ void main() {
         splashDestination(isAuthenticated: false, introSeen: true),
         AppRoutes.signIn,
       );
+    });
+  });
+
+  group('DebugIntroResetButton', () {
+    testWidgets('hidden when disabled (release builds)', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: DebugIntroResetButton(enabled: false)),
+        ),
+      );
+      expect(find.byType(TextButton), findsNothing);
+    });
+
+    testWidgets('clears the flag and opens the intro', (tester) async {
+      await IntroSeenStore.markSeen();
+      final router = GoRouter(
+        initialLocation: AppRoutes.signIn,
+        routes: [
+          GoRoute(
+            path: AppRoutes.signIn,
+            builder: (_, _) =>
+                const Scaffold(body: DebugIntroResetButton(enabled: true)),
+          ),
+          GoRoute(
+            path: AppRoutes.welcome,
+            builder: (_, _) => const Text('INTRO'),
+          ),
+        ],
+      );
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.tap(find.byType(TextButton));
+      await tester.pumpAndSettle();
+      expect(find.text('INTRO'), findsOneWidget);
+      expect(await IntroSeenStore.isSeen(), isFalse);
     });
   });
 

@@ -18,6 +18,7 @@ import '../../../../core/monitoring/analytics_service.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/services/navigation_service.dart';
 import '../../../../core/services/supabase_service.dart';
+import '../../../onboarding/presentation/widgets/debug_intro_reset_button.dart';
 import '../providers/auth_provider.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -375,6 +376,8 @@ class _AuthPageState extends ConsumerState<AuthPage>
                     ),
                     child: _buildCard(scheme),
                   ),
+                  // Debug builds only: renders nothing in release.
+                  const DebugIntroResetButton(),
                   const SizedBox(height: 40),
                 ],
               ),
