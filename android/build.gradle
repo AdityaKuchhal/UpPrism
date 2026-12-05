@@ -1,16 +1,3 @@
-buildscript {
-    ext.kotlin_version = '2.4.21'
-    repositories {
-        google()
-        mavenCentral()
-    }
-
-    dependencies {
-        classpath 'com.android.tools.build:gradle:7.3.0'
-        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
-    }
-}
-
 allprojects {
     repositories {
         google()
@@ -18,14 +5,30 @@ allprojects {
     }
 }
 
-rootProject.buildDir = '../build'
+def newBuildDir = rootProject.layout.buildDirectory.dir("../../build").get()
+rootProject.layout.buildDirectory.value(newBuildDir)
+
 subprojects {
-    project.buildDir = "${rootProject.buildDir}/${project.name}"
+    project.layout.buildDirectory.value(newBuildDir.dir(project.name))
+
+    // Some plugins (tflite_flutter) pin Java to an old target but leave Kotlin on
+    // the toolchain default, which KGP now rejects. Match Kotlin to Java.
+    plugins.withId("org.jetbrains.kotlin.android") {
+        tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach { kotlinTask ->
+            def javaTaskName = kotlinTask.name.replaceFirst(/Kotlin$/, "JavaWithJavac")
+            kotlinTask.compilerOptions.jvmTarget.set(provider {
+                def javaTask = tasks.findByName(javaTaskName)
+                javaTask == null
+                    ? org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+                    : org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(javaTask.targetCompatibility)
+            })
+        }
+    }
 }
 subprojects {
-    project.evaluationDependsOn(':app')
+    project.evaluationDependsOn(":app")
 }
 
 tasks.register("clean", Delete) {
-    delete rootProject.buildDir
+    delete rootProject.layout.buildDirectory
 }
