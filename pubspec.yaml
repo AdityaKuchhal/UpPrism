@@ -4,8 +4,8 @@ publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  # Dart 3.5.0 ships with Flutter 3.24.0 — see .fvmrc and README "Development Setup".
-  sdk: '>=3.5.0 <4.0.0'
+  # Dart 3.14 ships with Flutter 3.50.2 — see .fvmrc and README "Development Setup".
+  sdk: '>=3.14.0 <4.0.0'
 
 dependencies:
   flutter:
@@ -88,7 +88,12 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  
+
+  config:
+    # iOS/macOS plugins stay on CocoaPods (see ios/Podfile). Flutter 3.50's
+    # automatic Swift Package Manager migration fails on firebase_core 4.1.0.
+    enable-swift-package-manager: false
+
   assets:
     # Only .env is ever bundled as an asset — never .env.development /
     # .env.staging / .env.production directly, or every build would ship

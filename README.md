@@ -123,16 +123,17 @@ audit this closes out.
 
 ### Flutter/Dart version (pinned via FVM)
 
-- **Flutter: `3.24.0`** / **Dart: `3.5.0`** (the Dart version Flutter 3.24.0 ships with) — pinned in the committed [`.fvmrc`](.fvmrc) and in `pubspec.yaml`'s `environment.sdk` constraint (`>=3.5.0 <4.0.0`).
-- This matches what [`.github/workflows/ci.yml`](.github/workflows/ci.yml) hardcodes in its three `flutter-version: '3.24.0'` steps. **If you ever bump the Flutter version, update `.fvmrc` and all three CI steps together** — they are not currently wired to read from one place (see "Known follow-ups" below).
+- **Flutter: `3.50.2`** / **Dart: `3.14`** (the Dart version Flutter 3.50.2 ships with) — pinned in the committed [`.fvmrc`](.fvmrc) and in `pubspec.yaml`'s `environment.sdk` constraint (`>=3.14.0 <4.0.0`). Older Flutter releases can't build iOS with Xcode 27.
+- This matches what [`.github/workflows/ci.yml`](.github/workflows/ci.yml) hardcodes in its three `flutter-version: '3.50.2'` steps. **If you ever bump the Flutter version, update `.fvmrc` and all three CI steps together** — they are not currently wired to read from one place (see "Known follow-ups" below).
 - To use the pin locally:
   ```bash
   dart pub global activate fvm   # one-time
-  fvm install                    # installs 3.24.0 per .fvmrc
+  fvm install                    # installs 3.50.2 per .fvmrc
   fvm flutter pub get
   fvm flutter run
   ```
-  (Prefix any `flutter`/`dart` command with `fvm` to use the pinned version. Without `fvm`, your global Flutter install is used, which may not match 3.24.0.)
+  (Prefix any `flutter`/`dart` command with `fvm` to use the pinned version. Without `fvm`, your global Flutter install is used, which may not match 3.50.2.)
+- iOS plugins are installed with CocoaPods; Swift Package Manager is turned off in `pubspec.yaml` (`flutter: config: enable-swift-package-manager: false`) because the automatic migration fails on firebase_core 4.1.0.
 
 ### Node/backend version
 
@@ -195,7 +196,7 @@ See [Mobile App Configuration](#-mobile-app-configuration) below for what each m
 
 ### Known follow-ups (intentionally out of FT-001's scope)
 
-- CI still hardcodes `3.24.0` directly in three `flutter-action` steps rather than reading `.fvmrc`; switching CI to `fvm flutter` was judged a non-trivial workflow restructuring and left for a follow-up.
+- CI still hardcodes `3.50.2` directly in three `flutter-action` steps rather than reading `.fvmrc`; switching CI to `fvm flutter` was judged a non-trivial workflow restructuring and left for a follow-up.
 - CI's staging/production values (where used) are hardcoded placeholders in the workflow file, not pulled from GitHub Secrets — once real staging/production infra and secrets exist, update the corresponding CI steps to source them from secrets instead.
 - `scripts/select_env.sh` is a manual step before `flutter run`/`flutter build` today; folding it into a `flutter run` wrapper or IDE launch config would remove the chance of forgetting it (mitigated for now by the startup mismatch check described above).
 
