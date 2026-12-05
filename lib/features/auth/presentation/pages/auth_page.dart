@@ -679,7 +679,7 @@ class _TabSwitch extends StatelessWidget {
         switchOutCurve: Curves.easeInCubic,
         layoutBuilder: (current, previous) => Stack(
           alignment: Alignment.topCenter,
-          children: [...previous, ?current],
+          children: [...previous, if (current != null) current],
         ),
         transitionBuilder: (child, animation) {
           Widget out = FadeTransition(opacity: animation, child: child);
