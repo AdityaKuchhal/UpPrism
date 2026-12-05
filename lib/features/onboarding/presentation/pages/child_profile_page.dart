@@ -83,9 +83,8 @@ class _ChildProfilePageNewState extends ConsumerState<ChildProfilePageNew>
       ),
     );
 
-    // Set default boy theme + start entry animation
+    // Start entry animation
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(themeNotifierProvider.notifier).setGender('boy');
       _formAnimationController.forward();
     });
   }
@@ -730,12 +729,8 @@ class _ChildProfilePageNewState extends ConsumerState<ChildProfilePageNew>
   Widget _genderCard(String gender, IconData icon, AppColorScheme scheme) {
     final isSelected = _selectedGender == gender;
     return GestureDetector(
-      onTap: () {
-        setState(() => _selectedGender = gender);
-        ref
-            .read(themeNotifierProvider.notifier)
-            .setGender(gender.toLowerCase());
-      },
+      // The theme never follows gender (Frontend Spec v3 §3.6).
+      onTap: () => setState(() => _selectedGender = gender),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
         curve: Curves.easeInOut,

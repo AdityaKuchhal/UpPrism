@@ -6,6 +6,7 @@ import '../../theme/app_shadows.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
+import '../cards/raised_surface.dart';
 
 class AppBottomNavItem {
   final IconData icon;
@@ -81,7 +82,7 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? scheme.primary : scheme.textSecondary;
+    final color = selected ? scheme.onPrimary : scheme.textSecondary;
 
     return Semantics(
       button: true,
@@ -95,25 +96,52 @@ class _NavItem extends StatelessWidget {
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space2),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(selected ? item.activeIcon : item.icon, color: color, size: 24),
-                  const SizedBox(height: 2),
-                  Text(
-                    item.label,
-                    style: AppTypography.caption.copyWith(
-                      color: color,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                    ),
-                  ),
-                ],
+              child: Center(
+                // Active item: raised teal pill with icon and label; inactive
+                // labels stay visible (Frontend Spec v3 §5.4).
+                child: selected
+                    ? RaisedSurface(
+                        glow: false,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.space3,
+                          vertical: AppSpacing.space1,
+                        ),
+                        child: _NavItemContent(item: item, selected: true, color: color),
+                      )
+                    : _NavItemContent(item: item, selected: false, color: color),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _NavItemContent extends StatelessWidget {
+  final AppBottomNavItem item;
+  final bool selected;
+  final Color color;
+
+  const _NavItemContent({
+    required this.item,
+    required this.selected,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(selected ? item.activeIcon : item.icon, color: color, size: 22),
+        const SizedBox(height: 2),
+        Text(
+          item.label,
+          style: AppTypography.typeMicro.copyWith(color: color),
+        ),
+      ],
     );
   }
 }

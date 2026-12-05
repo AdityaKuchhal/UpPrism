@@ -69,10 +69,26 @@ class AppDialog extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
 
+    final stackActions = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    void confirmAndClose() {
+      Navigator.of(context).pop(true);
+      onConfirm?.call();
+    }
+
+    final cancel = AppButton.secondary(
+      label: cancelLabel,
+      onPressed: () => Navigator.of(context).pop(false),
+    );
+    final confirm = isDestructive
+        ? AppButton.destructive(label: confirmLabel, onPressed: confirmAndClose)
+        : AppButton.primary(label: confirmLabel, onPressed: confirmAndClose);
+
     return Dialog(
       backgroundColor: scheme.surface,
       shape: const RoundedRectangleBorder(borderRadius: AppRadius.xlRadius),
-      child: Padding(
+      // Scrolls rather than overflows when large text makes it taller than
+      // the screen; the actions scroll into view with the message.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.space6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -91,34 +107,26 @@ class AppDialog extends ConsumerWidget {
               content!,
             ],
             const SizedBox(height: AppSpacing.space6),
-            Row(
-              children: [
-                Expanded(
-                  child: AppButton.secondary(
-                    label: cancelLabel,
-                    onPressed: () => Navigator.of(context).pop(false),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.space3),
-                Expanded(
-                  child: isDestructive
-                      ? AppButton.destructive(
-                          label: confirmLabel,
-                          onPressed: () {
-                            Navigator.of(context).pop(true);
-                            onConfirm?.call();
-                          },
-                        )
-                      : AppButton.primary(
-                          label: confirmLabel,
-                          onPressed: () {
-                            Navigator.of(context).pop(true);
-                            onConfirm?.call();
-                          },
-                        ),
-                ),
-              ],
-            ),
+            // Side by side normally; stacked (confirm first) at large text
+            // sizes so neither label is squeezed (Frontend Spec v3 §4:
+            // "stack horizontal controls when needed").
+            if (stackActions)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  confirm,
+                  const SizedBox(height: AppSpacing.space3),
+                  cancel,
+                ],
+              )
+            else
+              Row(
+                children: [
+                  Expanded(child: cancel),
+                  const SizedBox(width: AppSpacing.space3),
+                  Expanded(child: confirm),
+                ],
+              ),
           ],
         ),
       ),

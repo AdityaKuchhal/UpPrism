@@ -1,22 +1,22 @@
-// Proves the theme-on-returning-sign-in bug is actually fixed: before
-// FT-003, a returning user's sign-in never populated childNotifierProvider
-// (only fresh onboarding did — see git history of
-// NavigationService.getPostLoginRoute), so FT-002's activeColorSchemeProvider
-// had no child to resolve Ocean/Blossom from on a plain sign-in.
-// loadActiveChildIfAny/applyChildRow fixes this; this test chains the fix
-// through to the actual visible effect (the resolved theme), not just "was
+// Proves the returning-sign-in wiring works: before FT-003, a returning
+// user's sign-in never populated childNotifierProvider (only fresh
+// onboarding did — see git history of NavigationService.getPostLoginRoute),
+// so activeColorSchemeProvider had no child to resolve a per-child look
+// from on a plain sign-in. loadActiveChildIfAny/applyChildRow fixes this;
+// this test chains the fix through to the resolved theme, not just "was
 // setChild called".
+//
+// Since FT-068 the theme is Sprout for everyone and never follows gender;
+// a child only changes the theme when an optional look (Ocean/Blossom) was
+// chosen for them in Appearance.
 //
 // Uses a widget-hosted Consumer to obtain a real WidgetRef (the type
 // NavigationService.applyChildRow requires) — a plain ProviderContainer
-// only exposes Ref, not WidgetRef, and the two are unrelated types in
-// Riverpod. The Supabase *fetch* half of loadActiveChildIfAny (the
-// `.from('children').select()...` call) still isn't covered here — same
-// class of gap as ChildProfileStepCheck/AssessmentStepCheck in
-// route_guards_test.dart, for the same reason (no live/mock Supabase
-// instance available in this environment). What IS covered: given a row
-// shaped like what that query returns, the parsing + state wiring + theme
-// resolution chain is correct end-to-end.
+// only exposes Ref, not WidgetRef. The Supabase *fetch* half of
+// loadActiveChildIfAny still isn't covered here (no live/mock Supabase
+// instance in this environment). What IS covered: given a row shaped like
+// what that query returns, the parsing + state wiring + theme resolution
+// chain is correct end-to-end.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,8 +45,8 @@ void main() {
   });
 
   testWidgets(
-    'applyChildRow populates childNotifierProvider AND the theme resolves to that child\'s palette '
-    '(the actual returning-sign-in bug this fixes)',
+    'applyChildRow populates childNotifierProvider and the theme resolves '
+    "through that child's chosen look",
     (tester) async {
       late WidgetRef capturedRef;
       late ProviderContainer container;
@@ -62,28 +62,29 @@ void main() {
       );
       await tester.pump();
 
-      // Before the fix's effect runs: no child, so the theme falls back to
-      // the pre-child preview default (Ocean/boyLight) — this is the
-      // BROKEN state a returning Blossom-palette family would have been
-      // stuck on, since nothing else populates childNotifierProvider on a
-      // plain sign-in.
+      // No child yet: Sprout, the default.
       expect(container.read(childNotifierProvider), isNull);
-      expect(container.read(activeColorSchemeProvider), same(AppColors.boyLight));
+      expect(container.read(activeColorSchemeProvider), same(AppColors.sproutLight));
 
-      // Simulate a returning sign-in fetching a girl-gendered child.
-      NavigationService.applyChildRow(capturedRef, _row(gender: 'Girl'));
+      // This child had Blossom chosen for them earlier on this device.
+      await container
+          .read(themeNotifierProvider.notifier)
+          .setFamilyOverride('child-1', ThemeFamily.blossom);
+
+      // Simulate a returning sign-in fetching that child.
+      NavigationService.applyChildRow(capturedRef, _row(gender: 'Boy'));
       await tester.pump();
 
       expect(container.read(childNotifierProvider)?.id, 'child-1');
-      expect(container.read(childNotifierProvider)?.gender, 'Girl');
-      // The actual bug fix, end to end: the theme now resolves to Blossom
-      // because childNotifierProvider is populated — this is what silently
-      // never happened before FT-003 for a returning sign-in.
-      expect(container.read(activeColorSchemeProvider), same(AppColors.girlLight));
+      expect(container.read(childNotifierProvider)?.gender, 'Boy');
+      // The wiring, end to end: the per-child look applies once the child
+      // is populated on a plain sign-in.
+      expect(container.read(activeColorSchemeProvider), same(AppColors.blossomLight));
     },
   );
 
-  testWidgets('applyChildRow with a boy-gendered row resolves to Ocean', (tester) async {
+  testWidgets('a child with no chosen look stays on Sprout whatever their gender',
+      (tester) async {
     late WidgetRef capturedRef;
     late ProviderContainer container;
 
@@ -98,9 +99,9 @@ void main() {
     );
     await tester.pump();
 
-    NavigationService.applyChildRow(capturedRef, _row(gender: 'Boy'));
+    NavigationService.applyChildRow(capturedRef, _row(gender: 'Girl'));
     await tester.pump();
 
-    expect(container.read(activeColorSchemeProvider), same(AppColors.boyLight));
+    expect(container.read(activeColorSchemeProvider), same(AppColors.sproutLight));
   });
 }

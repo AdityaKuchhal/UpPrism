@@ -1,7 +1,8 @@
-// Verifies: (1) manual palette override persists PER CHILD, not as a
-// single global override, and (2) AppThemeMode.system switches immediately
-// on simulated platform brightness change. See FT-002 AC "theme resolution
-// logic" and docs/audit-findings.md.
+// Verifies: (1) Sprout is the default for everyone and gender never picks
+// the theme (Frontend Spec v3 §3.6, FT-068), (2) an optional look persists
+// PER CHILD, not as a single global override, (3) legacy 'boy'/'girl'
+// prefs values migrate to Ocean/Blossom, and (4) AppThemeMode.system
+// switches immediately on simulated platform brightness change.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,51 +29,61 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('manual palette override is remembered per child, not globally', () async {
+  test('Sprout is the default before and after a child exists, for any gender', () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    // Let ThemeNotifier's async _load() (SharedPreferences) settle.
+    await Future<void>.delayed(Duration.zero);
+
+    expect(container.read(activeColorSchemeProvider), same(AppColors.sproutLight));
+
+    container.read(childNotifierProvider.notifier).setChild(_child('child-g', 'Girl'));
+    expect(container.read(activeColorSchemeProvider), same(AppColors.sproutLight));
+
+    container.read(childNotifierProvider.notifier).setChild(_child('child-b', 'Boy'));
+    expect(container.read(activeColorSchemeProvider), same(AppColors.sproutLight));
+  });
+
+  test('an optional look is remembered per child, not globally', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
     await Future<void>.delayed(Duration.zero);
 
     final childA = _child('child-a', 'Boy');
     final childB = _child('child-b', 'Boy');
 
     container.read(childNotifierProvider.notifier).setChild(childA);
-    // No override yet -> falls back to the child's own gender (Boy -> Ocean).
-    expect(container.read(activeColorSchemeProvider), same(AppColors.boyLight));
+    await container
+        .read(themeNotifierProvider.notifier)
+        .setFamilyOverride('child-a', ThemeFamily.blossom);
+    expect(container.read(activeColorSchemeProvider), same(AppColors.blossomLight));
 
-    // Override child A to Blossom.
-    await container.read(themeNotifierProvider.notifier).setPaletteOverride('child-a', 'girl');
-    expect(container.read(activeColorSchemeProvider), same(AppColors.girlLight));
-
-    // Switch to child B — no override set for B — resolves independently
-    // from child A's override (this is the "not a single global override"
-    // regression the audit flagged).
+    // Child B has no look chosen: Sprout, independent of child A.
     container.read(childNotifierProvider.notifier).setChild(childB);
-    expect(container.read(activeColorSchemeProvider), same(AppColors.boyLight));
+    expect(container.read(activeColorSchemeProvider), same(AppColors.sproutLight));
 
-    // Switch back to child A — its override is still remembered.
+    // Back to child A: still remembered.
     container.read(childNotifierProvider.notifier).setChild(childA);
-    expect(container.read(activeColorSchemeProvider), same(AppColors.girlLight));
+    expect(container.read(activeColorSchemeProvider), same(AppColors.blossomLight));
 
-    // Clearing child A's override falls back to its own gender again.
-    await container.read(themeNotifierProvider.notifier).setPaletteOverride('child-a', null);
-    expect(container.read(activeColorSchemeProvider), same(AppColors.boyLight));
+    // Clearing it returns child A to Sprout.
+    await container.read(themeNotifierProvider.notifier).setFamilyOverride('child-a', null);
+    expect(container.read(activeColorSchemeProvider), same(AppColors.sproutLight));
   });
 
-  test('previewGender (pre-child) does not leak into a per-child override', () async {
+  test("legacy 'boy'/'girl' overrides load as Ocean/Blossom", () async {
+    SharedPreferences.setMockInitialValues({
+      'theme_palette_overrides_by_child': '{"child-o":"boy","child-p":"girl","child-x":"???"}',
+    });
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    await Future<void>.delayed(Duration.zero);
+    // Create the notifier, then let its async prefs load settle.
+    container.read(themeNotifierProvider);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
 
-    // Pre-child: onboarding/auth screens preview Blossom.
-    await container.read(themeNotifierProvider.notifier).setGender('girl');
-    expect(container.read(activeColorSchemeProvider), same(AppColors.girlLight));
-
-    // Once a child exists with its own gender, that child's gender (not the
-    // stale preview) drives resolution.
-    container.read(childNotifierProvider.notifier).setChild(_child('child-c', 'Boy'));
-    expect(container.read(activeColorSchemeProvider), same(AppColors.boyLight));
+    final overrides = container.read(themeNotifierProvider).familyOverrides;
+    expect(overrides['child-o'], ThemeFamily.ocean);
+    expect(overrides['child-p'], ThemeFamily.blossom);
+    expect(overrides.containsKey('child-x'), isFalse);
   });
 
   testWidgets('AppThemeMode.system switches immediately on platform brightness change',
