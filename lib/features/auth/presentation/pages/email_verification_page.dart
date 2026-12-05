@@ -165,7 +165,7 @@ class _EmailVerificationPageState extends ConsumerState<EmailVerificationPage> {
         failure = AuthFailure.tooManyCodeAttempts;
         _lock();
       }
-    } else if (f.code == 'A-07') {
+    } else if (f == AuthFailure.tooManyRequests) {
       // The server's own limiter: same lock as ours.
       failure = AuthFailure.tooManyCodeAttempts;
       _lock();
@@ -210,7 +210,7 @@ class _EmailVerificationPageState extends ConsumerState<EmailVerificationPage> {
             : AuthFailure(f.code, f.message, field: AuthField.form);
       });
       // Rate-limited: don't let them hammer it.
-      if (f.code == 'A-06' || f.code == 'A-07') _startResendCooldown();
+      if (f.code == AuthFailure.tooManyRequests.code) _startResendCooldown();
     }
   }
 

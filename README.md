@@ -193,6 +193,36 @@ if any is missing or still a `REPLACE_WITH_*` placeholder for the selected
 environment. `GOOGLE_IOS_CLIENT_ID`/`GOOGLE_WEB_CLIENT_ID` have checked-in
 defaults and are not part of that fail-fast check.
 
+### Google Sign-In (FT-012)
+
+The app signs in with the native Google SDK (`google_sign_in` 7.x) and
+hands the ID token to Supabase (`signInWithIdToken`), with a fresh nonce
+per attempt. Only the ID token is used: the app never requests or stores a
+Google access token, and the OAuth client secret lives only in Supabase.
+
+Each Supabase project (dev, staging, production) needs:
+
+1. **Authentication → Sign In / Providers → Google**: enabled, with the
+   **web** client ID and its secret. Put the iOS client ID in
+   **Authorized Client IDs** too, after the web one. Leave **Skip nonce
+   check** off.
+2. In Google Cloud, under the same project as the client IDs:
+   - a **Web** OAuth client (its ID is `GOOGLE_WEB_CLIENT_ID`);
+   - an **iOS** client for the bundle ID (its ID is `GOOGLE_IOS_CLIENT_ID`;
+     its reversed form is the URL scheme in `ios/Runner/Info.plist`);
+   - an **Android** client for `com.upprism.app` with the SHA-1 of every
+     signing key that installs the app (debug keystore, upload key, and
+     Play App Signing). Without it Android fails with a configuration
+     error and the parent sees the A-06 message.
+
+Same email, different method: if an UpPrism account already exists for
+the Google account's email, Supabase links Google to that same user, so
+there is no second profile or duplicate child data. If that account never
+verified its email, Supabase drops the unverified email/password login
+first (so nobody can pre-register someone else's address), and the parent
+continues with Google. Creating an email account for an address already
+used with Google shows A-04 ("An account may already exist").
+
 ## 📁 **Project Structure**
 
 ```
