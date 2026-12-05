@@ -40,6 +40,8 @@ class BrandLockup extends ConsumerWidget {
   final double markSize;
   final TextStyle wordmarkStyle;
 
+  static const _taglineTracking = 0.18 * 12.5;
+
   /// Only the stacked splash lockup carries the tagline.
   final bool showTagline;
 
@@ -101,18 +103,24 @@ class BrandLockup extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           UpPrismMark(size: markSize),
-          const SizedBox(height: AppSpacing.space5),
+          const SizedBox(height: AppSpacing.space6),
           wordmark,
           if (showTagline) ...[
             const SizedBox(height: AppSpacing.space2),
             // The tagline inside the splash lockup is artwork-style
             // spaced capitals (Frontend Spec v3 §4 typography rules).
-            Text(
-              AppConstants.tagline.toUpperCase(),
-              textAlign: TextAlign.center,
-              style: AppTypography.typeMicro.copyWith(
-                color: scheme.primaryStrong,
-                letterSpacing: 0.22 * 12.5,
+            // Letter spacing also trails the last letter; nudge by half of
+            // it so the tagline sits optically centred under the wordmark.
+            Transform.translate(
+              offset: const Offset(_taglineTracking / 2, 0),
+              child: Text(
+                AppConstants.tagline.toUpperCase(),
+                textAlign: TextAlign.center,
+                textScaler: TextScaler.noScaling,
+                style: AppTypography.typeMicro.copyWith(
+                  color: scheme.primary,
+                  letterSpacing: _taglineTracking,
+                ),
               ),
             ),
           ],
