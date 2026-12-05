@@ -74,6 +74,10 @@ abstract class AuthGateway {
   /// The parent backed out of the reset screen: drop the reset session.
   Future<void> cancelPasswordReset();
 
+  /// A sign-out the parent chose (e.g. "Not now" on consent): this device
+  /// only, never shown as an expired session.
+  Future<void> signOut();
+
   String? get currentUserId;
 }
 
@@ -289,6 +293,15 @@ class SupabaseAuthGateway implements AuthGateway {
     SignOutIntent.expect();
     try {
       await _auth.signOut(scope: SignOutScope.local);
+    } catch (_) {}
+    await ApiClient.clearToken();
+  }
+
+  @override
+  Future<void> signOut() async {
+    SignOutIntent.expect();
+    try {
+      await _auth.signOut();
     } catch (_) {}
     await ApiClient.clearToken();
   }
