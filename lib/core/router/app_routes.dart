@@ -9,6 +9,9 @@ class AppRoutes {
   static const welcome = '/welcome';
   static const signUp = '/sign-up';
   static const signIn = '/sign-in';
+
+  /// Sign in with "Your session expired" (A-07) above the form.
+  static const signInSessionExpired = '/sign-in?session=expired';
   static const verifyEmail = '/verify-email';
   static const forgotPassword = '/forgot-password';
   static const resetPassword = '/reset-password';

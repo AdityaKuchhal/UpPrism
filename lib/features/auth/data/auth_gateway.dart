@@ -10,6 +10,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/services/supabase_service.dart';
 import '../domain/auth_failure.dart';
 import 'google_nonce.dart';
+import 'sign_out_intent.dart';
 
 /// What happened after Create account.
 enum SignUpOutcome {
@@ -272,6 +273,7 @@ class SupabaseAuthGateway implements AuthGateway {
         }
         rethrow;
       }
+      SignOutIntent.expect();
       try {
         await _auth.signOut(scope: SignOutScope.global);
       } catch (_) {
@@ -284,6 +286,7 @@ class SupabaseAuthGateway implements AuthGateway {
 
   @override
   Future<void> cancelPasswordReset() async {
+    SignOutIntent.expect();
     try {
       await _auth.signOut(scope: SignOutScope.local);
     } catch (_) {}

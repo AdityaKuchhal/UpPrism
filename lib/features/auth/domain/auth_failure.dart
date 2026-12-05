@@ -58,6 +58,10 @@ class AuthFailure implements Exception {
 
   /// The reset link was used already, expired, was opened on a different
   /// device from the one that asked for it, or is just wrong.
+  static const sessionExpired = AuthFailure(
+    'A-07',
+    'Your session expired. Please sign in again.',
+  );
   static const resetLinkExpired = AuthFailure(
     'A-08',
     'This reset link has expired. Request a new one.',

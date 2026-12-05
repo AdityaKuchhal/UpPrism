@@ -310,7 +310,9 @@ Future<String?> evaluateRedirectFor(
     // Router widget builds, and Riverpod throws on a write during build.
     // The sign-out cache clear lives in [clearOnboardingCacheOnSignOut].
     if (AppRoutes.signedOutGroup.contains(location)) return null;
-    return AppRoutes.signIn;
+    return authState.sessionExpired
+        ? AppRoutes.signInSessionExpired
+        : AppRoutes.signIn;
   }
 
   // Authenticated from here on.
