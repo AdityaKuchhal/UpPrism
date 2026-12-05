@@ -1743,4 +1743,4 @@ packages:
     version: "2.1.1"
 sdks:
   dart: ">=3.14.0 <4.0.0"
-  flutter: ">=3.35.0"
+  flutter: ">=3.47.0"

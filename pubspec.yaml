@@ -88,9 +88,10 @@ flutter:
   uses-material-design: true
 
   config:
-    # iOS/macOS plugins stay on CocoaPods (see ios/Podfile). Flutter 3.50's
-    # automatic Swift Package Manager migration fails on firebase_core 4.1.0.
-    enable-swift-package-manager: false
+    # SPM is required: sentry_flutter 10.x only ships a Swift package.
+    # Plugins without SPM support (flutter_secure_storage, tflite_flutter)
+    # still come in through CocoaPods (see ios/Podfile).
+    enable-swift-package-manager: true
 
   assets:
     # Only .env is ever bundled as an asset — never .env.development /
