@@ -113,7 +113,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.onboardingChildProfile,
         name: 'onboarding-child-profile',
-        builder: (context, state) => const ChildProfilePageNew(),
+        builder: (context, state) => const ChildProfilePage(),
       ),
       GoRoute(
         path: AppRoutes.onboardingAssessment,
