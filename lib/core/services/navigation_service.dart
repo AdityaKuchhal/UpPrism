@@ -23,16 +23,24 @@ class NavigationService {
       final userId = SupabaseService.currentUser?.id;
       if (userId == null) return;
 
-      final response = await SupabaseService.client
-          .from('children')
-          .select()
-          .eq('parent_id', userId)
+      // The parent's first active child (FT-018 schema): ownership lives
+      // in child_caregivers, the profile in children.
+      final link = await SupabaseService.client
+          .from('child_caregivers')
+          .select('user_id, relationship_type, children(*)')
+          .eq('user_id', userId)
+          .eq('is_active', true)
           .order('created_at', ascending: true)
           .limit(1)
           .maybeSingle();
 
-      if (response == null) return;
-      applyChildRow(ref, response);
+      final child = link?['children'] as Map<String, dynamic>?;
+      if (link == null || child == null) return;
+      applyChildRow(ref, {
+        ...child,
+        'user_id': link['user_id'],
+        'relationship_type': link['relationship_type'],
+      });
     } catch (_) {
       // Best-effort: theme/state population, not a security or navigation
       // decision — route_guards.dart's own direct queries are what actually
@@ -41,7 +49,8 @@ class NavigationService {
     }
   }
 
-  /// Parses a raw Supabase `children` row and applies it to
+  /// Parses a `children` row (plus the caregiver's user_id and
+  /// relationship_type) and applies it to
   /// [childNotifierProvider] — split out from [loadActiveChildIfAny] so
   /// this parsing/wiring step (the actual fix: this was never called at all
   /// for a returning sign-in before FT-003, only during fresh onboarding —
@@ -50,12 +59,12 @@ class NavigationService {
   static void applyChildRow(WidgetRef ref, Map<String, dynamic> response) {
     final child = ChildModel(
       id: response['id'] as String,
-      parentId: response['parent_id'] as String,
-      name: response['name'] as String,
+      parentId: response['user_id'] as String,
+      name: response['preferred_name'] as String,
       dateOfBirth: DateTime.parse(response['date_of_birth'] as String),
-      gender: response['gender'] as String,
-      ageGroup: response['age_group'] as String? ?? '',
-      relationship: response['relationship'] as String?,
+      gender: response['gender'] as String? ?? '',
+      ageGroup: '',
+      relationship: response['relationship_type'] as String?,
       createdAt: DateTime.parse(response['created_at'] as String),
       updatedAt: DateTime.parse(response['updated_at'] as String),
     );

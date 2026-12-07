@@ -72,10 +72,13 @@ class ChildProfileStepCheck extends OnboardingStepCheck {
     try {
       // Direct Supabase read (RLS-scoped to this user), per the
       // reads-go-direct architecture rule — no backend endpoint for this.
+      // FT-018: a child exists for this parent once they hold an active
+      // caregiver row; create_child_profile writes both together.
       final response = await SupabaseService.client
-          .from('children')
-          .select('id')
-          .eq('parent_id', userId)
+          .from('child_caregivers')
+          .select('child_id')
+          .eq('user_id', userId)
+          .eq('is_active', true)
           .limit(1)
           .maybeSingle();
       return response != null;

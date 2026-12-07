@@ -29,12 +29,11 @@ import 'package:upprism/features/onboarding/presentation/providers/onboarding_pr
 
 Map<String, dynamic> _row({required String gender}) => {
       'id': 'child-1',
-      'parent_id': 'parent-1',
-      'name': 'Test Child',
-      'date_of_birth': '2021-01-01T00:00:00.000Z',
+      'user_id': 'parent-1',
+      'preferred_name': 'Test Child',
+      'date_of_birth': '2021-01-01',
       'gender': gender,
-      'age_group': '3-4',
-      'relationship': 'Mother',
+      'relationship_type': 'mother',
       'created_at': '2024-01-01T00:00:00.000Z',
       'updated_at': '2024-01-01T00:00:00.000Z',
     };
