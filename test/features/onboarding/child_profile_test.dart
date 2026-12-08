@@ -27,6 +27,10 @@ class _FakeChildren implements ChildRepository {
     if (fail) throw Exception('timeout');
     return child.id;
   }
+
+  @override
+  Future<AssessmentEligibility> eligibility(String childId) =>
+      throw UnimplementedError();
 }
 
 class _Host {

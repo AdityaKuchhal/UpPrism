@@ -149,7 +149,7 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
               name: child.preferredName,
               dateOfBirth: child.dateOfBirth,
               gender: _gender?.label ?? '',
-              ageGroup: '${age.years}-${age.years + 1}',
+              ageGroup: age.legacyAgeGroup,
               relationship: _relationship!.label,
               createdAt: now,
               updatedAt: now,

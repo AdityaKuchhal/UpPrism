@@ -4,15 +4,19 @@ import '../../../core/services/supabase_service.dart';
 
 /// Age in whole years and months, used for the live confirmation on the
 /// child profile and for the supported-age check (FT-018, C-02/C-03).
+///
+/// Same rule as the server's child_age_months() (FT-019): a month counts
+/// once its day comes round. The server's answer is the one that decides
+/// eligibility; this copy is for instant feedback on the form.
 class ChildAge {
   final int years;
   final int months;
 
   const ChildAge(this.years, this.months);
 
-  /// This version supports children ages 1 to 5.
-  static const minYears = 1;
-  static const maxYears = 5;
+  /// This version supports children ages 1 to 5: 12 to 71 months.
+  static const minMonths = 12;
+  static const maxMonths = 71;
 
   /// Null when [dob] is after [today].
   static ChildAge? of(DateTime dob, DateTime today) {
@@ -24,7 +28,16 @@ class ChildAge {
     return ChildAge(total ~/ 12, total % 12);
   }
 
-  bool get isSupported => years >= minYears && years <= maxYears;
+  int get totalMonths => years * 12 + months;
+
+  bool get isSupported => totalMonths >= minMonths && totalMonths <= maxMonths;
+
+  /// Key for the legacy on-device question sets ('1-2' to '4-5') until the
+  /// versioned bank replaces them (FT-022). Five-year-olds use '4-5'.
+  String get legacyAgeGroup {
+    final start = years.clamp(1, 4);
+    return '$start-${start + 1}';
+  }
 
   /// "2 years, 8 months", "1 year", "5 months".
   String get label {
@@ -45,10 +58,10 @@ enum ChildGender {
   const ChildGender(this.label);
 
   String get value => switch (this) {
-        ChildGender.girl => 'girl',
-        ChildGender.boy => 'boy',
-        ChildGender.preferNotToSay => 'prefer_not_to_say',
-      };
+    ChildGender.girl => 'girl',
+    ChildGender.boy => 'boy',
+    ChildGender.preferNotToSay => 'prefer_not_to_say',
+  };
 }
 
 /// Stored values for the relationship chips (child_caregivers.relationship_type).
@@ -83,10 +96,39 @@ class NewChild {
   });
 }
 
+/// The server's answer to "can this child start a check-in today?"
+/// (child_assessment_eligibility, FT-019).
+class AssessmentEligibility {
+  final int? ageMonths;
+  final bool supported;
+
+  /// The question bank version a check-in started now would use. Null when
+  /// the age isn't supported or no version is active.
+  final String? questionBankVersionId;
+
+  const AssessmentEligibility({
+    required this.ageMonths,
+    required this.supported,
+    required this.questionBankVersionId,
+  });
+
+  factory AssessmentEligibility.fromRow(Map<String, dynamic> row) =>
+      AssessmentEligibility(
+        ageMonths: row['age_months'] as int?,
+        supported: row['supported'] as bool? ?? false,
+        questionBankVersionId: row['question_bank_version_id'] as String?,
+      );
+
+  bool get canStart => supported && questionBankVersionId != null;
+}
+
 abstract class ChildRepository {
   /// Creates the child and the caller's owner caregiver row together.
   /// Returns the child id. Calling again with the same id is a no-op.
   Future<String> create(NewChild child);
+
+  /// Age and eligibility worked out by the server on today's date.
+  Future<AssessmentEligibility> eligibility(String childId);
 }
 
 /// supabase/migrations/20261207000000_create_child_profile.sql
@@ -110,6 +152,18 @@ class SupabaseChildRepository implements ChildRepository {
       },
     );
     return id as String;
+  }
+
+  /// supabase/migrations/20261208000000_age_eligibility.sql
+  @override
+  Future<AssessmentEligibility> eligibility(String childId) async {
+    final rows = await SupabaseService.client.rpc(
+      'child_assessment_eligibility',
+      params: {'p_child_id': childId},
+    );
+    return AssessmentEligibility.fromRow(
+      Map<String, dynamic>.from((rows as List).single as Map),
+    );
   }
 }
 
