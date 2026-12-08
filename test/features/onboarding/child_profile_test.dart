@@ -47,6 +47,10 @@ class _Host {
           path: AppRoutes.onboardingAssessment,
           builder: (_, _) => const Text('CHECK-IN INTRO'),
         ),
+        GoRoute(
+          path: AppRoutes.signIn,
+          builder: (_, _) => const Text('SIGN IN'),
+        ),
       ],
     );
     container = ProviderContainer(
@@ -154,7 +158,10 @@ void main() {
       await _fill(tester, host, dob: _yearsMonthsAgo(2, 3), relationship: null);
 
       expect(
-        find.text('Maya is 2 years, 3 months. Questions will match this age.'),
+        find.text(
+          'Maya is 2 years, 3 months. Their questions will match this age.',
+          findRichText: true,
+        ),
         findsOneWidget,
       );
     });
@@ -255,6 +262,18 @@ void main() {
       expect(host.children.created, hasLength(2));
       expect(host.children.created[0].id, host.children.created[1].id);
       expect(find.text('CHECK-IN INTRO'), findsOneWidget);
+    });
+
+    testWidgets('Back leaves onboarding and saves nothing', (tester) async {
+      final host = _Host();
+      await tester.pumpWidget(host.build());
+      await tester.pumpAndSettle();
+
+      await _tap(tester, find.bySemanticsLabel('Back'));
+
+      expect(host.gateway.signOutCalls, 1);
+      expect(host.children.created, isEmpty);
+      expect(find.text('SIGN IN'), findsOneWidget);
     });
   });
 }

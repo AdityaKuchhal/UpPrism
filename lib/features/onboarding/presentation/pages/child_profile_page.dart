@@ -14,9 +14,11 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
+import '../../../../core/widgets/buttons/app_icon_button.dart';
 import '../../../../core/widgets/chips/app_chip.dart';
 import '../../../../core/widgets/inputs/app_text_field.dart';
 import '../../../auth/data/auth_gateway.dart';
+import '../../../auth/presentation/widgets/auth_layout.dart';
 import '../../../auth/presentation/widgets/auth_step_scaffold.dart';
 import '../../data/child_repository.dart';
 import '../../domain/models/child_model.dart';
@@ -109,6 +111,13 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
     );
   }
 
+  /// Consent is already saved, so there is no earlier step to return to:
+  /// Back leaves onboarding the same way "Not now" does on consent.
+  Future<void> _back() async {
+    await ref.read(authGatewayProvider).signOut();
+    if (mounted) context.go(AppRoutes.signIn);
+  }
+
   Future<void> _continue() async {
     if (_saving) return;
     setState(() {
@@ -163,114 +172,239 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
     final scheme = ref.watch(activeColorSchemeProvider);
     final age = _age;
     final name = _name.text.trim();
+    final error = AppColors.statusFor(AppColors.error, isDark: scheme.isDark);
 
-    return AuthStepScaffold(
-      icon: Icons.face_outlined,
-      title: 'About your child',
-      body: const Text(
-        'We use their age to choose questions and activities that fit.',
-      ),
-      card: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppTextField(
-            key: const ValueKey('child-name'),
-            label: 'Name or nickname',
-            hint: 'What do you call them?',
-            helperText: 'Only you will see this',
-            errorText: _nameError,
-            controller: _name,
-            prefixIcon: Icons.sentiment_satisfied_alt_outlined,
-            textInputAction: TextInputAction.done,
-            onChanged: (_) => setState(() {}),
-            enabled: !_saving,
-          ),
-          const SizedBox(height: AppSpacing.space4),
-          _FieldLabel('Date of birth'),
-          _DobField(
-            text: _dob == null ? null : DateFormat.yMMMd().format(_dob!),
-            hasError: _dobError != null,
-            onTap: _saving ? null : _chooseDob,
-          ),
-          if (_dobError != null)
-            _Note(text: _dobError!, isError: true)
-          else if (age != null)
-            _Note(
-              key: const ValueKey('child-age'),
-              text: '${name.isEmpty ? 'Your child' : name} is ${age.label}. '
-                  'Questions will match this age.',
-            ),
-          const SizedBox(height: AppSpacing.space4),
-          _FieldLabel('Gender (optional)'),
-          Wrap(
-            spacing: AppSpacing.space2,
-            runSpacing: AppSpacing.space2,
+    return Scaffold(
+      backgroundColor: scheme.background,
+      body: AuthBackground(
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final g in ChildGender.values)
-                AppFilterChip(
-                  label: g.label,
-                  selected: _gender == g,
-                  onChanged: _saving
-                      ? null
-                      : (on) => setState(() => _gender = on ? g : null),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.space6,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: AppSpacing.space2),
+                      Row(
+                        children: [
+                          AppIconButton(
+                            icon: Icons.arrow_back_rounded,
+                            semanticLabel: 'Back',
+                            shape: AppIconButtonShape.circular,
+                            background: scheme.surface,
+                            onPressed: _saving ? null : _back,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.space5),
+                      Row(
+                        children: [
+                          _InitialAvatar(name: name),
+                          const SizedBox(width: AppSpacing.space4),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Semantics(
+                                  header: true,
+                                  child: Text(
+                                    'About your child',
+                                    style: AppTypography.typeTitle.copyWith(
+                                      color: scheme.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'So the questions match their age.',
+                                  style: AppTypography.typeBody.copyWith(
+                                    color: scheme.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.space6),
+                      const _FieldLabel('Name or nickname'),
+                      AppTextField(
+                        key: const ValueKey('child-name'),
+                        helperText: 'Only you will see this',
+                        errorText: _nameError,
+                        controller: _name,
+                        textInputAction: TextInputAction.done,
+                        onChanged: (_) => setState(() {}),
+                        enabled: !_saving,
+                      ),
+                      const SizedBox(height: AppSpacing.space4),
+                      const _FieldLabel('Date of birth'),
+                      _DobField(
+                        text: _dob == null
+                            ? null
+                            : DateFormat('d MMMM y').format(_dob!),
+                        hasError: _dobError != null,
+                        onTap: _saving ? null : _chooseDob,
+                      ),
+                      if (_dobError != null)
+                        _InlineError(_dobError!, color: error)
+                      else if (age != null)
+                        _AgeConfirmation(
+                          key: const ValueKey('child-age'),
+                          name: name.isEmpty ? 'Your child' : name,
+                          age: age.label,
+                          possessive: switch (_gender) {
+                            ChildGender.girl => 'Her',
+                            ChildGender.boy => 'His',
+                            _ => 'Their',
+                          },
+                        ),
+                      const SizedBox(height: AppSpacing.space5),
+                      const _FieldLabel('Gender', optional: true),
+                      Wrap(
+                        spacing: AppSpacing.space2,
+                        runSpacing: AppSpacing.space2,
+                        children: [
+                          for (final g in ChildGender.values)
+                            AppFilterChip(
+                              label: g.label,
+                              selected: _gender == g,
+                              onChanged: _saving
+                                  ? null
+                                  : (on) =>
+                                      setState(() => _gender = on ? g : null),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.space5),
+                      _FieldLabel(
+                        'Your relationship to '
+                        '${name.isEmpty ? 'your child' : name}',
+                      ),
+                      Wrap(
+                        spacing: AppSpacing.space2,
+                        runSpacing: AppSpacing.space2,
+                        children: [
+                          for (final r in CaregiverRelationship.values)
+                            AppFilterChip(
+                              label: r.label,
+                              selected: _relationship == r,
+                              onChanged: _saving
+                                  ? null
+                                  : (_) => setState(() => _relationship = r),
+                            ),
+                        ],
+                      ),
+                      if (_relationshipError != null)
+                        _InlineError(_relationshipError!, color: error),
+                      if (_error != null) ...[
+                        const SizedBox(height: AppSpacing.space4),
+                        AuthFormMessage(_error!),
+                      ],
+                      const SizedBox(height: AppSpacing.space6),
+                    ],
+                  ),
                 ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.space6,
+                  AppSpacing.space2,
+                  AppSpacing.space6,
+                  AppSpacing.space4,
+                ),
+                child: AppButton.primary(
+                  label: 'Continue',
+                  trailingIcon: Icons.arrow_forward_rounded,
+                  isLoading: _saving,
+                  onPressed: _saving ? null : _continue,
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: AppSpacing.space4),
-          _FieldLabel('I am the child’s'),
-          Wrap(
-            spacing: AppSpacing.space2,
-            runSpacing: AppSpacing.space2,
-            children: [
-              for (final r in CaregiverRelationship.values)
-                AppFilterChip(
-                  label: r.label,
-                  selected: _relationship == r,
-                  onChanged: _saving
-                      ? null
-                      : (_) => setState(() => _relationship = r),
-                ),
-            ],
-          ),
-          if (_relationshipError != null)
-            _Note(text: _relationshipError!, isError: true),
-          if (_error != null) ...[
-            const SizedBox(height: AppSpacing.space3),
-            AuthFormMessage(_error!),
-          ],
-          const SizedBox(height: AppSpacing.space5),
-          AppButton.primary(
-            label: 'Continue',
-            isLoading: _saving,
-            onPressed: _saving ? null : _continue,
-          ),
-        ],
-      ),
-      below: [
-        Text(
-          'This is a starting point for activities, not a diagnosis.',
-          textAlign: TextAlign.center,
-          style: AppTypography.typeCaption.copyWith(color: scheme.textMuted),
         ),
-      ],
+      ),
+    );
+  }
+}
+
+class _InitialAvatar extends ConsumerWidget {
+  final String name;
+  const _InitialAvatar({required this.name});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final initial = name.isEmpty ? null : name.characters.first.toUpperCase();
+    return ExcludeSemantics(
+      child: Container(
+        width: 64,
+        height: 64,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: scheme.primaryTint,
+          border: Border.all(color: scheme.surface, width: 3),
+          boxShadow: [
+            BoxShadow(
+              color: scheme.primary.withValues(alpha: 0.15),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: initial == null
+            ? Icon(Icons.face_outlined, size: 30, color: scheme.primary)
+            // Decorative and a fixed-size circle: keep the letter inside it
+            // at any text size.
+            : Padding(
+                padding: const EdgeInsets.all(AppSpacing.space3),
+                child: FittedBox(
+                  child: Text(
+                    initial,
+                    style:
+                        AppTypography.typeTitle.copyWith(color: scheme.primary),
+                  ),
+                ),
+              ),
+      ),
     );
   }
 }
 
 class _FieldLabel extends ConsumerWidget {
   final String text;
-  const _FieldLabel(this.text);
+  final bool optional;
+  const _FieldLabel(this.text, {this.optional = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
+    final style = AppTypography.typeLabel.copyWith(
+      color: scheme.textPrimary,
+      fontWeight: FontWeight.w600,
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.space2),
-      child: Text(
-        text,
-        style: AppTypography.typeLabel.copyWith(
-          color: scheme.textSecondary,
-          fontWeight: FontWeight.w600,
+      child: Text.rich(
+        TextSpan(
+          text: text,
+          style: style,
+          children: [
+            if (optional)
+              TextSpan(
+                text: ' (optional)',
+                style: style.copyWith(
+                  color: scheme.textSecondary,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -291,39 +425,46 @@ class _DobField extends ConsumerWidget {
       button: true,
       label: 'Date of birth',
       value: text,
-      child: InkWell(
-        key: const ValueKey('child-dob'),
+      child: Material(
+        color: scheme.surface,
         borderRadius: AppRadius.mdRadius,
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.space4,
-            vertical: AppSpacing.space4,
-          ),
-          decoration: BoxDecoration(
-            color: scheme.surface,
-            borderRadius: AppRadius.mdRadius,
-            border: Border.all(
-              color: hasError
-                  ? AppColors.statusFor(AppColors.error, isDark: scheme.isDark)
-                  : scheme.border,
-              width: hasError ? 2 : 1,
+        child: InkWell(
+          key: const ValueKey('child-dob'),
+          borderRadius: AppRadius.mdRadius,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.space4,
+              vertical: AppSpacing.space4,
             ),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.calendar_today_outlined,
-                  size: 20, color: scheme.textMuted),
-              const SizedBox(width: AppSpacing.space3),
-              Expanded(
-                child: Text(
-                  text ?? 'Select date of birth',
-                  style: AppTypography.typeBody.copyWith(
-                    color: text == null ? scheme.textMuted : scheme.textPrimary,
+            decoration: BoxDecoration(
+              borderRadius: AppRadius.mdRadius,
+              border: Border.all(
+                color: hasError
+                    ? AppColors.statusFor(AppColors.error, isDark: scheme.isDark)
+                    : scheme.border,
+                width: hasError ? 2 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    text ?? 'Select date of birth',
+                    style: AppTypography.typeBody.copyWith(
+                      color:
+                          text == null ? scheme.textMuted : scheme.textPrimary,
+                    ),
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: AppSpacing.space3),
+                Icon(
+                  Icons.calendar_today_outlined,
+                  size: 22,
+                  color: scheme.textSecondary,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -331,29 +472,74 @@ class _DobField extends ConsumerWidget {
   }
 }
 
-/// The age confirmation chip, or an inline error under a field.
-class _Note extends ConsumerWidget {
-  final String text;
-  final bool isError;
+/// "Maya is **2 years, 8 months**. Her questions will match this age."
+class _AgeConfirmation extends ConsumerWidget {
+  final String name;
+  final String age;
+  final String possessive;
 
-  const _Note({super.key, required this.text, this.isError = false});
+  const _AgeConfirmation({
+    super.key,
+    required this.name,
+    required this.age,
+    required this.possessive,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final color = isError
-        ? AppColors.statusFor(AppColors.error, isDark: scheme.isDark)
-        : scheme.primary;
+    final style = AppTypography.typeLabel.copyWith(color: scheme.textPrimary);
+    return Container(
+      margin: const EdgeInsets.only(top: AppSpacing.space2),
+      padding: const EdgeInsets.all(AppSpacing.space4),
+      decoration: BoxDecoration(
+        color: scheme.primaryTint,
+        borderRadius: AppRadius.mdRadius,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(Icons.check_rounded, size: 18, color: scheme.primary),
+          ),
+          const SizedBox(width: AppSpacing.space3),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                style: style,
+                children: [
+                  TextSpan(text: '$name is '),
+                  TextSpan(
+                    text: age,
+                    style: style.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  TextSpan(
+                    text: '. $possessive questions will match this age.',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InlineError extends StatelessWidget {
+  final String text;
+  final Color color;
+  const _InlineError(this.text, {required this.color});
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.space2),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            isError ? Icons.error_outline : Icons.check_circle_outline,
-            size: 18,
-            color: color,
-          ),
+          Icon(Icons.error_outline, size: 18, color: color),
           const SizedBox(width: AppSpacing.space2),
           Expanded(
             child: Text(
