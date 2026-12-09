@@ -47,6 +47,7 @@ class QuestionnaireFlow {
   })  : answers = {...?answers},
         _slot = slot.clamp(0, set.slots.length - 1),
         _step = 0 {
+    _dropUnreachableSteps();
     _step = step.clamp(0, _slotAt(_slot).steps.length - 1);
     // A saved position past an unanswered step isn't reachable: step back.
     while (_step > 0 && !_triggersFallback(_slotAt(_slot).steps[_step - 1])) {
@@ -72,6 +73,49 @@ class QuestionnaireFlow {
       slot: json['slot'] as int? ?? 0,
       step: json['step'] as int? ?? 0,
     );
+  }
+
+  /// Picks the check-in up again (FT-026). The server's [server] answers
+  /// are the record. From the device copy [local] it keeps the position
+  /// and any answers the server hasn't confirmed: its `pending` ones, and
+  /// any it simply doesn't have yet. Those come back as [pending] to send
+  /// again. Without a device copy it opens at the first unanswered
+  /// question.
+  static ({QuestionnaireFlow flow, Map<String, int> pending}) resume(
+    EligibleQuestionSet set, {
+    required Map<String, int> server,
+    Map<String, dynamic>? local,
+  }) {
+    final ids = {for (final q in set.questions) q.id};
+    Map<String, int> scores(Object? raw) => {
+          for (final e in Map<String, dynamic>.from(raw as Map? ?? {}).entries)
+            if (ids.contains(e.key) && e.value is int) e.key: e.value as int,
+        };
+    final sameBank = local != null && local['bank'] == set.bankVersionId;
+    final localAnswers = sameBank ? scores(local['answers']) : <String, int>{};
+    final localPending = sameBank ? scores(local['pending']) : <String, int>{};
+
+    final answers = {
+      for (final e in server.entries)
+        if (ids.contains(e.key)) e.key: e.value,
+    };
+    final pending = <String, int>{};
+    for (final e in localAnswers.entries) {
+      if (localPending.containsKey(e.key) || !answers.containsKey(e.key)) {
+        answers[e.key] = e.value;
+        pending[e.key] = e.value;
+      }
+    }
+
+    final flow = QuestionnaireFlow(
+      set,
+      answers: answers,
+      slot: sameBank ? local['slot'] as int? ?? 0 : 0,
+      step: sameBank ? local['step'] as int? ?? 0 : 0,
+    );
+    if (!sameBank) flow.goToSlot(flow.firstIncompleteSlot ?? flow.total - 1);
+    pending.removeWhere((id, _) => !flow.answers.containsKey(id));
+    return (flow: flow, pending: pending);
   }
 
   Map<String, dynamic> toJson() => {
@@ -194,6 +238,21 @@ class QuestionnaireFlow {
   void goToSlot(int slot) {
     _slot = slot.clamp(0, total - 1);
     _step = _lastReachedStep(_slot);
+  }
+
+  /// A simpler step only counts when the step before it was answered with
+  /// its trigger score; anything past that is dropped.
+  void _dropUnreachableSteps() {
+    for (final slot in set.slots) {
+      for (var i = 1; i < slot.steps.length; i++) {
+        if (!_triggersFallback(slot.steps[i - 1])) {
+          for (final s in slot.steps.skip(i)) {
+            answers.remove(s.id);
+          }
+          break;
+        }
+      }
+    }
   }
 
   bool _triggersFallback(BankQuestion q) {

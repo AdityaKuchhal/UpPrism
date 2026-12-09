@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:upprism/features/assessment/data/assessment_repository.dart';
 import 'package:upprism/features/assessment/data/eligible_questions.dart';
+import 'package:upprism/features/assessment/data/questionnaire_draft_store.dart';
 import 'package:upprism/features/assessment/presentation/pages/questionnaire_page.dart';
 import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
@@ -21,6 +22,8 @@ class _Saved {
 
 class _FakeAssessments implements AssessmentRepository {
   final saved = <_Saved>[];
+  Map<String, int> server = {};
+  bool offline = false;
 
   @override
   Future<StartedAssessment> start(String childId) => throw UnimplementedError();
@@ -31,9 +34,13 @@ class _FakeAssessments implements AssessmentRepository {
     required String questionId,
     required int score,
   }) async {
+    if (offline) throw Exception('offline');
     saved.add(_Saved(assessmentId, questionId, score));
     return DateTime(2026);
   }
+
+  @override
+  Future<Map<String, int>> responses(String assessmentId) async => server;
 }
 
 class _FakeBank implements QuestionBankRepository {
@@ -69,11 +76,17 @@ class _FakeBank implements QuestionBankRepository {
 void main() {
   late _FakeAssessments assessments;
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(
+    WidgetTester tester, {
+    Map<String, int> server = const {},
+    bool offline = false,
+  }) async {
     SharedPreferences.setMockInitialValues({
       'assessmentIntroStarted:child-1': true,
     });
-    assessments = _FakeAssessments();
+    assessments = _FakeAssessments()
+      ..server = server
+      ..offline = offline;
     final container = ProviderContainer(overrides: [
       assessmentRepositoryProvider.overrideWithValue(assessments),
       questionBankRepositoryProvider.overrideWithValue(_FakeBank()),
@@ -139,5 +152,50 @@ void main() {
     await tester.tap(find.text('Next question'));
     await tester.pumpAndSettle();
     expect(find.text('Question 2 of 2'), findsOneWidget);
+  });
+  testWidgets('resumes at the first question the server has no answer for',
+      (tester) async {
+    await open(tester, server: {'id-fm1': 2});
+    expect(find.text('Question 2 of 2'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Question 1 of 2'), findsOneWidget);
+    final selected = tester
+        .widgetList<Semantics>(find.byType(Semantics))
+        .where((s) => s.properties.selected == true);
+    expect(selected.single.properties.label, startsWith('Consistently'));
+  });
+
+  testWidgets('Saved only after the server confirms; Retry when it fails',
+      (tester) async {
+    await open(tester, offline: true);
+    expect(find.text('Saved'), findsNothing);
+
+    await tester.tap(find.text('Sometimes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved'), findsNothing);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(assessments.saved, isEmpty);
+
+    // Moving on is never blocked by a failed save.
+    await tester.tap(find.text('Next question'));
+    await tester.pumpAndSettle();
+    expect(find.text('Question 2 of 2'), findsOneWidget);
+
+    assessments.offline = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved'), findsOneWidget);
+    expect(assessments.saved.map((s) => '$s'), ['id-fm1=1']);
+  });
+  test('sign-out cleanup drops every draft and nothing else', () async {
+    SharedPreferences.setMockInitialValues({
+      'questionnaireFlow:a': '{}',
+      'questionnaireFlow:b': '{}',
+      'themeMode': 'dark',
+    });
+    await QuestionnaireDraftStore.clearAll();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getKeys(), {'themeMode'});
   });
 }

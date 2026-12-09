@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/api/api_client.dart';
 import '../../../../core/monitoring/analytics_service.dart';
+import '../../../assessment/data/assessment_repository.dart';
+import '../../../assessment/data/questionnaire_draft_store.dart';
 import '../../../assessment/presentation/providers/priority_selection_provider.dart';
 import '../../../assessment/presentation/providers/questionnaire_provider.dart';
 import '../../../dashboard/presentation/providers/dashboard_provider.dart';
@@ -16,9 +18,9 @@ import 'auth_provider.dart';
 /// (Security & Access v2 §1.2, Frontend Spec v3 "Account switch
 /// isolation"). Add new user-scoped providers here.
 ///
-/// Nothing user-scoped is written to disk today (no drafts or caches in
-/// Hive or SharedPreferences), so clearing memory, the stored API token
-/// and the analytics identity covers it.
+/// On disk that's the stored API token and the questionnaire draft
+/// (answers not yet confirmed by the server, FT-026); the rest is memory
+/// and the analytics identity.
 void clearUserScope(Ref ref) {
   ref.invalidate(childNotifierProvider);
   ref.invalidate(parentNotifierProvider);
@@ -27,6 +29,8 @@ void clearUserScope(Ref ref) {
   ref.invalidate(questionnaireNotifierProvider);
   ref.invalidate(questionsProvider);
   ref.invalidate(prioritySelectionNotifierProvider);
+  ref.invalidate(activeAssessmentProvider);
+  unawaited(QuestionnaireDraftStore.clearAll().catchError((Object _) {}));
   ref.read(analyticsServiceProvider).reset();
   // Best effort: a keychain hiccup mustn't stop the sign-out.
   unawaited(ApiClient.clearToken().catchError((Object _) {}));

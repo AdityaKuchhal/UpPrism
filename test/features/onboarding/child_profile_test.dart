@@ -67,6 +67,9 @@ class _FakeAssessments implements AssessmentRepository {
     required String questionId,
     required int score,
   }) async => DateTime(2026);
+
+  @override
+  Future<Map<String, int>> responses(String assessmentId) async => {};
 }
 
 class _Host {

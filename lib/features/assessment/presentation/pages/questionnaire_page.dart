@@ -1,10 +1,7 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/services/navigation_service.dart';
@@ -21,33 +18,13 @@ import '../../../auth/data/auth_gateway.dart';
 import '../../../onboarding/data/child_repository.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../data/assessment_repository.dart';
+import '../../data/questionnaire_draft_store.dart';
 import '../../data/eligible_questions.dart';
 import '../../domain/models/comm_slot_state.dart';
 import '../../domain/models/question_model.dart';
 import '../../domain/questionnaire_flow.dart';
 import '../providers/questionnaire_provider.dart';
 import '../widgets/assessment_intro_sheet.dart';
-
-/// Where the parent left off, per child, so Close and the next launch
-/// come back to the same question (FT-024). Answers move to the server
-/// in FT-025/FT-026.
-class QuestionnairePosition {
-  static String _key(String childId) => 'questionnaireFlow:$childId';
-
-  static Future<Map<String, dynamic>?> read(String childId) async {
-    final raw = (await SharedPreferences.getInstance()).getString(_key(childId));
-    if (raw == null) return null;
-    try {
-      return Map<String, dynamic>.from(jsonDecode(raw) as Map);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static Future<void> write(String childId, Map<String, dynamic> json) async =>
-      (await SharedPreferences.getInstance())
-          .setString(_key(childId), jsonEncode(json));
-}
 
 /// The questionnaire, one question per screen (FT-024, Frontend Spec v3
 /// Questionnaire, V2 deck slide 3 "Question 1").
@@ -58,7 +35,8 @@ class QuestionnairePage extends ConsumerStatefulWidget {
   ConsumerState<QuestionnairePage> createState() => _QuestionnairePageState();
 }
 
-class _QuestionnairePageState extends ConsumerState<QuestionnairePage> {
+class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
+    with WidgetsBindingObserver {
   QuestionnaireFlow? _flow;
   String? _childId;
   String? _assessmentId;
@@ -67,15 +45,30 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage> {
   /// Set when Next is tapped with no answer; cleared by an answer.
   bool _nudge = false;
 
-  /// Server saves run one after another, so a quick change of answer
-  /// can't be overtaken by the older one.
-  Future<void> _sync = Future.value();
+  /// Answers the server hasn't confirmed yet, sent one at a time in the
+  /// order they were given (FT-026).
+  Map<String, int> _pending = {};
+  bool _flushing = false;
+  _SaveState _saveState = _SaveState.none;
   bool _finishing = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Back in the app: try anything that didn't save while away.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _flush();
   }
 
   Future<void> _start() async {
@@ -133,16 +126,35 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage> {
       final set = await ref
           .read(questionBankRepositoryProvider)
           .eligibleQuestions(child.id, assessmentId: assessmentId);
-      final saved = await QuestionnairePosition.read(child.id);
-      final flow = saved != null && saved['assessment'] == assessmentId
-          ? QuestionnaireFlow.fromJson(set, saved)
-          : QuestionnaireFlow(set);
+      // The server's answers are the record; without a connection the
+      // device copy carries on and catches up later.
+      var server = <String, int>{};
+      if (assessmentId != null) {
+        try {
+          server = await ref
+              .read(assessmentRepositoryProvider)
+              .responses(assessmentId);
+        } catch (e) {
+          debugPrint('Loading saved answers failed: $e');
+        }
+      }
+      final local = await QuestionnaireDraftStore.read(child.id);
+      final resumed = QuestionnaireFlow.resume(
+        set,
+        server: server,
+        local: local != null && local['assessment'] == assessmentId
+            ? local
+            : null,
+      );
       if (!mounted) return;
       setState(() {
         _childId = child.id;
         _assessmentId = assessmentId;
-        _flow = flow;
+        _flow = resumed.flow;
+        _pending = resumed.pending;
       });
+      await _save();
+      _flush();
     } catch (e) {
       debugPrint('Loading the questionnaire failed: $e');
       if (mounted) setState(() => _failed = true);
@@ -153,10 +165,11 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage> {
     final flow = _flow;
     final childId = _childId;
     if (flow == null || childId == null) return;
-    await QuestionnairePosition.write(
-      childId,
-      {...flow.toJson(), 'assessment': _assessmentId},
-    );
+    await QuestionnaireDraftStore.write(childId, {
+      ...flow.toJson(),
+      'assessment': _assessmentId,
+      'pending': _pending,
+    });
   }
 
   void _answer(int score) {
@@ -164,30 +177,53 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage> {
     final questionId = flow.question.id;
     setState(() {
       flow.answer(score);
+      _pending[questionId] = score;
+      // Deeper steps this answer made unreachable aren't sent; the server
+      // drops its copies when this one saves.
+      _pending.removeWhere((id, _) => !flow.answers.containsKey(id));
       _nudge = false;
     });
     _save();
-    _saveToServer(questionId, score);
+    _flush();
   }
 
-  /// Sends the answer as it is tapped (FT-025). It never holds up Next;
-  /// the answer is already kept on the device if this fails. The Saved
-  /// label and retry are FT-026.
-  void _saveToServer(String questionId, int score) {
+  /// Sends unconfirmed answers, oldest first, without holding up Next
+  /// (FT-025/FT-026). A failure keeps them on the device and shows Not
+  /// saved; the next answer, Retry or coming back to the app tries again.
+  Future<void> _flush() async {
     final assessmentId = _assessmentId;
-    if (assessmentId == null) return;
+    if (_flushing || assessmentId == null || _pending.isEmpty) return;
+    _flushing = true;
+    if (mounted) setState(() => _saveState = _SaveState.saving);
     final repo = ref.read(assessmentRepositoryProvider);
-    _sync = _sync.then((_) async {
-      try {
-        await repo.saveResponse(
-          assessmentId: assessmentId,
-          questionId: questionId,
-          score: score,
-        );
-      } catch (e) {
-        debugPrint('Saving the answer failed: $e');
+    var failed = false;
+    try {
+      while (_pending.isNotEmpty) {
+        final MapEntry(key: id, value: score) = _pending.entries.first;
+        try {
+          await repo.saveResponse(
+            assessmentId: assessmentId,
+            questionId: id,
+            score: score,
+          );
+        } catch (e) {
+          debugPrint('Saving the answer failed: $e');
+          failed = true;
+          break;
+        }
+        // Changed again while sending: leave the newer score queued.
+        if (_pending[id] == score) _pending.remove(id);
       }
-    });
+    } finally {
+      _flushing = false;
+    }
+    await _save();
+    if (!mounted) return;
+    setState(() => _saveState = failed
+        ? _SaveState.failed
+        : (_pending.isEmpty ? _SaveState.saved : _SaveState.saving));
+    // Answers given during a successful run go out now.
+    if (!failed && _pending.isNotEmpty) _flush();
   }
 
   void _blockedNext() {
@@ -197,6 +233,7 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage> {
 
   void _next() {
     final flow = _flow!;
+    if (_saveState == _SaveState.failed) _flush();
     if (flow.isLastQuestion) {
       _finish();
       return;
@@ -215,6 +252,33 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage> {
   /// signs out like Not now, and signing in again resumes here.
   Future<void> _close() async {
     await _save();
+    await _flush();
+    if (_pending.isNotEmpty && mounted) {
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Some answers aren\'t saved yet'),
+          content: const Text(
+            'Check your connection and try again. If you leave now, your '
+            'last answers won\'t be kept.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Leave anyway'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Try again'),
+            ),
+          ],
+        ),
+      );
+      if (leave != true) {
+        _flush();
+        return;
+      }
+    }
     await _signOut();
   }
 
@@ -230,6 +294,19 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage> {
       // Never finish with a gap: take the parent to the first one.
       setState(() => flow.goToSlot(missing));
       await _save();
+      return;
+    }
+    // Every answer must be on the server before the results step.
+    await _flush();
+    if (_pending.isNotEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+            'Some answers aren\'t saved yet. Check your connection and '
+            'try again.',
+          ),
+        ));
+      }
       return;
     }
     setState(() => _finishing = true);
@@ -321,6 +398,8 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage> {
                 onNext: _next,
                 nudge: _nudge,
                 onBlockedNext: _blockedNext,
+                saveState: _saveState,
+                onRetrySave: _flush,
               )
             : _failed
                 ? _LoadFailed(onRetry: _load, onClose: _signOut)
@@ -371,6 +450,8 @@ class _QuestionScreen extends ConsumerWidget {
   final VoidCallback onBack;
   final VoidCallback onNext;
   final bool nudge;
+  final _SaveState saveState;
+  final VoidCallback onRetrySave;
   final VoidCallback onBlockedNext;
 
   const _QuestionScreen({
@@ -384,6 +465,8 @@ class _QuestionScreen extends ConsumerWidget {
     required this.onBack,
     required this.onNext,
     required this.nudge,
+    required this.saveState,
+    required this.onRetrySave,
     required this.onBlockedNext,
   });
 
@@ -416,10 +499,16 @@ class _QuestionScreen extends ConsumerWidget {
           ),
           child: Row(
             children: [
-              AppBackButton(
-                onPressed: finishing ? null : onClose,
-                icon: Icons.close_rounded,
-                semanticLabel: 'Close, your answers are kept',
+              SizedBox(
+                width: _headerSide,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: AppBackButton(
+                    onPressed: finishing ? null : onClose,
+                    icon: Icons.close_rounded,
+                    semanticLabel: 'Close, your answers are kept',
+                  ),
+                ),
               ),
               Expanded(
                 child: Semantics(
@@ -445,8 +534,13 @@ class _QuestionScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-              // Keeps the title centred; the Saved label lands here (FT-026).
-              const SizedBox(width: 44),
+              SizedBox(
+                width: _headerSide,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: _SaveLabel(state: saveState, onRetry: onRetrySave),
+                ),
+              ),
             ],
           ),
         ),
@@ -627,6 +721,9 @@ class _QuestionScreen extends ConsumerWidget {
       ],
     );
   }
+
+  /// Same width both sides so the domain stays centred.
+  static const _headerSide = 80.0;
 
   /// "2 to 3" for the bank's age band.
   static String _bandLabel(int ageMonths) {
@@ -917,3 +1014,71 @@ String _fill(String text, String? name, ChildGender? gender) =>
         _ => 'them',
       },
     );
+
+enum _SaveState { none, saving, saved, failed }
+
+/// Header status (Frontend Spec v3): "Saved" only once the server has
+/// confirmed every answer, "Not saved" with a retry when it couldn't.
+/// Nothing while an answer is on its way, so it never claims too early.
+class _SaveLabel extends ConsumerWidget {
+  final _SaveState state;
+  final VoidCallback onRetry;
+
+  const _SaveLabel({required this.state, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final style = AppTypography.typeCaption.copyWith(
+      color: scheme.textSecondary,
+    );
+    Widget label(IconData icon, String text, Color color) => FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18, color: color),
+              const SizedBox(width: 4),
+              Text(text, style: style.copyWith(color: color)),
+            ],
+          ),
+        );
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 200),
+      child: switch (state) {
+        _SaveState.saved => Semantics(
+            key: const ValueKey('saved'),
+            liveRegion: true,
+            label: 'Answers saved',
+            excludeSemantics: true,
+            child: label(Icons.cloud_done_outlined, 'Saved', scheme.textSecondary),
+          ),
+        _SaveState.failed => Semantics(
+            key: const ValueKey('failed'),
+            liveRegion: true,
+            button: true,
+            label: 'Not saved. Tap to try again',
+            excludeSemantics: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onRetry,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Center(
+                  child: label(
+                    Icons.cloud_off_outlined,
+                    'Retry',
+                    AppColors.statusFor(
+                      AppColors.error,
+                      isDark: Theme.of(context).brightness == Brightness.dark,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        _ => const SizedBox.shrink(key: ValueKey('none')),
+      },
+    );
+  }
+}
