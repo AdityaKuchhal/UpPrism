@@ -203,4 +203,73 @@ void main() {
     });
     expect(restored.question.key, 'c1a');
   });
+  group('resume (FT-026)', () {
+    test('without a device copy, opens at the first unanswered question', () {
+      final r = QuestionnaireFlow.resume(_bank(), server: {
+        'id-fine_motor1': 2,
+        'id-fine_motor2': 1,
+      });
+      expect(r.flow.questionNumber, 3);
+      expect(r.flow.answers, {'id-fine_motor1': 2, 'id-fine_motor2': 1});
+      expect(r.pending, isEmpty);
+    });
+
+    test('the server wins over a confirmed device answer', () {
+      final r = QuestionnaireFlow.resume(
+        _bank(),
+        server: {'id-fine_motor1': 0},
+        local: {
+          'bank': 'v1',
+          'answers': {'id-fine_motor1': 2},
+          'pending': <String, int>{},
+          'slot': 1,
+          'step': 0,
+        },
+      );
+      expect(r.flow.answers['id-fine_motor1'], 0);
+      expect(r.flow.questionNumber, 2);
+      expect(r.pending, isEmpty);
+    });
+
+    test('unconfirmed and missing device answers are kept and resent', () {
+      final r = QuestionnaireFlow.resume(
+        _bank(),
+        server: {'id-fine_motor1': 0},
+        local: {
+          'bank': 'v1',
+          'answers': {'id-fine_motor1': 2, 'id-fine_motor2': 1},
+          'pending': {'id-fine_motor1': 2},
+          'slot': 2,
+          'step': 0,
+        },
+      );
+      expect(r.flow.answers, {'id-fine_motor1': 2, 'id-fine_motor2': 1});
+      expect(r.pending, {'id-fine_motor1': 2, 'id-fine_motor2': 1});
+      expect(r.flow.questionNumber, 3);
+    });
+
+    test('a device copy from another bank version is ignored', () {
+      final r = QuestionnaireFlow.resume(
+        _bank(),
+        server: {'id-fine_motor1': 1},
+        local: {
+          'bank': 'old',
+          'answers': {'id-fine_motor2': 2},
+          'pending': {'id-fine_motor2': 2},
+          'slot': 5,
+        },
+      );
+      expect(r.flow.answers, {'id-fine_motor1': 1});
+      expect(r.pending, isEmpty);
+      expect(r.flow.questionNumber, 2);
+    });
+
+    test('a simpler step the earlier answer no longer leads to is dropped', () {
+      final r = QuestionnaireFlow.resume(_bank(), server: {
+        'id-c1a': 2,
+        'id-c1b': 0,
+      });
+      expect(r.flow.answers, {'id-c1a': 2});
+    });
+  });
 }

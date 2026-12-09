@@ -55,6 +55,9 @@ abstract class AssessmentRepository {
     required String questionId,
     required int score,
   });
+
+  /// The answers the server holds for [assessmentId]: score per question id.
+  Future<Map<String, int>> responses(String assessmentId);
 }
 
 /// supabase/migrations/20261211000000_start_assessment.sql
@@ -86,6 +89,17 @@ class SupabaseAssessmentRepository implements AssessmentRepository {
       },
     );
     return DateTime.parse(savedAt as String);
+  }
+
+  @override
+  Future<Map<String, int>> responses(String assessmentId) async {
+    final rows = await SupabaseService.client
+        .from('assessment_responses')
+        .select('question_id, score')
+        .eq('assessment_id', assessmentId);
+    return {
+      for (final r in rows) r['question_id'] as String: r['score'] as int,
+    };
   }
 }
 
