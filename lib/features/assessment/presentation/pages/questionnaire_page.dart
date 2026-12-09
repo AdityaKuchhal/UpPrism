@@ -214,7 +214,10 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage> {
         var state = CommSlotState.initial(
           slotIndex: comm.length,
           chain: [
-            for (final s in slot.steps) CommQuestionNode(id: s.key, text: s.prompt),
+            for (final s in slot.steps) CommQuestionNode(
+                id: s.key,
+                text: _fill(s.prompt, child?.name, ChildGender.fromValue(child?.gender)),
+              ),
           ],
         );
         for (var i = 0; i < slot.steps.length; i++) {
@@ -229,7 +232,8 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage> {
           domain: domain,
           ageGroup: ageGroup,
           questionNumber: q.sortOrder,
-          questionText: q.prompt,
+          questionText:
+              _fill(q.prompt, child?.name, ChildGender.fromValue(child?.gender)),
           options: labels,
         ));
         notifier.answerQuestion(q.key, flow.answers[q.id]!);
@@ -451,11 +455,37 @@ class _QuestionScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSpacing.space2),
                 Text(
-                  flow.question.prompt,
+                  _fill(flow.question.prompt, childName, gender),
                   style: AppTypography.typeTitle.copyWith(
                     color: scheme.textPrimary,
                   ),
                 ),
+                if (flow.question.helperText case final helper?) ...[
+                  const SizedBox(height: AppSpacing.space3),
+                  // Helper note: 2 px rule in the domain colour (deck slide 3).
+                  Container(
+                    padding: const EdgeInsets.only(left: AppSpacing.space3),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: BorderSide(
+                          color: AppColors.domainColorFor(
+                                flow.domain.name,
+                                isDark: Theme.of(context).brightness ==
+                                    Brightness.dark,
+                              ) ??
+                              scheme.primary,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    child: Text(
+                      _fill(helper, childName, gender),
+                      style: AppTypography.typeBody.copyWith(
+                        color: scheme.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.space5),
                 for (final option in flow.set.answerOptions) ...[
                   _AnswerRow(
@@ -787,3 +817,20 @@ class _AgeLine extends ConsumerWidget {
     );
   }
 }
+
+/// The bank's prompt or helper note with the child's name and pronouns.
+String _fill(String text, String? name, ChildGender? gender) =>
+    fillQuestionText(
+      text,
+      name: (name == null || name.trim().isEmpty) ? 'your child' : name.trim(),
+      their: switch (gender) {
+        ChildGender.girl => 'her',
+        ChildGender.boy => 'his',
+        _ => 'their',
+      },
+      them: switch (gender) {
+        ChildGender.girl => 'her',
+        ChildGender.boy => 'him',
+        _ => 'them',
+      },
+    );

@@ -178,4 +178,69 @@ void main() {
       }
     });
   });
+  group('bank v2 wording', () {
+    final v1 = File(
+      'supabase/migrations/20261210000000_question_bank_v1.sql',
+    ).readAsStringSync();
+    final v2 = File(
+      'supabase/migrations/20261212000000_question_bank_v2_wording.sql',
+    ).readAsStringSync();
+    final v1Keys = RegExp(r"^    \('([a-z0-9_]+)', '[a-z_]+', ", multiLine: true)
+        .allMatches(v1)
+        .map((m) => m[1]!)
+        .toSet();
+    final v2Rows = RegExp(
+      r"^    \('([a-z0-9_]+)', '((?:[^']|'')*)', '((?:[^']|'')*)'\)",
+      multiLine: true,
+    ).allMatches(v2).toList();
+
+    test('rewords every v1 question once', () {
+      expect(v1Keys, hasLength(172));
+      final keys = v2Rows.map((m) => m[1]!).toList();
+      expect(keys.toSet(), v1Keys);
+      expect(keys, hasLength(v1Keys.length));
+    });
+
+    test('each is a question to the parent with an example', () {
+      final token = RegExp(r'\{(\w+)\}');
+      for (final m in v2Rows) {
+        final prompt = m[2]!;
+        final helper = m[3]!;
+        expect(prompt, matches(RegExp(r'^(Does|Is) \{name\} .+\?$')),
+            reason: m[1]);
+        expect(helper, isNotEmpty, reason: m[1]);
+        for (final t in token.allMatches('$prompt $helper')) {
+          expect(['name', 'their', 'them'], contains(t[1]), reason: m[1]);
+        }
+      }
+    });
+  });
+
+  test('fills name and pronouns', () {
+    expect(
+      fillQuestionText(
+        'Does {name} pull off {their} socks? Help {them} start.',
+        name: 'Maya',
+        their: 'her',
+        them: 'her',
+      ),
+      'Does Maya pull off her socks? Help her start.',
+    );
+    expect(
+      fillQuestionText('{name}', name: '{their}', their: 'x', them: 'y'),
+      '{their}',
+    );
+  });
+
+  test('reads the helper note', () {
+    final row = _row('a', domain: 'fine_motor', position: 1, slot: 's')
+      ..['helper_text'] = 'Like a raisin.';
+    expect(BankQuestion.fromRow(row).helperText, 'Like a raisin.');
+    expect(
+      BankQuestion.fromRow(
+        _row('b', domain: 'fine_motor', position: 1, slot: 's'),
+      ).helperText,
+      isNull,
+    );
+  });
 }
