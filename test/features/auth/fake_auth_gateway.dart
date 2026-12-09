@@ -131,4 +131,9 @@ class FakeAuthGateway implements AuthGateway {
 
   @override
   String? get currentUserId => 'user-1';
+
+  String? firstName = 'Priya';
+
+  @override
+  String? get currentUserFirstName => firstName;
 }

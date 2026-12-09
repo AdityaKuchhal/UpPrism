@@ -53,6 +53,10 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
   _SaveState _saveState = _SaveState.none;
   bool _finishing = false;
 
+  /// Coming back to a check-in with answers already in: Welcome back
+  /// (FT-067) before the question. Continue drops it.
+  bool _welcome = false;
+
   @override
   void initState() {
     super.initState();
@@ -153,6 +157,7 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
         _assessmentId = assessmentId;
         _flow = resumed.flow;
         _pending = resumed.pending;
+        _welcome = resumed.flow.answeredCount > 0 && !resumed.flow.isComplete;
       });
       await _save();
       _flush();
@@ -397,7 +402,16 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
       backgroundColor: scheme.background,
       body: AuthBackground(
         child: SafeArea(
-        child: flow != null
+        child: flow != null && _welcome
+            ? _WelcomeBack(
+                flow: flow,
+                parentName: ref.read(authGatewayProvider).currentUserFirstName,
+                childName: child?.name,
+                gender: ChildGender.fromValue(child?.gender),
+                onContinue: () => setState(() => _welcome = false),
+                onNotNow: _close,
+              )
+            : flow != null
             ? _QuestionScreen(
                 flow: flow,
                 childName: child?.name,
@@ -1238,4 +1252,211 @@ class _DashedBorder extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashedBorder old) => old.color != color;
+}
+
+/// "Welcome back" (FT-067, V2 deck slide 3): shown when the app opens on a
+/// check-in that already has answers. Progress counts questions, never the
+/// simpler steps, and Continue lands on the saved question. Not now leaves
+/// the same way as Close.
+class _WelcomeBack extends ConsumerWidget {
+  final QuestionnaireFlow flow;
+  final String? parentName;
+  final String? childName;
+  final ChildGender? gender;
+  final VoidCallback onContinue;
+  final VoidCallback onNotNow;
+
+  const _WelcomeBack({
+    required this.flow,
+    required this.parentName,
+    required this.childName,
+    required this.gender,
+    required this.onContinue,
+    required this.onNotNow,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final name = childName?.trim();
+    final hasName = name != null && name.isNotEmpty;
+    final possessive = hasName ? "$name's" : "Your child's";
+    final pronoun = switch (gender) {
+      ChildGender.girl => 'Her',
+      ChildGender.boy => 'His',
+      _ => 'Their',
+    };
+    final minutes = flow.minutesLeft;
+    final greeting = parentName == null || parentName!.isEmpty
+        ? 'Welcome back'
+        : 'Welcome back, $parentName';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.space5,
+              AppSpacing.space6,
+              AppSpacing.space5,
+              AppSpacing.space4,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Center(child: _Seedling()),
+                const SizedBox(height: AppSpacing.space5),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    greeting,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.typeTitle.copyWith(
+                      color: scheme.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.space2),
+                Text(
+                  '$possessive questionnaire is saved right where you left it.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.typeBody.copyWith(
+                    color: scheme.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.space5),
+                Container(
+                  decoration: BoxDecoration(
+                    color: scheme.surface,
+                    borderRadius: BorderRadius.circular(AppRadius.xl),
+                    border: Border.all(color: scheme.border),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.space4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: AppSpacing.space3,
+                          runSpacing: AppSpacing.space1,
+                          children: [
+                            Text(
+                              '${flow.answeredCount} of ${flow.total} answered',
+                              style: AppTypography.typeCardTitle.copyWith(
+                                color: scheme.textPrimary,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                            if (minutes > 0)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.schedule_rounded,
+                                      size: 16, color: scheme.textSecondary),
+                                  const SizedBox(width: AppSpacing.space1),
+                                  Text(
+                                    'About $minutes min left',
+                                    style: AppTypography.typeLabel.copyWith(
+                                      color: scheme.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.space3),
+                        _DomainSegments(progress: flow.domainProgress),
+                        const SizedBox(height: AppSpacing.space4),
+                        Divider(height: 1, color: scheme.border),
+                        const SizedBox(height: AppSpacing.space4),
+                        Text(
+                          'Next up · ${flow.domain.name}',
+                          style: AppTypography.typeLabel.copyWith(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.space1),
+                        Text(
+                          _fill(flow.question.prompt, childName, gender),
+                          style: AppTypography.typeCardTitle.copyWith(
+                            color: scheme.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.space4),
+                Text(
+                  '$pronoun plan and dashboard open once the questionnaire '
+                  'and focus areas are done.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.typeLabel.copyWith(
+                    color: scheme.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.space5,
+            AppSpacing.space2,
+            AppSpacing.space5,
+            0,
+          ),
+          child: AppButton.primary(
+            label: 'Continue questionnaire',
+            trailingIcon: Icons.arrow_forward_rounded,
+            onPressed: onContinue,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.space5,
+            AppSpacing.space2,
+            AppSpacing.space5,
+            AppSpacing.space3,
+          ),
+          child: AppButton.tertiary(
+            label: 'Not now',
+            expand: true,
+            onPressed: onNotNow,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A sprout on two pebbles, drawn in the brand colours: stands in for the
+/// deck's seedling art until there's an illustration asset.
+class _Seedling extends ConsumerWidget {
+  const _Seedling();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return ExcludeSemantics(
+      child: Container(
+        width: 160,
+        height: 160,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(colors: [
+            scheme.primary.withValues(alpha: 0.16),
+            scheme.primary.withValues(alpha: 0),
+          ]),
+        ),
+        child: Icon(Icons.spa_rounded, size: 88, color: scheme.primary),
+      ),
+    );
+  }
 }

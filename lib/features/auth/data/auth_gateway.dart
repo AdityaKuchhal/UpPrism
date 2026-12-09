@@ -86,6 +86,10 @@ abstract class AuthGateway {
   Future<void> signOut();
 
   String? get currentUserId;
+
+  /// The parent's first name from their profile, for greetings. Null when
+  /// unknown.
+  String? get currentUserFirstName;
 }
 
 final authGatewayProvider = Provider<AuthGateway>((_) => SupabaseAuthGateway());
@@ -393,6 +397,18 @@ class SupabaseAuthGateway implements AuthGateway {
   String? get currentUserId {
     try {
       return SupabaseService.currentUser?.id;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  String? get currentUserFirstName {
+    try {
+      final name = SupabaseService.currentUser?.userMetadata?['full_name'];
+      if (name is! String) return null;
+      final first = name.trim().split(RegExp(r'\s+')).first;
+      return first.isEmpty ? null : first;
     } catch (_) {
       return null;
     }
