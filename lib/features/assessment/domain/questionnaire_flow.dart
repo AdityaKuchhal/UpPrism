@@ -141,6 +141,19 @@ class QuestionnaireFlow {
   BankQuestion? get earlierStep =>
       isSimplerStep ? _slotAt(_slot).steps[_step - 1] : null;
 
+  /// Every step already answered on the way to this simpler step, oldest
+  /// first. Empty on a slot's first question.
+  List<BankQuestion> get earlierSteps =>
+      _slotAt(_slot).steps.take(_step).toList();
+
+  /// Next leaves the domain before Communication: time for the alert that
+  /// explains simpler steps (FT-027).
+  bool get nextEntersCommunication =>
+      isLastInDomain &&
+      _slot < total - 1 &&
+      question.domainCode != 'communication' &&
+      _slotAt(_slot + 1).domainCode == 'communication';
+
   int get domainIndex => _domainIndexOf(question.domainCode);
   QuestionnaireDomain get domain => domains[domainIndex];
 

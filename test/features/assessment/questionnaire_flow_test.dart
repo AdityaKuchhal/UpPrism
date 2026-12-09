@@ -272,4 +272,37 @@ void main() {
       expect(r.flow.answers, {'id-c1a': 2});
     });
   });
+  group('fallback chain (FT-027)', () {
+    test('lists the earlier steps on a simpler step', () {
+      final f = QuestionnaireFlow(_bank());
+      f.goToSlot(35);
+      expect(f.question.key, 'c1a');
+      expect(f.earlierSteps, isEmpty);
+      f
+        ..answer(0)
+        ..next()
+        ..answer(0)
+        ..next();
+      expect(f.question.key, 'c1c');
+      expect(f.earlierSteps.map((q) => q.key), ['c1a', 'c1b']);
+      expect(f.questionNumber, 36);
+    });
+
+    test('flags the move into Communication only from the domain before', () {
+      final f = QuestionnaireFlow(_bank());
+      f.goToSlot(33);
+      expect(f.nextEntersCommunication, isFalse);
+      f
+        ..answer(2)
+        ..next();
+      expect(f.question.domainCode, 'social_emotional');
+      expect(f.nextEntersCommunication, isTrue);
+      f
+        ..answer(2)
+        ..next()
+        ..answer(2);
+      expect(f.question.key, 'c1a');
+      expect(f.nextEntersCommunication, isFalse);
+    });
+  });
 }
