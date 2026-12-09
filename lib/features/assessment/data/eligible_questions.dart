@@ -17,6 +17,18 @@ class AnswerOption {
   int get hashCode => Object.hash(score, label);
 }
 
+/// Fills the bank's {name}, {their} and {them} tokens (bank v2). The name
+/// goes in last, so a name can't be read as a token.
+String fillQuestionText(
+  String text, {
+  required String name,
+  required String their,
+  required String them,
+}) => text
+    .replaceAll('{their}', their)
+    .replaceAll('{them}', them)
+    .replaceAll('{name}', name);
+
 /// A question from the versioned bank (FT-022).
 class BankQuestion {
   final String id;
@@ -27,6 +39,9 @@ class BankQuestion {
   final int fallbackLevel;
   final int sortOrder;
   final String prompt;
+
+  /// One-line example shown under the question (bank v2). Null on v1.
+  final String? helperText;
 
   /// The simpler step shown next when the answer scores
   /// [fallbackTriggerScore]. Null when there is none.
@@ -42,6 +57,7 @@ class BankQuestion {
     required this.fallbackLevel,
     required this.sortOrder,
     required this.prompt,
+    this.helperText,
     this.fallbackQuestionId,
     this.fallbackTriggerScore,
   });
@@ -55,6 +71,7 @@ class BankQuestion {
         fallbackLevel: row['fallback_level'] as int,
         sortOrder: row['sort_order'] as int,
         prompt: row['prompt'] as String,
+        helperText: row['helper_text'] as String?,
         fallbackQuestionId: row['fallback_question_id'] as String?,
         fallbackTriggerScore: row['fallback_trigger_score'] as int?,
       );
