@@ -14,6 +14,7 @@ import '../../../../core/widgets/buttons/app_back_button.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/cards/raised_surface.dart';
 import '../../../auth/presentation/widgets/auth_layout.dart';
+import '../../../../core/router/route_guards.dart';
 import '../../../auth/data/auth_gateway.dart';
 import '../../../onboarding/data/child_repository.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
@@ -387,6 +388,14 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
             scoringVersionId: started.scoringVersionId,
             answers: flow.answers,
           );
+      // Score before moving on (FT-030): scoring sets completed_at, and the
+      // onboarding guard keeps the parent here until it's set. Both calls
+      // are safe to repeat if the parent taps again after a failure.
+      await ref.read(assessmentRepositoryProvider).score(assessmentId);
+      final userId = ref.read(authGatewayProvider).currentUserId;
+      if (userId != null) {
+        ref.read(onboardingCompleteCacheProvider.notifier).invalidate(userId);
+      }
     } catch (e) {
       debugPrint('Submitting the questionnaire failed: $e');
       if (!mounted) return;

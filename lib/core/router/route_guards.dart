@@ -99,23 +99,20 @@ class AssessmentStepCheck extends OnboardingStepCheck {
   @override
   Future<bool> isSatisfied(Ref ref, String userId) async {
     try {
-      // Assessment rows are only ever written on full completion (see
-      // QuestionnaireNotifier.saveAssessment — there's no partial-save/
-      // resume row in the DB), so "no completed assessment" and "assessment
-      // in progress" are the same state from the DB's point of view, and
-      // both correctly resolve to the same target: /onboarding/assessment.
-      // QuestionnairePage's own local Riverpod state (not persisted) is
-      // what drives in-session resume; there's no separate resume state to
-      // reuse beyond that, and this check doesn't need to invent one.
-      final child = await SupabaseService.client
-          .from('children')
-          .select('id')
-          .eq('parent_id', userId)
-          .order('created_at', ascending: true)
+      // Done once a check-in is scored: score_assessment sets
+      // completed_at (FT-030). Until then the parent stays on the
+      // questionnaire, which resumes or finishes their check-in.
+      // FT-030: children link to parents through child_caregivers (there
+      // is no children.parent_id), the same lookup as the other steps.
+      final link = await SupabaseService.client
+          .from('child_caregivers')
+          .select('child_id')
+          .eq('user_id', userId)
+          .eq('is_active', true)
           .limit(1)
           .maybeSingle();
-      if (child == null) return false;
-      final childId = child['id'] as String;
+      if (link == null) return false;
+      final childId = link['child_id'] as String;
 
       final assessment = await SupabaseService.client
           .from('assessments')

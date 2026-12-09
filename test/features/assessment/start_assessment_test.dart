@@ -36,14 +36,18 @@ void main() {
     expect(StartedAssessment.fromRow(_row(restarted: true)).restarted, isTrue);
   });
 
-  test('a submitted assessment is never taken as an editable draft', () {
-    for (final status in ['submitted', 'scored', 'abandoned']) {
+  test('a scored or abandoned assessment is never taken as a draft', () {
+    for (final status in ['scored', 'abandoned']) {
       expect(
         () => StartedAssessment.fromRow(_row(status: status)),
         throwsFormatException,
         reason: status,
       );
     }
+  });
+
+  test('a submitted one comes back to finish scoring (FT-030)', () {
+    expect(StartedAssessment.fromRow(_row(status: 'submitted')).id, isNotEmpty);
   });
 
   test('the migration keeps one draft per child and never reopens', () {

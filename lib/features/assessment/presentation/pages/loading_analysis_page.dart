@@ -9,9 +9,6 @@ import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/cards/glass_card.dart';
-import '../../../../core/router/route_guards.dart';
-import '../../../../core/services/supabase_service.dart';
-import '../../data/assessment_repository.dart';
 
 class LoadingAnalysisPage extends ConsumerStatefulWidget {
   const LoadingAnalysisPage({super.key});
@@ -125,29 +122,6 @@ class _LoadingAnalysisPageState extends ConsumerState<LoadingAnalysisPage>
         });
       }
     });
-
-    // Trigger assessment save in background
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _saveAssessmentData();
-    });
-  }
-
-  /// Scores the submitted check-in on the server (FT-030). The results
-  /// are stored there; a failure is logged and scoring runs again the next
-  /// time, since it returns stored results once done.
-  Future<void> _saveAssessmentData() async {
-    final assessmentId = ref.read(activeAssessmentProvider)?.id;
-    if (assessmentId == null) return;
-    try {
-      await ref.read(assessmentRepositoryProvider).score(assessmentId);
-      // Scoring sets completed_at, which the onboarding guard reads.
-      final userId = SupabaseService.currentUser?.id;
-      if (userId != null) {
-        ref.read(onboardingCompleteCacheProvider.notifier).invalidate(userId);
-      }
-    } catch (e) {
-      debugPrint('Scoring the check-in failed: $e');
-    }
   }
 
   @override

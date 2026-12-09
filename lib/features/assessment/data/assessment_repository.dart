@@ -29,7 +29,8 @@ class StartedAssessment {
   });
 
   factory StartedAssessment.fromRow(Map<String, dynamic> row) {
-    if (row['status'] != 'in_progress') {
+    // A submitted one comes back only to finish scoring it (FT-030).
+    if (row['status'] != 'in_progress' && row['status'] != 'submitted') {
       throw const FormatException('Start returned a closed assessment');
     }
     return StartedAssessment(
