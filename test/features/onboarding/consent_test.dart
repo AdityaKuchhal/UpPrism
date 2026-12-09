@@ -179,6 +179,18 @@ void main() {
     });
   });
 
+  testWidgets('Back signs out like Not now', (tester) async {
+    final host = _Host();
+    await tester.pumpWidget(host.build());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('Back'));
+    await tester.pumpAndSettle();
+
+    expect(host.gateway.signOutCalls, 1);
+    expect(find.text('SIGN IN'), findsOneWidget);
+  });
+
   group('consent step', () {
     Future<bool> satisfied(_FakeConsents consents) {
       final container = ProviderContainer(

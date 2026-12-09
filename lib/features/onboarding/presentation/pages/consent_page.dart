@@ -7,15 +7,18 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/buttons/app_back_button.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../auth/data/auth_gateway.dart';
 import '../../../auth/domain/auth_failure.dart';
+import '../../../auth/presentation/widgets/auth_layout.dart';
 import '../../../auth/presentation/widgets/auth_step_scaffold.dart';
 import '../../data/consent_repository.dart';
 
 /// "Before we begin" (FT-017, Frontend Spec v3 Consent): three required
 /// acknowledgements, one optional opt-in, then the child profile. Nothing
-/// about the child exists until this is accepted; "Not now" signs out.
+/// about the child exists until this is accepted; Back and "Not now" sign
+/// out.
 class ConsentPage extends ConsumerStatefulWidget {
   const ConsentPage({super.key});
 
@@ -64,93 +67,196 @@ class _ConsentPageState extends ConsumerState<ConsentPage> {
   @override
   Widget build(BuildContext context) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    return AuthStepScaffold(
-      icon: Icons.verified_user_outlined,
-      title: 'Before we begin',
-      body: const Text(
-        'Please read and accept these before you tell us about your child.',
-      ),
-      card: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _ConsentRow(
-            key: const ValueKey('consent-not-diagnosis'),
-            title: 'Support, not a diagnosis',
-            body:
-                'UpPrism suggests everyday activities to support your child. '
-                'It doesn’t diagnose anything or replace your doctor, '
-                'therapist or other professionals.',
-            value: _notDiagnosis,
-            onChanged: (v) => setState(() => _notDiagnosis = v),
-          ),
-          _ConsentRow(
-            key: const ValueKey('consent-child-info'),
-            title: 'Your child’s information',
-            body:
-                'We keep what you tell us about your child private and use '
-                'it only to tailor activities. You can download or delete '
-                'it at any time.',
-            value: _childInfo,
-            onChanged: (v) => setState(() => _childInfo = v),
-          ),
-          _ConsentRow(
-            key: const ValueKey('consent-terms'),
-            title: 'Terms and privacy',
-            body: 'I agree to the Terms of Service and Privacy Policy.',
-            value: _termsPrivacy,
-            onChanged: (v) => setState(() => _termsPrivacy = v),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(
-              top: AppSpacing.space4,
-              bottom: AppSpacing.space1,
-            ),
-            child: Divider(height: 1, color: scheme.border),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.space3),
-            child: Text(
-              'Optional',
-              style: AppTypography.typeCaption.copyWith(
-                color: scheme.textMuted,
-                fontWeight: FontWeight.w700,
+    final link = TextStyle(
+      color: scheme.primaryStrong,
+      fontWeight: FontWeight.w700,
+      decoration: TextDecoration.underline,
+    );
+    return Scaffold(
+      backgroundColor: scheme.background,
+      body: AuthBackground(
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.space6,
+                    vertical: AppSpacing.space2,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: AppBackButton(
+                          onPressed: _saving ? null : _notNow,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.space4),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          'Before we begin',
+                          style: AppTypography.typeTitle.copyWith(
+                            color: scheme.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.space2),
+                      Text(
+                        'Three things to agree on before you add your child.',
+                        style: AppTypography.typeBodyLarge.copyWith(
+                          color: scheme.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.space6),
+                      _ConsentCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _ConsentRow(
+                              key: const ValueKey('consent-not-diagnosis'),
+                              title: 'Support, not a diagnosis',
+                              body: const TextSpan(
+                                text:
+                                    'UpPrism suggests everyday activities to support '
+                                    'your child. It doesn’t diagnose anything or '
+                                    'replace your doctor, therapist or other '
+                                    'professionals.',
+                              ),
+                              value: _notDiagnosis,
+                              onChanged: (v) =>
+                                  setState(() => _notDiagnosis = v),
+                            ),
+                            Divider(height: 1, color: scheme.border),
+                            _ConsentRow(
+                              key: const ValueKey('consent-child-info'),
+                              title: 'Your child’s information',
+                              body: const TextSpan(
+                                text:
+                                    'We keep what you tell us about your child private '
+                                    'and use it only to tailor activities. You can '
+                                    'download or delete it at any time.',
+                              ),
+                              value: _childInfo,
+                              onChanged: (v) => setState(() => _childInfo = v),
+                            ),
+                            Divider(height: 1, color: scheme.border),
+                            // Terms and Privacy pages don't exist yet (no URLs in
+                            // AppConfig), so the links aren't tappable until they do.
+                            _ConsentRow(
+                              key: const ValueKey('consent-terms'),
+                              title: 'Terms and privacy',
+                              body: TextSpan(
+                                text: 'I agree to the ',
+                                children: [
+                                  TextSpan(
+                                    text: 'Terms of Service',
+                                    style: link,
+                                  ),
+                                  const TextSpan(text: ' and '),
+                                  TextSpan(
+                                    text: 'Privacy\u00A0Policy',
+                                    style: link,
+                                  ),
+                                  const TextSpan(text: '.'),
+                                ],
+                              ),
+                              value: _termsPrivacy,
+                              onChanged: (v) =>
+                                  setState(() => _termsPrivacy = v),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.space6),
+                      Text(
+                        'Optional',
+                        style: AppTypography.typeSection.copyWith(
+                          color: scheme.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.space3),
+                      _ConsentCard(
+                        child: _ConsentRow(
+                          key: const ValueKey('consent-summaries'),
+                          title: 'Plain-language summaries',
+                          body: const TextSpan(
+                            text:
+                                'Let AI write a simple summary of your child’s results. '
+                                'Names and identifying details are removed first.',
+                          ),
+                          value: _summaries,
+                          onChanged: (v) => setState(() => _summaries = v),
+                        ),
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: AppSpacing.space4),
+                        AuthFormMessage(_error!),
+                      ],
+                      const SizedBox(height: AppSpacing.space4),
+                    ],
+                  ),
+                ),
               ),
-            ),
+              // Pinned so Not now is always on screen; the cards scroll above.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.space6,
+                  AppSpacing.space3,
+                  AppSpacing.space6,
+                  AppSpacing.space2,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppButton.primary(
+                      label: 'Agree and continue',
+                      trailingIcon: Icons.arrow_forward_rounded,
+                      isLoading: _saving,
+                      onPressed: _allRequired && !_saving ? _agree : null,
+                    ),
+                    const SizedBox(height: AppSpacing.space1),
+                    Center(
+                      child: AppButton.tertiary(
+                        label: 'Not now',
+                        onPressed: _saving ? null : _notNow,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          _ConsentRow(
-            key: const ValueKey('consent-summaries'),
-            title: 'Plain-language summaries',
-            body:
-                'Let AI write a simple summary of your child’s results. '
-                'Names and identifying details are removed first.',
-            value: _summaries,
-            onChanged: (v) => setState(() => _summaries = v),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: AppSpacing.space3),
-            AuthFormMessage(_error!),
-          ],
-          const SizedBox(height: AppSpacing.space4),
-          AppButton.primary(
-            label: 'Agree and continue',
-            isLoading: _saving,
-            onPressed: _allRequired && !_saving ? _agree : null,
-          ),
-        ],
-      ),
-      footer: AppButton.tertiary(
-        label: 'Not now',
-        onPressed: _saving ? null : _notNow,
+        ),
       ),
     );
   }
+}
+
+/// The deck's grouped card; clipped so row ripples keep its corners.
+class _ConsentCard extends StatelessWidget {
+  final Widget child;
+
+  const _ConsentCard({required this.child});
+
+  @override
+  Widget build(BuildContext context) => AuthCard(
+    padding: EdgeInsets.zero,
+    child: ClipRRect(
+      borderRadius: AppRadius.xlRadius,
+      child: Material(type: MaterialType.transparency, child: child),
+    ),
+  );
 }
 
 /// A checkbox with a bold title and a secondary description; the whole
 /// row is the tap target.
 class _ConsentRow extends ConsumerWidget {
   final String title;
-  final String body;
+  final InlineSpan body;
   final bool value;
   final ValueChanged<bool> onChanged;
 
@@ -167,10 +273,9 @@ class _ConsentRow extends ConsumerWidget {
     final scheme = ref.watch(activeColorSchemeProvider);
     return MergeSemantics(
       child: InkWell(
-        borderRadius: AppRadius.smRadius,
         onTap: () => onChanged(!value),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.space3),
+          padding: const EdgeInsets.all(AppSpacing.space4),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -181,9 +286,10 @@ class _ConsentRow extends ConsumerWidget {
                   value: value,
                   onChanged: (v) => onChanged(v ?? false),
                   activeColor: scheme.primary,
+                  checkColor: scheme.onPrimary,
                   side: BorderSide(color: scheme.border, width: 1.5),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: AppRadius.smRadius,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(5)),
                   ),
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
@@ -201,7 +307,7 @@ class _ConsentRow extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
+                    Text.rich(
                       body,
                       style: AppTypography.typeCaption.copyWith(
                         color: scheme.textSecondary,

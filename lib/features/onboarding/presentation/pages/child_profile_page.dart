@@ -13,8 +13,8 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/buttons/app_back_button.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
-import '../../../../core/widgets/buttons/app_icon_button.dart';
 import '../../../../core/widgets/chips/app_chip.dart';
 import '../../../../core/widgets/inputs/app_text_field.dart';
 import '../../../assessment/presentation/widgets/assessment_intro_sheet.dart';
@@ -267,13 +267,7 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
                       const SizedBox(height: AppSpacing.space2),
                       Row(
                         children: [
-                          AppIconButton(
-                            icon: Icons.arrow_back_rounded,
-                            semanticLabel: 'Back',
-                            shape: AppIconButtonShape.circular,
-                            background: scheme.surface,
-                            onPressed: _saving ? null : _back,
-                          ),
+                          AppBackButton(onPressed: _saving ? null : _back),
                         ],
                       ),
                       const SizedBox(height: AppSpacing.space5),
