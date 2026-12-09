@@ -57,6 +57,14 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
   /// (FT-067) before the question. Continue drops it.
   bool _welcome = false;
 
+  /// Every question answered: the Questionnaire complete screen (FT-028)
+  /// instead of a question.
+  bool _complete = false;
+
+  /// Opened a domain from Questionnaire complete: the domain's last
+  /// question leads back there.
+  bool _reviewing = false;
+
   @override
   void initState() {
     super.initState();
@@ -157,7 +165,8 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
         _assessmentId = assessmentId;
         _flow = resumed.flow;
         _pending = resumed.pending;
-        _welcome = resumed.flow.answeredCount > 0 && !resumed.flow.isComplete;
+        _complete = resumed.flow.isComplete;
+        _welcome = resumed.flow.answeredCount > 0 && !_complete;
       });
       await _save();
       _flush();
@@ -240,11 +249,19 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
   Future<void> _next() async {
     final flow = _flow!;
     if (_saveState == _SaveState.failed) _flush();
-    if (flow.isLastQuestion) {
-      _finish();
+    if (_reviewing && flow.isLastInDomain && flow.isComplete) {
+      setState(() {
+        _reviewing = false;
+        _complete = true;
+      });
+      _save();
       return;
     }
-    if (flow.nextEntersCommunication) {
+    if (flow.isLastQuestion) {
+      _showComplete();
+      return;
+    }
+    if (!_reviewing && flow.nextEntersCommunication) {
       final name = ref.read(childNotifierProvider)?.name.trim();
       final choice = await showCommunicationAlert(
         context,
@@ -304,6 +321,34 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
   Future<void> _signOut() async {
     await ref.read(authGatewayProvider).signOut();
     if (mounted) context.go(AppRoutes.signIn);
+  }
+
+  /// After the last question: Questionnaire complete, or the first gap.
+  Future<void> _showComplete() async {
+    final flow = _flow!;
+    final missing = flow.firstIncompleteSlot;
+    if (missing != null) {
+      setState(() => flow.goToSlot(missing));
+      await _save();
+      return;
+    }
+    setState(() {
+      _reviewing = false;
+      _complete = true;
+    });
+  }
+
+  /// Opens domain [index] at its first question to check or change answers.
+  void _review(int index) {
+    final flow = _flow!;
+    final slot = flow.firstSlotOfDomain(index);
+    if (slot == null) return;
+    setState(() {
+      flow.goToSlot(slot, firstStep: true);
+      _complete = false;
+      _reviewing = true;
+    });
+    _save();
   }
 
   Future<void> _finish() async {
@@ -411,6 +456,14 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
                 onContinue: () => setState(() => _welcome = false),
                 onNotNow: _close,
               )
+            : flow != null && _complete
+            ? _QuestionnaireComplete(
+                flow: flow,
+                childName: child?.name,
+                finishing: _finishing,
+                onReview: _review,
+                onSeeResults: _finish,
+              )
             : flow != null
             ? _QuestionScreen(
                 flow: flow,
@@ -420,6 +473,7 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
                     : ChildAge.of(child.dateOfBirth, DateTime.now()),
                 gender: ChildGender.fromValue(child?.gender),
                 finishing: _finishing,
+                reviewing: _reviewing,
                 onClose: _close,
                 onAnswer: _answer,
                 onBack: _back,
@@ -473,6 +527,7 @@ class _QuestionScreen extends ConsumerWidget {
   final ChildAge? childAge;
   final ChildGender? gender;
   final bool finishing;
+  final bool reviewing;
   final VoidCallback onClose;
   final ValueChanged<int> onAnswer;
   final VoidCallback onBack;
@@ -488,6 +543,7 @@ class _QuestionScreen extends ConsumerWidget {
     required this.childAge,
     required this.gender,
     required this.finishing,
+    this.reviewing = false,
     required this.onClose,
     required this.onAnswer,
     required this.onBack,
@@ -517,7 +573,9 @@ class _QuestionScreen extends ConsumerWidget {
       style: caption,
     );
     final minutes = flow.minutesLeft;
-    final nextLabel = flow.isLastQuestion
+    final nextLabel = reviewing && flow.isLastInDomain
+        ? 'Back to summary'
+        : flow.isLastQuestion
         ? 'Finish'
         : flow.isLastInDomain
             ? 'Next domain'
@@ -1456,6 +1514,235 @@ class _Seedling extends ConsumerWidget {
           ]),
         ),
         child: Icon(Icons.spa_rounded, size: 88, color: scheme.primary),
+      ),
+    );
+  }
+}
+
+/// Questionnaire complete (FT-028, V2 deck slide 4): every domain with its
+/// count, each opening a review, and See results. Answers lock once the
+/// results are shown.
+class _QuestionnaireComplete extends ConsumerWidget {
+  final QuestionnaireFlow flow;
+  final String? childName;
+  final bool finishing;
+  final ValueChanged<int> onReview;
+  final VoidCallback onSeeResults;
+
+  const _QuestionnaireComplete({
+    required this.flow,
+    required this.childName,
+    required this.finishing,
+    required this.onReview,
+    required this.onSeeResults,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final name = childName?.trim();
+    final hasName = name != null && name.isNotEmpty;
+    final counts = flow.domainCounts;
+    final domainCount = counts.where((c) => c.total > 0).length;
+    final rows = <Widget>[];
+    for (var i = 0; i < counts.length; i++) {
+      if (counts[i].total == 0) continue;
+      if (rows.isNotEmpty) rows.add(Divider(height: 1, color: scheme.border));
+      rows.add(_DomainReviewRow(
+        name: QuestionnaireFlow.domains[i].name,
+        done: counts[i].done,
+        total: counts[i].total,
+        onTap: finishing ? null : () => onReview(i),
+      ));
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.space5,
+              AppSpacing.space4,
+              AppSpacing.space5,
+              AppSpacing.space3,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ExcludeSemantics(
+                  child: SizedBox(
+                    width: 52,
+                    height: 52,
+                    child: RaisedSurface(
+                      child: Icon(
+                        Icons.check_rounded,
+                        size: 28,
+                        color: scheme.onPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.space4),
+                // Shrink rather than break "Questionnaire" at large text.
+                Semantics(
+                  header: true,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Questionnaire complete',
+                      maxLines: 1,
+                      style: AppTypography.typeTitle.copyWith(
+                        color: scheme.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.space2),
+                Text(
+                  'Thank you. You answered all ${flow.total} questions about '
+                  '${hasName ? name : 'your child'} across the '
+                  '$domainCount ${domainCount == 1 ? 'domain' : 'domains'}.',
+                  style: AppTypography.typeBody.copyWith(
+                    color: scheme.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.space4),
+                Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: scheme.surface,
+                    borderRadius: BorderRadius.circular(AppRadius.xl),
+                    border: Border.all(color: scheme.border),
+                  ),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: rows,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.space3),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(
+                        Icons.lock_outline_rounded,
+                        size: 18,
+                        color: scheme.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.space2),
+                    Expanded(
+                      child: Text(
+                        'Once you see results, these answers are locked. You '
+                        'can take a new questionnaire any time.',
+                        style: AppTypography.typeLabel.copyWith(
+                          color: scheme.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.space5,
+            AppSpacing.space2,
+            AppSpacing.space5,
+            0,
+          ),
+          child: AppButton.primary(
+            label: hasName ? "See $name's results" : 'See results',
+            trailingIcon: Icons.arrow_forward_rounded,
+            isLoading: finishing,
+            onPressed: flow.isComplete && !finishing ? onSeeResults : null,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.space5,
+            AppSpacing.space2,
+            AppSpacing.space5,
+            AppSpacing.space3,
+          ),
+          child: AppButton.secondary(
+            label: 'Review answers',
+            onPressed: finishing ? null : () => onReview(0),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DomainReviewRow extends ConsumerWidget {
+  final String name;
+  final int done;
+  final int total;
+  final VoidCallback? onTap;
+
+  const _DomainReviewRow({
+    required this.name,
+    required this.done,
+    required this.total,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Semantics(
+      button: true,
+      label: '$name, $done of $total answered. Review',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.space4,
+              vertical: AppSpacing.space2,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    name,
+                    style: AppTypography.typeBody.copyWith(
+                      color: scheme.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.space2),
+                if (done == total)
+                  Icon(Icons.check_rounded, size: 18, color: scheme.primary),
+                const SizedBox(width: AppSpacing.space1),
+                Text(
+                  '$done of $total',
+                  style: AppTypography.typeLabel.copyWith(
+                    color: scheme.textSecondary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.space2),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: scheme.textSecondary,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

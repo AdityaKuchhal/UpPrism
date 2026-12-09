@@ -166,8 +166,8 @@ class QuestionnaireFlow {
     return ((left * secondsPerQuestion) / 60).ceil();
   }
 
-  /// Share of each domain's questions that are done, for the 8-segment bar.
-  List<double> get domainProgress {
+  /// Questions done and asked per domain, e.g. "5 of 5" (FT-028).
+  List<({int done, int total})> get domainCounts {
     final done = List.filled(domains.length, 0);
     final all = List.filled(domains.length, 0);
     for (var i = 0; i < total; i++) {
@@ -176,9 +176,21 @@ class QuestionnaireFlow {
       if (_slotComplete(i)) done[d]++;
     }
     return [
-      for (var d = 0; d < domains.length; d++)
-        all[d] == 0 ? 0 : done[d] / all[d],
+      for (var d = 0; d < domains.length; d++) (done: done[d], total: all[d]),
     ];
+  }
+
+  /// Share of each domain's questions that are done, for the 8-segment bar.
+  List<double> get domainProgress => [
+        for (final c in domainCounts) c.total == 0 ? 0 : c.done / c.total,
+      ];
+
+  /// First slot of domain [index], or null when it has no questions.
+  int? firstSlotOfDomain(int index) {
+    for (var i = 0; i < total; i++) {
+      if (_domainIndexOf(_slotAt(i).domainCode) == index) return i;
+    }
+    return null;
   }
 
   bool get canGoBack => _slot > 0 || _step > 0;
@@ -247,10 +259,11 @@ class QuestionnaireFlow {
   }
 
   /// Jumps to [slot]'s furthest reached step, e.g. to the first
-  /// unanswered question.
-  void goToSlot(int slot) {
+  /// unanswered question. [firstStep] opens its first question instead,
+  /// for review.
+  void goToSlot(int slot, {bool firstStep = false}) {
     _slot = slot.clamp(0, total - 1);
-    _step = _lastReachedStep(_slot);
+    _step = firstStep ? 0 : _lastReachedStep(_slot);
   }
 
   /// A simpler step only counts when the step before it was answered with
