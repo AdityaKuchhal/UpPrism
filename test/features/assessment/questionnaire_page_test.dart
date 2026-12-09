@@ -44,11 +44,14 @@ class _FakeAssessments implements AssessmentRepository {
 }
 
 class _FakeBank implements QuestionBankRepository {
+  final List<Map<String, dynamic>>? rows;
+  _FakeBank([this.rows]);
+
   @override
   Future<EligibleQuestionSet> eligibleQuestions(
     String childId, {
     String? assessmentId,
-  }) async => EligibleQuestionSet.fromRows([
+  }) async => EligibleQuestionSet.fromRows(rows ?? [
     for (final (i, key) in ['fm1', 'fm2'].indexed)
       {
         'question_bank_version_id': 'v2',
@@ -80,6 +83,7 @@ void main() {
     WidgetTester tester, {
     Map<String, int> server = const {},
     bool offline = false,
+    List<Map<String, dynamic>>? rows,
   }) async {
     SharedPreferences.setMockInitialValues({
       'assessmentIntroStarted:child-1': true,
@@ -89,7 +93,7 @@ void main() {
       ..offline = offline;
     final container = ProviderContainer(overrides: [
       assessmentRepositoryProvider.overrideWithValue(assessments),
-      questionBankRepositoryProvider.overrideWithValue(_FakeBank()),
+      questionBankRepositoryProvider.overrideWithValue(_FakeBank(rows)),
     ]);
     addTearDown(container.dispose);
     final now = DateTime.now();
@@ -197,5 +201,77 @@ void main() {
     await QuestionnaireDraftStore.clearAll();
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getKeys(), {'themeMode'});
+  });
+  Map<String, dynamic> row(
+    String key,
+    String domain,
+    int position, {
+    int level = 0,
+    String? fallback,
+  }) => {
+    'question_bank_version_id': 'v2',
+    'age_months': 30,
+    'question_id': 'id-$key',
+    'question_key': key,
+    'domain_code': domain,
+    'domain_position': position,
+    'slot_key': '$domain.1',
+    'fallback_level': level,
+    'sort_order': 1,
+    'prompt': 'Does {name} $key?',
+    'helper_text': null,
+    'fallback_question_id': fallback == null ? null : 'id-$fallback',
+    'fallback_trigger_score': fallback == null ? null : 0,
+    'answer_options': [
+      {'score': 0, 'label': 'Not yet'},
+      {'score': 1, 'label': 'Sometimes'},
+      {'score': 2, 'label': 'Consistently'},
+    ],
+  };
+
+  final chain = [
+    row('share', 'social_emotional', 7),
+    row('phrases', 'communication', 8, fallback: 'words'),
+    row('words', 'communication', 8, level: 1),
+  ];
+
+  testWidgets('explains simpler steps before Communication', (tester) async {
+    await open(tester, rows: chain);
+    await tester.tap(find.text('Consistently'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next domain'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Communication works a little differently'), findsOneWidget);
+    expect(find.textContaining('find where Maya is'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Communication works a little differently'), findsNothing);
+    expect(find.text('Does Maya phrases?'), findsOneWidget);
+    expect(find.text("You haven't heard this yet"), findsOneWidget);
+  });
+
+  testWidgets('a simpler step keeps the earlier answer locked below',
+      (tester) async {
+    await open(tester, rows: chain, server: {'id-share': 2});
+    expect(find.text('Does Maya phrases?'), findsOneWidget);
+    await tester.tap(find.text('Not yet'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next question'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Does Maya words?'), findsOneWidget);
+    expect(
+      find.textContaining('Question 2 of 2 · simpler step', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('Earlier step'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(
+        'Earlier step, locked. Does Maya phrases? Answered Not yet.',
+      ),
+      findsOneWidget,
+    );
   });
 }

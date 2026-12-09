@@ -25,6 +25,7 @@ import '../../domain/models/question_model.dart';
 import '../../domain/questionnaire_flow.dart';
 import '../providers/questionnaire_provider.dart';
 import '../widgets/assessment_intro_sheet.dart';
+import '../widgets/communication_alert.dart';
 
 /// The questionnaire, one question per screen (FT-024, Frontend Spec v3
 /// Questionnaire, V2 deck slide 3 "Question 1").
@@ -231,12 +232,25 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
     setState(() => _nudge = true);
   }
 
-  void _next() {
+  Future<void> _next() async {
     final flow = _flow!;
     if (_saveState == _SaveState.failed) _flush();
     if (flow.isLastQuestion) {
       _finish();
       return;
+    }
+    if (flow.nextEntersCommunication) {
+      final name = ref.read(childNotifierProvider)?.name.trim();
+      final choice = await showCommunicationAlert(
+        context,
+        childName: name == null || name.isEmpty ? 'your child' : name,
+      );
+      if (!mounted) return;
+      if (choice == CommunicationAlertChoice.takeBreak) {
+        await _close();
+        return;
+      }
+      if (choice != CommunicationAlertChoice.proceed) return;
     }
     setState(flow.next);
     _save();
@@ -477,8 +491,17 @@ class _QuestionScreen extends ConsumerWidget {
       color: scheme.textSecondary,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    final progressLine = 'Question ${flow.questionNumber} of ${flow.total}'
-        '${flow.isSimplerStep ? ' · simpler step' : ''}';
+    final progressLine = Text.rich(
+      TextSpan(children: [
+        TextSpan(text: 'Question ${flow.questionNumber} of ${flow.total}'),
+        if (flow.isSimplerStep)
+          TextSpan(
+            text: ' · simpler step',
+            style: TextStyle(color: scheme.primary),
+          ),
+      ]),
+      style: caption,
+    );
     final minutes = flow.minutesLeft;
     final nextLabel = flow.isLastQuestion
         ? 'Finish'
@@ -523,11 +546,17 @@ class _QuestionScreen extends ConsumerWidget {
                           color: scheme.textSecondary,
                         ),
                       ),
-                      Text(
-                        flow.domain.name,
-                        textAlign: TextAlign.center,
-                        style: AppTypography.typeCardTitle.copyWith(
-                          color: scheme.textPrimary,
+                      // One line at any text size: shrink rather than
+                      // break the word.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          flow.domain.name,
+                          maxLines: 1,
+                          textAlign: TextAlign.center,
+                          style: AppTypography.typeCardTitle.copyWith(
+                            color: scheme.textPrimary,
+                          ),
                         ),
                       ),
                     ],
@@ -560,7 +589,7 @@ class _QuestionScreen extends ConsumerWidget {
                 alignment: WrapAlignment.spaceBetween,
                 spacing: AppSpacing.space3,
                 children: [
-                  Text(progressLine, style: caption),
+                  progressLine,
                   if (minutes > 0)
                     Text(
                       minutes == 1
@@ -634,6 +663,28 @@ class _QuestionScreen extends ConsumerWidget {
                     onTap: finishing ? null : () => onAnswer(option.score),
                   ),
                   const SizedBox(height: AppSpacing.space3),
+                ],
+                if (flow.earlierSteps.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.space2),
+                  Text(
+                    flow.earlierSteps.length == 1
+                        ? 'Earlier step'
+                        : 'Earlier steps',
+                    style: AppTypography.typeLabel.copyWith(
+                      color: scheme.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.space2),
+                  for (final step in flow.earlierSteps) ...[
+                    _EarlierStep(
+                      prompt: _fill(step.prompt, childName, gender),
+                      answer: flow.set.answerOptions.firstWhere(
+                        (o) => o.score == flow.answers[step.id],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.space3),
+                  ],
                 ],
                 Align(
                   alignment: Alignment.centerLeft,
@@ -794,7 +845,9 @@ class _QuestionScreen extends ConsumerWidget {
       _ => 'their',
     };
     return switch (score) {
-      0 => "You haven't seen this yet",
+      0 => flow.domain.code == 'communication'
+          ? "You haven't heard this yet"
+          : "You haven't seen this yet",
       1 => 'Now and then, or with a little help',
       _ => 'Most days, on $pronoun own',
     };
@@ -1081,4 +1134,108 @@ class _SaveLabel extends ConsumerWidget {
       },
     );
   }
+}
+
+/// A step answered before this simpler one (FT-027): shown under the
+/// answers in a dashed, locked card so the parent sees how they got here.
+/// Back is the way to change it.
+class _EarlierStep extends ConsumerWidget {
+  final String prompt;
+  final AnswerOption answer;
+
+  const _EarlierStep({required this.prompt, required this.answer});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    // Large text: the answer goes under the question so the question
+    // keeps the width it needs.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final answerChip = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          // ○○○, ●●○ or ●●●, as on the answer rows.
+          '${'●' * const [0, 2, 3][answer.score]}'
+          '${'○' * (3 - const [0, 2, 3][answer.score])} ',
+          style: AppTypography.typeLabel.copyWith(
+            color: scheme.textSecondary,
+            letterSpacing: 1,
+          ),
+        ),
+        Text(
+          answer.label,
+          style: AppTypography.typeLabel.copyWith(
+            color: scheme.textPrimary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+    final question = Text(
+      prompt,
+      style: AppTypography.typeLabel.copyWith(color: scheme.textPrimary),
+    );
+    return Semantics(
+      label: 'Earlier step, locked. $prompt Answered ${answer.label}.',
+      excludeSemantics: true,
+      child: CustomPaint(
+        painter: _DashedBorder(color: scheme.borderStrong),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.space4),
+          child: Row(
+            children: [
+              Icon(Icons.lock_outline_rounded,
+                  size: 20, color: scheme.textSecondary),
+              const SizedBox(width: AppSpacing.space3),
+              Expanded(
+                child: stacked
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          question,
+                          const SizedBox(height: AppSpacing.space2),
+                          answerChip,
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          Expanded(child: question),
+                          const SizedBox(width: AppSpacing.space3),
+                          answerChip,
+                        ],
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedBorder extends CustomPainter {
+  final Color color;
+  const _DashedBorder({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+        Offset.zero & size,
+        const Radius.circular(AppRadius.lg + 4),
+      ));
+    for (final metric in path.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 9) {
+        canvas.drawPath(metric.extractPath(d, d + 5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorder old) => old.color != color;
 }
