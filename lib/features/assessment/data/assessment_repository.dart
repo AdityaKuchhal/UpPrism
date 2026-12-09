@@ -44,6 +44,31 @@ class StartedAssessment {
   }
 }
 
+/// What submit_assessment answered (FT-029).
+class SubmittedAssessment {
+  final String id;
+  final String status;
+  final DateTime submittedAt;
+
+  /// It was already submitted, by an earlier tap or another device.
+  final bool alreadySubmitted;
+
+  const SubmittedAssessment({
+    required this.id,
+    required this.status,
+    required this.submittedAt,
+    this.alreadySubmitted = false,
+  });
+
+  factory SubmittedAssessment.fromRow(Map<String, dynamic> row) =>
+      SubmittedAssessment(
+        id: row['assessment_id'] as String,
+        status: row['status'] as String,
+        submittedAt: DateTime.parse(row['submitted_at'] as String),
+        alreadySubmitted: row['already_submitted'] as bool? ?? false,
+      );
+}
+
 abstract class AssessmentRepository {
   /// Creates the child's check-in, or returns the one already in progress.
   Future<StartedAssessment> start(String childId);
@@ -58,6 +83,16 @@ abstract class AssessmentRepository {
 
   /// The answers the server holds for [assessmentId]: score per question id.
   Future<Map<String, int>> responses(String assessmentId);
+
+  /// Finalizes the check-in (FT-029). The server checks [answers] against
+  /// what it saved and that every question is answered; submitting twice
+  /// returns the first submission.
+  Future<SubmittedAssessment> submit({
+    required String assessmentId,
+    required String questionBankVersionId,
+    required String scoringVersionId,
+    required Map<String, int> answers,
+  });
 }
 
 /// supabase/migrations/20261211000000_start_assessment.sql
@@ -100,6 +135,30 @@ class SupabaseAssessmentRepository implements AssessmentRepository {
     return {
       for (final r in rows) r['question_id'] as String: r['score'] as int,
     };
+  }
+
+  /// supabase/migrations/20261214000000_submit_assessment.sql
+  @override
+  Future<SubmittedAssessment> submit({
+    required String assessmentId,
+    required String questionBankVersionId,
+    required String scoringVersionId,
+    required Map<String, int> answers,
+  }) async {
+    final rows = await SupabaseService.client.rpc(
+      'submit_assessment',
+      params: {
+        'p_assessment_id': assessmentId,
+        'p_question_bank_version_id': questionBankVersionId,
+        'p_scoring_version_id': scoringVersionId,
+        'p_answers': answers,
+      },
+    );
+    final list = rows as List;
+    if (list.isEmpty) throw const FormatException('Submit returned nothing');
+    return SubmittedAssessment.fromRow(
+      Map<String, dynamic>.from(list.first as Map),
+    );
   }
 }
 

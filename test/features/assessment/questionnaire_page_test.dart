@@ -44,6 +44,28 @@ class _FakeAssessments implements AssessmentRepository {
 
   @override
   Future<Map<String, int>> responses(String assessmentId) async => server;
+
+  final submitted = <String>[];
+  bool submitFails = false;
+
+  @override
+  Future<SubmittedAssessment> submit({
+    required String assessmentId,
+    required String questionBankVersionId,
+    required String scoringVersionId,
+    required Map<String, int> answers,
+  }) async {
+    if (submitFails) throw Exception('rejected');
+    final sorted = answers.entries.map((e) => '${e.key}=${e.value}').toList()
+      ..sort();
+    submitted.add('$assessmentId $questionBankVersionId $scoringVersionId '
+        '${sorted.join(',')}');
+    return SubmittedAssessment(
+      id: assessmentId,
+      status: 'submitted',
+      submittedAt: DateTime(2026),
+    );
+  }
 }
 
 class _FakeBank implements QuestionBankRepository {
@@ -406,6 +428,27 @@ void main() {
       await tester.tap(find.text('Review answers'));
       await tester.pumpAndSettle();
       expect(find.text('Question 1 of 2'), findsOneWidget);
+    });
+  
+    testWidgets('See results submits the saved answers and versions',
+        (tester) async {
+      await open(tester, server: {'id-fm1': 2, 'id-fm2': 1});
+      await tester.tap(find.text("See Maya's results"));
+      await tester.pump();
+      expect(assessments.submitted,
+          ['draft-1 v2 scoring-v1 id-fm1=2,id-fm2=1']);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a refused submit keeps the parent here to try again',
+        (tester) async {
+      await open(tester, server: {'id-fm1': 2, 'id-fm2': 1});
+      assessments.submitFails = true;
+      await tester.tap(find.text("See Maya's results"));
+      await tester.pumpAndSettle();
+      expect(find.textContaining("couldn't send your answers"), findsOneWidget);
+      expect(find.text('Questionnaire complete'), findsOneWidget);
+      expect(find.text("See Maya's results"), findsOneWidget);
     });
   });
 }
