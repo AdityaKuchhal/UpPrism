@@ -210,6 +210,34 @@ void main() {
       expect(find.text("Maya's results"), findsOneWidget);
     });
 
+    testWidgets('dragging a still-building domain onto a focus area swaps them',
+        (tester) async {
+      tester.view.physicalSize = const Size(1206, 2622);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final container = await open(tester);
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
+      await tester.pumpAndSettle();
+      final from = tester.getCenter(find.text('Fine Motor'));
+      final to = tester.getCenter(find.text('Daily Living'));
+      final gesture = await tester.startGesture(from);
+      await tester.pump(const Duration(milliseconds: 400));
+      for (var i = 1; i <= 10; i++) {
+        await gesture.moveTo(Offset.lerp(from, to, i / 10)!);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      // The faded original and the dragged copy.
+      expect(find.text('Fine Motor'), findsNWidgets(2));
+      expect(tester.getCenter(find.text('Daily Living')), to);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Build the plan'));
+      await tester.pumpAndSettle();
+      expect(container.read(chosenFocusAreasProvider),
+          ['communication', 'cognitive', 'fine_motor']);
+    });
+
     testWidgets('Build the plan keeps the three focus areas', (tester) async {
       final container = await open(tester);
       await tester.pumpAndSettle();

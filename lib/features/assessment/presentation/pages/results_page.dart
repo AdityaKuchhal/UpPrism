@@ -148,9 +148,10 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
                               const SizedBox(height: AppSpacing.space4),
                               _SectionHeader(
                                 title: 'Domains to focus on',
-                                trailing: _hoverSlot != null
-                                    ? 'Release to swap'
-                                    : '${sections.focus.length} of ${sections.focus.length}',
+                                trailing:
+                                    '${sections.focus.length} of ${sections.focus.length}',
+                                swapping: 'Release to swap',
+                                showSwapping: _hoverSlot != null,
                               ),
                               const SizedBox(height: AppSpacing.space2),
                               _FocusCard(
@@ -231,7 +232,18 @@ class _SectionHeader extends ConsumerWidget {
   final String title;
   final String? trailing;
 
-  const _SectionHeader({required this.title, this.trailing});
+  /// Shown in place of [trailing] while a domain is held over a focus
+  /// area. Both take the same space so the rows under the finger don't
+  /// move mid-drag.
+  final String? swapping;
+  final bool showSwapping;
+
+  const _SectionHeader({
+    required this.title,
+    this.trailing,
+    this.swapping,
+    this.showSwapping = false,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -251,12 +263,19 @@ class _SectionHeader extends ConsumerWidget {
           ),
         ),
         if (trailing != null)
-          Text(
-            trailing!,
-            style: AppTypography.typeLabel.copyWith(
-              color: scheme.primary,
-              fontWeight: FontWeight.w600,
-            ),
+          IndexedStack(
+            alignment: Alignment.bottomRight,
+            index: showSwapping && swapping != null ? 1 : 0,
+            children: [
+              for (final text in [trailing!, ?swapping])
+                Text(
+                  text,
+                  style: AppTypography.typeLabel.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+            ],
           ),
       ],
     );
