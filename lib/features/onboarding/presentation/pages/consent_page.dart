@@ -76,144 +76,172 @@ class _ConsentPageState extends ConsumerState<ConsentPage> {
       backgroundColor: scheme.background,
       body: AuthBackground(
         child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.space6,
-              vertical: AppSpacing.space2,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Center inside AppIconButton fills loose width; a Row keeps
-                // it 48pt.
-                Row(
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: scheme.border),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.space6,
+                    vertical: AppSpacing.space2,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Center inside AppIconButton fills loose width; a Row keeps
+                      // it 48pt.
+                      Row(
+                        children: [
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: scheme.border),
+                            ),
+                            child: AppIconButton(
+                              icon: Icons.arrow_back_rounded,
+                              semanticLabel: 'Back',
+                              shape: AppIconButtonShape.circular,
+                              background: scheme.surface,
+                              onPressed: _saving ? null : _notNow,
+                            ),
+                          ),
+                        ],
                       ),
-                      child: AppIconButton(
-                        icon: Icons.arrow_back_rounded,
-                        semanticLabel: 'Back',
-                        shape: AppIconButtonShape.circular,
-                        background: scheme.surface,
+                      const SizedBox(height: AppSpacing.space4),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          'Before we begin',
+                          style: AppTypography.typeTitle.copyWith(
+                            color: scheme.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.space2),
+                      Text(
+                        'Three things to agree on before you add your child.',
+                        style: AppTypography.typeBodyLarge.copyWith(
+                          color: scheme.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.space6),
+                      _ConsentCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _ConsentRow(
+                              key: const ValueKey('consent-not-diagnosis'),
+                              title: 'Support, not a diagnosis',
+                              body: const TextSpan(
+                                text:
+                                    'UpPrism suggests everyday activities to support '
+                                    'your child. It doesn’t diagnose anything or '
+                                    'replace your doctor, therapist or other '
+                                    'professionals.',
+                              ),
+                              value: _notDiagnosis,
+                              onChanged: (v) =>
+                                  setState(() => _notDiagnosis = v),
+                            ),
+                            Divider(height: 1, color: scheme.border),
+                            _ConsentRow(
+                              key: const ValueKey('consent-child-info'),
+                              title: 'Your child’s information',
+                              body: const TextSpan(
+                                text:
+                                    'We keep what you tell us about your child private '
+                                    'and use it only to tailor activities. You can '
+                                    'download or delete it at any time.',
+                              ),
+                              value: _childInfo,
+                              onChanged: (v) => setState(() => _childInfo = v),
+                            ),
+                            Divider(height: 1, color: scheme.border),
+                            // Terms and Privacy pages don't exist yet (no URLs in
+                            // AppConfig), so the links aren't tappable until they do.
+                            _ConsentRow(
+                              key: const ValueKey('consent-terms'),
+                              title: 'Terms and privacy',
+                              body: TextSpan(
+                                text: 'I agree to the ',
+                                children: [
+                                  TextSpan(
+                                    text: 'Terms of Service',
+                                    style: link,
+                                  ),
+                                  const TextSpan(text: ' and '),
+                                  TextSpan(
+                                    text: 'Privacy\u00A0Policy',
+                                    style: link,
+                                  ),
+                                  const TextSpan(text: '.'),
+                                ],
+                              ),
+                              value: _termsPrivacy,
+                              onChanged: (v) =>
+                                  setState(() => _termsPrivacy = v),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.space6),
+                      Text(
+                        'Optional',
+                        style: AppTypography.typeSection.copyWith(
+                          color: scheme.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.space3),
+                      _ConsentCard(
+                        child: _ConsentRow(
+                          key: const ValueKey('consent-summaries'),
+                          title: 'Plain-language summaries',
+                          body: const TextSpan(
+                            text:
+                                'Let AI write a simple summary of your child’s results. '
+                                'Names and identifying details are removed first.',
+                          ),
+                          value: _summaries,
+                          onChanged: (v) => setState(() => _summaries = v),
+                        ),
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: AppSpacing.space4),
+                        AuthFormMessage(_error!),
+                      ],
+                      const SizedBox(height: AppSpacing.space4),
+                    ],
+                  ),
+                ),
+              ),
+              // Pinned so Not now is always on screen; the cards scroll above.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.space6,
+                  AppSpacing.space3,
+                  AppSpacing.space6,
+                  AppSpacing.space2,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppButton.primary(
+                      label: 'Agree and continue',
+                      trailingIcon: Icons.arrow_forward_rounded,
+                      isLoading: _saving,
+                      onPressed: _allRequired && !_saving ? _agree : null,
+                    ),
+                    const SizedBox(height: AppSpacing.space1),
+                    Center(
+                      child: AppButton.tertiary(
+                        label: 'Not now',
                         onPressed: _saving ? null : _notNow,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.space4),
-                Semantics(
-                  header: true,
-                  child: Text(
-                    'Before we begin',
-                    style: AppTypography.typeTitle.copyWith(
-                      color: scheme.textPrimary,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.space2),
-                Text(
-                  'Three things to agree on before you add your child.',
-                  style: AppTypography.typeBodyLarge.copyWith(
-                    color: scheme.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.space6),
-                _ConsentCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _ConsentRow(
-                        key: const ValueKey('consent-not-diagnosis'),
-                        title: 'Support, not a diagnosis',
-                        body: const TextSpan(
-                          text:
-                              'UpPrism suggests everyday activities to support '
-                              'your child. It doesn’t diagnose anything or '
-                              'replace your doctor, therapist or other '
-                              'professionals.',
-                        ),
-                        value: _notDiagnosis,
-                        onChanged: (v) => setState(() => _notDiagnosis = v),
-                      ),
-                      Divider(height: 1, color: scheme.border),
-                      _ConsentRow(
-                        key: const ValueKey('consent-child-info'),
-                        title: 'Your child’s information',
-                        body: const TextSpan(
-                          text:
-                              'We keep what you tell us about your child private '
-                              'and use it only to tailor activities. You can '
-                              'download or delete it at any time.',
-                        ),
-                        value: _childInfo,
-                        onChanged: (v) => setState(() => _childInfo = v),
-                      ),
-                      Divider(height: 1, color: scheme.border),
-                      // Terms and Privacy pages don't exist yet (no URLs in
-                      // AppConfig), so the links aren't tappable until they do.
-                      _ConsentRow(
-                        key: const ValueKey('consent-terms'),
-                        title: 'Terms and privacy',
-                        body: TextSpan(
-                          text: 'I agree to the ',
-                          children: [
-                            TextSpan(text: 'Terms of Service', style: link),
-                            const TextSpan(text: ' and '),
-                            TextSpan(text: 'Privacy\u00A0Policy', style: link),
-                            const TextSpan(text: '.'),
-                          ],
-                        ),
-                        value: _termsPrivacy,
-                        onChanged: (v) => setState(() => _termsPrivacy = v),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.space6),
-                Text(
-                  'Optional',
-                  style: AppTypography.typeSection.copyWith(
-                    color: scheme.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.space3),
-                _ConsentCard(
-                  child: _ConsentRow(
-                    key: const ValueKey('consent-summaries'),
-                    title: 'Plain-language summaries',
-                    body: const TextSpan(
-                      text:
-                          'Let AI write a simple summary of your child’s results. '
-                          'Names and identifying details are removed first.',
-                    ),
-                    value: _summaries,
-                    onChanged: (v) => setState(() => _summaries = v),
-                  ),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: AppSpacing.space4),
-                  AuthFormMessage(_error!),
-                ],
-                const SizedBox(height: AppSpacing.space6),
-                AppButton.primary(
-                  label: 'Agree and continue',
-                  trailingIcon: Icons.arrow_forward_rounded,
-                  isLoading: _saving,
-                  onPressed: _allRequired && !_saving ? _agree : null,
-                ),
-                const SizedBox(height: AppSpacing.space2),
-                Center(
-                  child: AppButton.tertiary(
-                    label: 'Not now',
-                    onPressed: _saving ? null : _notNow,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.space4),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
