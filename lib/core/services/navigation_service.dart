@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/onboarding/domain/models/child_model.dart';
@@ -41,7 +42,8 @@ class NavigationService {
         'user_id': link['user_id'],
         'relationship_type': link['relationship_type'],
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Loading the active child failed: $e');
       // Best-effort: theme/state population, not a security or navigation
       // decision — route_guards.dart's own direct queries are what actually
       // gate access, so a failure here just means the theme falls back to

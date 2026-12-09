@@ -3,16 +3,19 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/router/app_routes.dart';
+import '../../../../core/services/navigation_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/glass_components.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../auth/data/auth_gateway.dart';
+import '../../../onboarding/data/child_repository.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../data/question_bank.dart';
 import '../../domain/models/comm_slot_state.dart';
 import '../providers/questionnaire_provider.dart';
+import '../widgets/assessment_intro_sheet.dart';
 
 class QuestionnairePage extends ConsumerStatefulWidget {
   const QuestionnairePage({super.key});
@@ -87,18 +90,32 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
   // LOGIC — preserved verbatim
   // ─────────────────────────────────────────────────────────────────────────
 
+  /// "Before you start" (FT-021) until the parent taps Start for this
+  /// child. Not now signs out; signing in again comes back here.
   Future<void> _maybeShowIntroDialog() async {
-    final prefs = await SharedPreferences.getInstance();
-    final seen = prefs.getBool('hasSeenAssessmentIntro') ?? false;
-    if (seen || !mounted) return;
-    await prefs.setBool('hasSeenAssessmentIntro', true);
+    // After a restored session the child may not be loaded yet.
+    if (ref.read(childNotifierProvider) == null) {
+      await NavigationService.loadActiveChildIfAny(ref);
+    }
     if (!mounted) return;
-    final scheme = ref.read(activeColorSchemeProvider);
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => _AssessmentIntroDialog(scheme: scheme),
+    final child = ref.read(childNotifierProvider);
+    if (child == null || await AssessmentIntroSeen.get(child.id)) return;
+    if (!mounted) return;
+    final choice = await showAssessmentIntroSheet(
+      context,
+      childName: child.name,
+      gender: ChildGender.fromValue(child.gender),
     );
+    if (!mounted) return;
+    switch (choice) {
+      case AssessmentIntroChoice.start:
+        await AssessmentIntroSeen.set(child.id);
+      case AssessmentIntroChoice.notNow:
+        await ref.read(authGatewayProvider).signOut();
+        if (mounted) context.go(AppRoutes.signIn);
+      case null:
+        break;
+    }
   }
 
   void _onTabChanged() {
@@ -972,185 +989,3 @@ class _AllCompleteDialog extends StatelessWidget {
 }
 
 // ─── Assessment intro dialog ──────────────────────────────────────────────────
-
-class _AssessmentIntroDialog extends StatelessWidget {
-  final AppColorScheme scheme;
-
-  const _AssessmentIntroDialog({required this.scheme});
-
-  @override
-  Widget build(BuildContext context) {
-    const notYetColor = AppColors.error;
-    const sometimesColor = AppColors.warning;
-    const yesColor = AppColors.success;
-
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: MediaQuery.of(context).size.width * 0.06,
-        vertical: 24,
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-          child: Container(
-            decoration: BoxDecoration(
-              color: scheme.glassBase,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: scheme.glassBorder, width: 1),
-            ),
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: scheme.primary.withValues(alpha: 0.10),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(Icons.assignment_outlined,
-                      color: scheme.primary, size: 28),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'About This Assessment',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: scheme.textPrimary,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'This takes about 10–15 minutes',
-                  style: TextStyle(fontSize: 12, color: scheme.textMuted),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                Divider(color: scheme.glassBorder, height: 1),
-                const SizedBox(height: 16),
-                _InfoRow(
-                  scheme: scheme,
-                  icon: Icons.grid_view_rounded,
-                  text:
-                      '8 developmental areas covering your child\'s key growth milestones',
-                ),
-                const SizedBox(height: 16),
-                _InfoRow(
-                  scheme: scheme,
-                  icon: Icons.help_outline_rounded,
-                  text:
-                      '5 questions per area — all based on everyday behaviors you can observe at home',
-                ),
-                const SizedBox(height: 16),
-                _InfoRow(
-                  scheme: scheme,
-                  icon: Icons.bar_chart_rounded,
-                  text: 'Each question has 3 answers:',
-                  trailing: Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Row(
-                      children: [
-                        _ScoreChip(label: '✗  Not Yet', color: notYetColor),
-                        const SizedBox(width: 6),
-                        _ScoreChip(
-                            label: '−  Sometimes', color: sometimesColor),
-                        const SizedBox(width: 6),
-                        _ScoreChip(label: '✓  Yes!', color: yesColor),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: GlassButton(
-                    label: 'Let\'s Begin',
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  final AppColorScheme scheme;
-  final IconData icon;
-  final String text;
-  final Widget? trailing;
-
-  const _InfoRow({
-    required this.scheme,
-    required this.icon,
-    required this.text,
-    this.trailing,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 20, color: scheme.primary),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                text,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: scheme.textPrimary,
-                  height: 1.4,
-                ),
-              ),
-              if (trailing != null) trailing!,
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ScoreChip extends StatelessWidget {
-  final String label;
-  final Color color;
-
-  const _ScoreChip({required this.label, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: color.withValues(alpha: 0.30)),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: color,
-          ),
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    );
-  }
-}
