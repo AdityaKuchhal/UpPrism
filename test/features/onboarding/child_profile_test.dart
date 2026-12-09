@@ -60,6 +60,13 @@ class _FakeAssessments implements AssessmentRepository {
       startedAt: DateTime(2026, 12, 8),
     );
   }
+
+  @override
+  Future<DateTime> saveResponse({
+    required String assessmentId,
+    required String questionId,
+    required int score,
+  }) async => DateTime(2026);
 }
 
 class _Host {
