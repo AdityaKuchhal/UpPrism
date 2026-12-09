@@ -1,10 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/monitoring/analytics_event.dart';
 import '../../../../core/monitoring/analytics_service.dart';
+import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/theme_provider.dart';
+import '../../../onboarding/data/child_repository.dart';
+import '../../../onboarding/domain/models/child_model.dart';
+import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 
 // Bottom-nav tab (see lib/core/router/app_shell.dart) — no back button.
@@ -15,59 +23,31 @@ class ProfilePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final child = ref.watch(childNotifierProvider);
     return Scaffold(
-      backgroundColor: AppColors.backgroundPrimary,
-      appBar: AppBar(
-        title: const Text('Profile'),
-        backgroundColor: AppColors.backgroundPrimary,
-        elevation: 0,
-      ),
+      backgroundColor: scheme.background,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(AppConstants.defaultPadding),
           child: Column(
             children: [
-              // Profile Header
-              Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [AppColors.accent, AppColors.accentLight],
+              // Child card (FT-020). The rest of this screen is rebuilt to
+              // the V2 deck in FT-053.
+              Semantics(
+                header: true,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Profile',
+                    style: AppTypography.typeDisplay.copyWith(
+                      color: scheme.textPrimary,
+                    ),
                   ),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  children: [
-                    CircleAvatar(
-                      radius: 40,
-                      backgroundColor: AppColors.white.withOpacity(0.2),
-                      child: const Icon(
-                        Icons.person,
-                        size: 40,
-                        color: AppColors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Parent Name',
-                      style:
-                          Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                color: AppColors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'parent@email.com',
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            color: AppColors.white.withOpacity(0.9),
-                          ),
-                    ),
-                  ],
                 ),
               ),
+              const SizedBox(height: AppSpacing.space4),
+              if (child != null) _ChildCard(child: child),
 
               const SizedBox(height: 24),
 
@@ -75,18 +55,6 @@ class ProfilePage extends ConsumerWidget {
               Expanded(
                 child: ListView(
                   children: [
-                    _buildProfileOption(
-                      context,
-                      'Edit Profile',
-                      Icons.edit,
-                      () {},
-                    ),
-                    _buildProfileOption(
-                      context,
-                      'Child Information',
-                      Icons.child_care,
-                      () {},
-                    ),
                     _buildProfileOption(
                       context,
                       'Assessment History',
@@ -160,7 +128,9 @@ class ProfilePage extends ConsumerWidget {
           color: AppColors.border,
         ),
       ),
-      child: ListTile(
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
         leading: Icon(
           icon,
           color: isDestructive ? AppColors.error : AppColors.primary,
@@ -179,6 +149,102 @@ class ProfilePage extends ConsumerWidget {
         ),
         onTap: onTap,
       ),
+      ),
+    );
+  }
+}
+
+/// Avatar, name, age and Edit, as on the V2 deck Profile tab.
+class _ChildCard extends ConsumerWidget {
+  final ChildModel child;
+  const _ChildCard({required this.child});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final age = ChildAge.of(child.dateOfBirth, DateTime.now());
+    final initial =
+        child.name.isEmpty ? '?' : child.name.characters.first.toUpperCase();
+    return Row(
+      children: [
+        ExcludeSemantics(
+          child: Container(
+            width: 64,
+            height: 64,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.all(AppSpacing.space3),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [scheme.primary, scheme.primaryStrong],
+              ),
+            ),
+            child: FittedBox(
+              child: Text(
+                initial,
+                style: AppTypography.typeTitle.copyWith(
+                  color: scheme.onPrimary,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.space4),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                child.name,
+                style: AppTypography.typeTitle.copyWith(
+                  color: scheme.textPrimary,
+                ),
+              ),
+              if (age != null)
+                Text(
+                  age.label,
+                  style: AppTypography.typeBody.copyWith(
+                    color: scheme.textSecondary,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppSpacing.space2),
+        Semantics(
+          button: true,
+          label: 'Edit ${child.name}',
+          excludeSemantics: true,
+          child: Material(
+            color: scheme.surface,
+            shape: const StadiumBorder(),
+            child: InkWell(
+              key: const ValueKey('edit-child'),
+              customBorder: const StadiumBorder(),
+              onTap: () => context.push(AppRoutes.editChild),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.space5,
+                  ),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text(
+                      'Edit',
+                      style: AppTypography.typeButton.copyWith(
+                        color: scheme.primary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

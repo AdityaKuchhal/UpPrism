@@ -55,6 +55,7 @@ class AppRoutes {
   static const activities = '/activities';
   static const progress = '/progress';
   static const profile = '/profile';
+  static const editChild = '/child/edit';
 
   static String activity(String activityId) => '/activity/$activityId';
   static String activityCompletion(String activityId) => '/activity/$activityId/completion';
