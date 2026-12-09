@@ -267,7 +267,7 @@ class _SectionHeader extends ConsumerWidget {
             alignment: Alignment.bottomRight,
             index: showSwapping && swapping != null ? 1 : 0,
             children: [
-              for (final text in [trailing!, ?swapping])
+              for (final text in [trailing!, if (swapping != null) swapping!])
                 Text(
                   text,
                   style: AppTypography.typeLabel.copyWith(
@@ -470,7 +470,7 @@ class _ResultRow extends ConsumerWidget {
     final fade = faded ? 0.35 : 1.0;
     final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
     final label = [
-      ?semanticsPrefix,
+      if (semanticsPrefix != null) semanticsPrefix!,
       name,
       result.displayLevel,
       result.explanation,
