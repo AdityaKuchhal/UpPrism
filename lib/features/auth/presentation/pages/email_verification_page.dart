@@ -11,8 +11,8 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/buttons/app_back_button.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
-import '../../../../core/widgets/buttons/app_icon_button.dart';
 import '../../../../core/widgets/cards/raised_surface.dart';
 import '../../../../core/widgets/inputs/code_input.dart';
 import '../../data/auth_gateway.dart';
@@ -260,24 +260,9 @@ class _EmailVerificationPageState extends ConsumerState<EmailVerificationPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const SizedBox(height: AppSpacing.space2),
-                      // A Row, not Align: AppIconButton centres itself in
-                      // whatever width it's given.
-                      Row(
-                        children: [
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(color: scheme.border),
-                            ),
-                            child: AppIconButton(
-                              icon: Icons.arrow_back_rounded,
-                              semanticLabel: 'Back',
-                              shape: AppIconButtonShape.circular,
-                              background: scheme.surface,
-                              onPressed: _back,
-                            ),
-                          ),
-                        ],
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: AppBackButton(onPressed: _back),
                       ),
                       const SizedBox(height: AppSpacing.space6),
                       Center(

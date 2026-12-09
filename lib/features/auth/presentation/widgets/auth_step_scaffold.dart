@@ -5,7 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
-import '../../../../core/widgets/buttons/app_icon_button.dart';
+import '../../../../core/widgets/buttons/app_back_button.dart';
 import '../../../../core/widgets/cards/raised_surface.dart';
 import 'auth_layout.dart';
 
@@ -60,23 +60,7 @@ class AuthStepScaffold extends ConsumerWidget {
                         height: 48,
                         child: onBack == null
                             ? null
-                            : Row(
-                                children: [
-                                  DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: scheme.border),
-                                    ),
-                                    child: AppIconButton(
-                                      icon: Icons.arrow_back_rounded,
-                                      semanticLabel: 'Back',
-                                      shape: AppIconButtonShape.circular,
-                                      background: scheme.surface,
-                                      onPressed: onBack,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            : Row(children: [AppBackButton(onPressed: onBack)]),
                       ),
                       const SizedBox(height: AppSpacing.space6),
                       Center(

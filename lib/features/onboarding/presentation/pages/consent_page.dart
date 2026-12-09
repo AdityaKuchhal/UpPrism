@@ -7,8 +7,8 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/buttons/app_back_button.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
-import '../../../../core/widgets/buttons/app_icon_button.dart';
 import '../../../auth/data/auth_gateway.dart';
 import '../../../auth/domain/auth_failure.dart';
 import '../../../auth/presentation/widgets/auth_layout.dart';
@@ -88,24 +88,11 @@ class _ConsentPageState extends ConsumerState<ConsentPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Center inside AppIconButton fills loose width; a Row keeps
-                      // it 48pt.
-                      Row(
-                        children: [
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(color: scheme.border),
-                            ),
-                            child: AppIconButton(
-                              icon: Icons.arrow_back_rounded,
-                              semanticLabel: 'Back',
-                              shape: AppIconButtonShape.circular,
-                              background: scheme.surface,
-                              onPressed: _saving ? null : _notNow,
-                            ),
-                          ),
-                        ],
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: AppBackButton(
+                          onPressed: _saving ? null : _notNow,
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.space4),
                       Semantics(
