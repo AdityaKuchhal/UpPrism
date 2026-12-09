@@ -9,10 +9,23 @@ import '../../theme/theme_provider.dart';
 class AppBackButton extends ConsumerWidget {
   final VoidCallback? onPressed;
 
-  const AppBackButton({super.key, required this.onPressed});
+  /// The questionnaire's Close uses the same circle with an X.
+  final IconData icon;
+  final String semanticLabel;
 
-  static const double _tapSize = 44;
-  static const double _circleSize = 40;
+  /// The circle's size. The questionnaire's bottom bar matches the 56pt
+  /// Next button; the tap area never drops below 44pt.
+  final double size;
+
+  const AppBackButton({
+    super.key,
+    required this.onPressed,
+    this.icon = Icons.arrow_back_rounded,
+    this.semanticLabel = 'Back',
+    this.size = 40,
+  });
+
+  static const double _minTap = 44;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -21,10 +34,10 @@ class AppBackButton extends ConsumerWidget {
     return Semantics(
       button: true,
       enabled: !disabled,
-      label: 'Back',
+      label: semanticLabel,
       excludeSemantics: true,
       child: SizedBox.square(
-        dimension: _tapSize,
+        dimension: size < _minTap ? _minTap : size,
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
@@ -32,16 +45,16 @@ class AppBackButton extends ConsumerWidget {
             customBorder: const CircleBorder(),
             child: Center(
               child: Container(
-                width: _circleSize,
-                height: _circleSize,
+                width: size,
+                height: size,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: scheme.surface,
                   border: Border.all(color: scheme.border),
                 ),
                 child: Icon(
-                  Icons.arrow_back_rounded,
-                  size: 20,
+                  icon,
+                  size: size > 48 ? 24 : 20,
                   color: disabled ? scheme.disabledText : scheme.textPrimary,
                 ),
               ),
