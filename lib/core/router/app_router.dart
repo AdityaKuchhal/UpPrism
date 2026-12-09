@@ -4,8 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/activities/presentation/pages/activity_completion_page.dart';
 import '../../features/activities/presentation/pages/activity_page.dart';
-import '../../features/assessment/presentation/pages/loading_analysis_page.dart';
-import '../../features/assessment/presentation/pages/priority_selection_page.dart';
+import '../../features/assessment/presentation/pages/results_page.dart';
 import '../../features/assessment/presentation/pages/questionnaire_page.dart';
 import '../../features/auth/presentation/pages/auth_page.dart';
 import '../../features/auth/presentation/pages/email_verification_page.dart';
@@ -121,14 +120,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const QuestionnairePage(),
       ),
       GoRoute(
-        path: AppRoutes.onboardingAssessmentAnalyzing,
-        name: 'onboarding-assessment-analyzing',
-        builder: (context, state) => const LoadingAnalysisPage(),
-      ),
-      GoRoute(
         path: AppRoutes.onboardingPriorities,
         name: 'onboarding-priorities',
-        builder: (context, state) => const PrioritySelectionPage(),
+        builder: (context, state) => const ResultsPage(),
       ),
 
       // ── Authenticated + onboarded: detail routes (no bottom nav) ─────────

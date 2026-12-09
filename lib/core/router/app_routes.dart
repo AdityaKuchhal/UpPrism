@@ -39,14 +39,12 @@ class AppRoutes {
   static const onboardingConsent = '/onboarding/consent';
   static const onboardingChildProfile = '/onboarding/child-profile';
   static const onboardingAssessment = '/onboarding/assessment';
-  static const onboardingAssessmentAnalyzing = '/onboarding/assessment/analyzing';
   static const onboardingPriorities = '/onboarding/priorities';
 
   static const Set<String> onboardingGroup = {
     onboardingConsent,
     onboardingChildProfile,
     onboardingAssessment,
-    onboardingAssessmentAnalyzing,
     onboardingPriorities,
   };
 

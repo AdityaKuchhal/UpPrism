@@ -101,6 +101,22 @@ class DomainResult {
       );
 }
 
+/// The latest scored check-in for the parent's child, for the results
+/// screen (FT-031).
+class AssessmentResults {
+  final String assessmentId;
+  final String? childName;
+  final DateTime submittedAt;
+  final List<DomainResult> domains;
+
+  const AssessmentResults({
+    required this.assessmentId,
+    required this.childName,
+    required this.submittedAt,
+    required this.domains,
+  });
+}
+
 abstract class AssessmentRepository {
   /// Creates the child's check-in, or returns the one already in progress.
   Future<StartedAssessment> start(String childId);
@@ -129,6 +145,10 @@ abstract class AssessmentRepository {
   /// Scores a submitted check-in on the server (FT-030), or returns its
   /// stored results if it's already scored. Weakest domain first.
   Future<List<DomainResult>> score(String assessmentId);
+
+  /// The stored results of the child's latest scored check-in, or null
+  /// when there isn't one. Only reads, so retrying never resubmits.
+  Future<AssessmentResults?> latestResults();
 }
 
 /// supabase/migrations/20261211000000_start_assessment.sql
@@ -208,6 +228,45 @@ class SupabaseAssessmentRepository implements AssessmentRepository {
       for (final r in rows as List)
         DomainResult.fromRow(Map<String, dynamic>.from(r as Map)),
     ];
+  }
+
+  @override
+  Future<AssessmentResults?> latestResults() async {
+    final client = SupabaseService.client;
+    final userId = SupabaseService.currentUser?.id;
+    if (userId == null) return null;
+    final link = await client
+        .from('child_caregivers')
+        .select('child_id, children(preferred_name)')
+        .eq('user_id', userId)
+        .eq('is_active', true)
+        .limit(1)
+        .maybeSingle();
+    if (link == null) return null;
+    final assessment = await client
+        .from('assessments')
+        .select('id, submitted_at')
+        .eq('child_id', link['child_id'] as String)
+        .eq('status', 'scored')
+        .order('completed_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+    if (assessment == null) return null;
+    final id = assessment['id'] as String;
+    final rows = await client
+        .from('domain_results')
+        .select('domain_code, raw_score, max_score, percentage, '
+            'display_level, explanation')
+        .eq('assessment_id', id);
+    final child = link['children'] as Map<String, dynamic>?;
+    return AssessmentResults(
+      assessmentId: id,
+      childName: child?['preferred_name'] as String?,
+      submittedAt: DateTime.parse(assessment['submitted_at'] as String),
+      domains: [
+        for (final r in rows) DomainResult.fromRow(Map<String, dynamic>.from(r)),
+      ],
+    );
   }
 }
 

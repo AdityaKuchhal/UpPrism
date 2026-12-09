@@ -82,6 +82,8 @@ class _FakeAssessments implements AssessmentRepository {
   @override
   Future<List<DomainResult>> score(String assessmentId) =>
       throw UnimplementedError();
+  @override
+  Future<AssessmentResults?> latestResults() async => null;
 }
 
 class _Host {
