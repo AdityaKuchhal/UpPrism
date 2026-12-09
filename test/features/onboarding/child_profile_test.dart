@@ -16,6 +16,8 @@ import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/pages/child_profile_page.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
 
+import 'package:upprism/features/assessment/data/assessment_repository.dart';
+
 import '../auth/fake_auth_gateway.dart';
 
 class _FakeChildren implements ChildRepository {
@@ -44,8 +46,25 @@ class _FakeChildren implements ChildRepository {
   }
 }
 
+class _FakeAssessments implements AssessmentRepository {
+  final List<String> started = [];
+
+  @override
+  Future<StartedAssessment> start(String childId) async {
+    started.add(childId);
+    return StartedAssessment(
+      id: 'draft-1',
+      questionBankVersionId: 'bank-v1',
+      scoringVersionId: 'scoring-v1',
+      childAgeMonths: 30,
+      startedAt: DateTime(2026, 12, 8),
+    );
+  }
+}
+
 class _Host {
   final children = _FakeChildren();
+  final assessments = _FakeAssessments();
   final gateway = FakeAuthGateway();
   DateTime? nextDob;
   late final ProviderContainer container;
@@ -87,6 +106,7 @@ class _Host {
     container = ProviderContainer(
       overrides: [
         childRepositoryProvider.overrideWithValue(children),
+        assessmentRepositoryProvider.overrideWithValue(assessments),
         authGatewayProvider.overrideWithValue(gateway),
         // Not enabled, so nothing is sent.
         analyticsServiceProvider.overrideWithValue(AnalyticsService()),
@@ -483,6 +503,9 @@ void main() {
       expect(find.text('CHECK-IN INTRO'), findsOneWidget);
       final id = host.children.created.single.id;
       expect(await AssessmentIntroSeen.get(id), isTrue);
+      // FT-023: the draft is created and held for the questionnaire.
+      expect(host.assessments.started, [id]);
+      expect(host.container.read(activeAssessmentProvider)?.id, 'draft-1');
     });
 
     testWidgets('Not now signs out and keeps the child', (tester) async {
@@ -494,6 +517,7 @@ void main() {
       expect(find.text('SIGN IN'), findsOneWidget);
       final id = host.children.created.single.id;
       expect(await AssessmentIntroSeen.get(id), isFalse);
+      expect(host.assessments.started, isEmpty);
     });
   });
 }
