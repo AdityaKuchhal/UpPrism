@@ -47,6 +47,14 @@ class StartedAssessment {
 abstract class AssessmentRepository {
   /// Creates the child's check-in, or returns the one already in progress.
   Future<StartedAssessment> start(String childId);
+
+  /// Saves [score] for [questionId] (FT-025). Saving again changes the same
+  /// answer. Returns when the server stored it.
+  Future<DateTime> saveResponse({
+    required String assessmentId,
+    required String questionId,
+    required int score,
+  });
 }
 
 /// supabase/migrations/20261211000000_start_assessment.sql
@@ -60,6 +68,24 @@ class SupabaseAssessmentRepository implements AssessmentRepository {
     final list = rows as List;
     if (list.isEmpty) throw const FormatException('Start returned nothing');
     return StartedAssessment.fromRow(Map<String, dynamic>.from(list.first as Map));
+  }
+
+  /// supabase/migrations/20261213000000_save_assessment_response.sql
+  @override
+  Future<DateTime> saveResponse({
+    required String assessmentId,
+    required String questionId,
+    required int score,
+  }) async {
+    final savedAt = await SupabaseService.client.rpc(
+      'save_assessment_response',
+      params: {
+        'p_assessment_id': assessmentId,
+        'p_question_id': questionId,
+        'p_score': score,
+      },
+    );
+    return DateTime.parse(savedAt as String);
   }
 }
 

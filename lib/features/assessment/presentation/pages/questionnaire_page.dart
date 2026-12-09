@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -62,6 +63,13 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage> {
   String? _childId;
   String? _assessmentId;
   bool _failed = false;
+
+  /// Set when Next is tapped with no answer; cleared by an answer.
+  bool _nudge = false;
+
+  /// Server saves run one after another, so a quick change of answer
+  /// can't be overtaken by the older one.
+  Future<void> _sync = Future.value();
   bool _finishing = false;
 
   @override
@@ -152,8 +160,39 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage> {
   }
 
   void _answer(int score) {
-    setState(() => _flow!.answer(score));
+    final flow = _flow!;
+    final questionId = flow.question.id;
+    setState(() {
+      flow.answer(score);
+      _nudge = false;
+    });
     _save();
+    _saveToServer(questionId, score);
+  }
+
+  /// Sends the answer as it is tapped (FT-025). It never holds up Next;
+  /// the answer is already kept on the device if this fails. The Saved
+  /// label and retry are FT-026.
+  void _saveToServer(String questionId, int score) {
+    final assessmentId = _assessmentId;
+    if (assessmentId == null) return;
+    final repo = ref.read(assessmentRepositoryProvider);
+    _sync = _sync.then((_) async {
+      try {
+        await repo.saveResponse(
+          assessmentId: assessmentId,
+          questionId: questionId,
+          score: score,
+        );
+      } catch (e) {
+        debugPrint('Saving the answer failed: $e');
+      }
+    });
+  }
+
+  void _blockedNext() {
+    HapticFeedback.selectionClick();
+    setState(() => _nudge = true);
   }
 
   void _next() {
@@ -280,6 +319,8 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage> {
                 onAnswer: _answer,
                 onBack: _back,
                 onNext: _next,
+                nudge: _nudge,
+                onBlockedNext: _blockedNext,
               )
             : _failed
                 ? _LoadFailed(onRetry: _load, onClose: _signOut)
@@ -329,6 +370,8 @@ class _QuestionScreen extends ConsumerWidget {
   final ValueChanged<int> onAnswer;
   final VoidCallback onBack;
   final VoidCallback onNext;
+  final bool nudge;
+  final VoidCallback onBlockedNext;
 
   const _QuestionScreen({
     required this.flow,
@@ -340,6 +383,8 @@ class _QuestionScreen extends ConsumerWidget {
     required this.onAnswer,
     required this.onBack,
     required this.onNext,
+    required this.nudge,
+    required this.onBlockedNext,
   });
 
   @override
@@ -517,6 +562,33 @@ class _QuestionScreen extends ConsumerWidget {
             ),
           ),
         ),
+        if (nudge && !flow.canGoNext)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.space5,
+              AppSpacing.space2,
+              AppSpacing.space5,
+              0,
+            ),
+            child: Semantics(
+              liveRegion: true,
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline_rounded,
+                      size: 20, color: scheme.primary),
+                  const SizedBox(width: AppSpacing.space2),
+                  Expanded(
+                    child: Text(
+                      'Pick an answer to continue',
+                      style: AppTypography.typeLabel.copyWith(
+                        color: scheme.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.space4,
@@ -532,11 +604,21 @@ class _QuestionScreen extends ConsumerWidget {
               ),
               const SizedBox(width: AppSpacing.space3),
               Expanded(
-                child: AppButton.primary(
-                  label: nextLabel,
-                  trailingIcon: Icons.arrow_forward_rounded,
-                  isLoading: finishing,
-                  onPressed: flow.canGoNext && !finishing ? onNext : null,
+                // Pale until an answer is picked; a tap then says why
+                // instead of doing nothing.
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: flow.canGoNext || finishing ? null : onBlockedNext,
+                  // The pale button still claims taps, so let them through.
+                  child: IgnorePointer(
+                    ignoring: !flow.canGoNext && !finishing,
+                    child: AppButton.primary(
+                      label: nextLabel,
+                      trailingIcon: Icons.arrow_forward_rounded,
+                      isLoading: finishing,
+                      onPressed: flow.canGoNext && !finishing ? onNext : null,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -746,6 +828,7 @@ class _AnswerRow extends ConsumerWidget {
     return Semantics(
       button: true,
       selected: selected,
+      inMutuallyExclusiveGroup: true,
       label: '${option.label}. $description',
       excludeSemantics: true,
       child: GestureDetector(
