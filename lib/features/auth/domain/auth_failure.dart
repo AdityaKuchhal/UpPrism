@@ -74,18 +74,35 @@ class AuthFailure implements Exception {
 
   /// Google (or later Apple) said no, or its token didn't check out with
   /// Supabase. Cancelling is not a failure: that returns quietly (A-05).
+  static const cancelled = AuthFailure('A-05', 'Sign-in was cancelled.');
   static const providerFailed = AuthFailure(
     'A-06',
     'We couldn’t sign you in right now. Please try again.',
   );
   static const network = AuthFailure(
-    'G-01',
+    'G-08',
     'We couldn’t connect. Check your internet connection and try again.',
   );
   static const unknown = AuthFailure(
     'G-00',
     'Something went wrong. Please try again.',
   );
+
+  /// The inline failure for an A-xx code the API sent (FT-071), so it
+  /// shows exactly where and how the same Supabase failure would. Unknown
+  /// codes give [unknown].
+  static AuthFailure fromCode(String code) => switch (code) {
+        'A-01' => wrongCredentials,
+        'A-02' => emailNotVerified,
+        'A-03' => wrongOrExpiredCode,
+        'A-04' => accountMayExist,
+        'A-05' => cancelled,
+        'A-06' => providerFailed,
+        'A-07' => sessionExpired,
+        'A-08' => resetLinkExpired,
+        'A-09' => tooManySignInAttempts,
+        _ => unknown,
+      };
 
   /// Maps a Supabase Auth error to the failure the parent should see.
   /// Never passes the provider's raw message through.
