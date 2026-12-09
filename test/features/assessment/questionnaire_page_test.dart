@@ -8,8 +8,11 @@ import 'package:upprism/features/assessment/data/assessment_repository.dart';
 import 'package:upprism/features/assessment/data/eligible_questions.dart';
 import 'package:upprism/features/assessment/data/questionnaire_draft_store.dart';
 import 'package:upprism/features/assessment/presentation/pages/questionnaire_page.dart';
+import 'package:upprism/features/auth/data/auth_gateway.dart';
 import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
+
+import '../auth/fake_auth_gateway.dart';
 
 class _Saved {
   final String assessmentId;
@@ -84,6 +87,7 @@ void main() {
     Map<String, int> server = const {},
     bool offline = false,
     List<Map<String, dynamic>>? rows,
+    String? parentName = 'Priya',
   }) async {
     SharedPreferences.setMockInitialValues({
       'assessmentIntroStarted:child-1': true,
@@ -94,6 +98,8 @@ void main() {
     final container = ProviderContainer(overrides: [
       assessmentRepositoryProvider.overrideWithValue(assessments),
       questionBankRepositoryProvider.overrideWithValue(_FakeBank(rows)),
+      authGatewayProvider
+          .overrideWithValue(FakeAuthGateway()..firstName = parentName),
     ]);
     addTearDown(container.dispose);
     final now = DateTime.now();
@@ -160,6 +166,8 @@ void main() {
   testWidgets('resumes at the first question the server has no answer for',
       (tester) async {
     await open(tester, server: {'id-fm1': 2});
+    await tester.tap(find.text('Continue questionnaire'));
+    await tester.pumpAndSettle();
     expect(find.text('Question 2 of 2'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await tester.pumpAndSettle();
@@ -255,6 +263,8 @@ void main() {
   testWidgets('a simpler step keeps the earlier answer locked below',
       (tester) async {
     await open(tester, rows: chain, server: {'id-share': 2});
+    await tester.tap(find.text('Continue questionnaire'));
+    await tester.pumpAndSettle();
     expect(find.text('Does Maya phrases?'), findsOneWidget);
     await tester.tap(find.text('Not yet'));
     await tester.pumpAndSettle();
@@ -273,5 +283,47 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  group('Welcome back (FT-067)', () {
+    testWidgets('greets a returning parent with progress and the next question',
+        (tester) async {
+      await open(tester, server: {'id-fm1': 2});
+      expect(find.text('Welcome back, Priya'), findsOneWidget);
+      expect(
+        find.text("Maya's questionnaire is saved right where you left it."),
+        findsOneWidget,
+      );
+      expect(find.text('1 of 2 answered'), findsOneWidget);
+      expect(find.textContaining('Next up · '), findsOneWidget);
+      expect(find.textContaining('Her plan and dashboard'), findsOneWidget);
+
+      await tester.tap(find.text('Continue questionnaire'));
+      await tester.pumpAndSettle();
+      expect(find.text('Welcome back, Priya'), findsNothing);
+      expect(find.text('Question 2 of 2'), findsOneWidget);
+    });
+
+    testWidgets('a simpler step answered still counts one question',
+        (tester) async {
+      await open(
+        tester,
+        rows: chain,
+        server: {'id-share': 2, 'id-phrases': 0},
+      );
+      expect(find.text('1 of 2 answered'), findsOneWidget);
+      expect(find.text('Does Maya words?'), findsOneWidget);
+    });
+
+    testWidgets('no name on the account: plain greeting', (tester) async {
+      await open(tester, server: {'id-fm1': 2}, parentName: null);
+      expect(find.text('Welcome back'), findsOneWidget);
+    });
+
+    testWidgets('not shown on a fresh check-in', (tester) async {
+      await open(tester);
+      expect(find.textContaining('Welcome back'), findsNothing);
+      expect(find.text('Question 1 of 2'), findsOneWidget);
+    });
   });
 }
