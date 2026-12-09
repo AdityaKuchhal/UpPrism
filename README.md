@@ -254,7 +254,7 @@ Supabase (`signInWithIdToken`), with the same per-attempt nonce as Google.
 Native iOS needs no Services ID, key or secret.
 
 1. **Apple Developer → Identifiers → `com.upprism.app`** (team
-   `78J8XP63GB`): tick **Sign in with Apple**. The app already carries the
+   `S8GSGW6N28`, Amazingpath kids inc): tick **Sign in with Apple**. The app already carries the
    entitlement (`ios/Runner/Runner.entitlements`).
 2. **Supabase → Authentication → Sign In / Providers → Apple**: enabled,
    with `com.upprism.app` in **Client IDs**. The secret key fields are only
