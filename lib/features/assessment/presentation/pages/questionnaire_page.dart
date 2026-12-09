@@ -374,6 +374,32 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
       return;
     }
     setState(() => _finishing = true);
+    // The server checks the check-in is complete and locks it (FT-029).
+    final started = ref.read(activeAssessmentProvider);
+    final assessmentId = _assessmentId;
+    try {
+      if (started == null || assessmentId == null) {
+        throw StateError('No check-in to submit');
+      }
+      await ref.read(assessmentRepositoryProvider).submit(
+            assessmentId: assessmentId,
+            questionBankVersionId: flow.set.bankVersionId,
+            scoringVersionId: started.scoringVersionId,
+            answers: flow.answers,
+          );
+    } catch (e) {
+      debugPrint('Submitting the questionnaire failed: $e');
+      if (!mounted) return;
+      setState(() => _finishing = false);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text(
+          'We couldn\'t send your answers. Check your connection and try '
+          'again.',
+        ),
+      ));
+      return;
+    }
+    if (!mounted) return;
     final notifier = ref.read(questionnaireNotifierProvider.notifier)
       ..resetQuestionnaire();
     final child = ref.read(childNotifierProvider);

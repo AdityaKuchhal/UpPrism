@@ -70,6 +70,14 @@ class _FakeAssessments implements AssessmentRepository {
 
   @override
   Future<Map<String, int>> responses(String assessmentId) async => {};
+
+  @override
+  Future<SubmittedAssessment> submit({
+    required String assessmentId,
+    required String questionBankVersionId,
+    required String scoringVersionId,
+    required Map<String, int> answers,
+  }) => throw UnimplementedError();
 }
 
 class _Host {
