@@ -4,14 +4,14 @@ import 'questionnaire_flow.dart';
 /// The results screen's three sections (FT-031): Domains to focus on,
 /// Still building and Strengths.
 ///
-/// Focus starts as the three weakest domains. Every other domain at or
-/// above [strengthThreshold] is a strength and stays put; the rest are
-/// still building. A parent can swap a focus area only with a domain
-/// that is still building, so focus always holds exactly three.
+/// Sections follow the stage scoring gave each domain (scoring v2):
+/// Emerging (0-40%) is a focus area, Building (41-70%) is still building
+/// and Consistent (71-100%) is a strength. Focus always holds at least
+/// [minFocus]: with fewer Emerging domains, the weakest of the rest fill
+/// it. A parent can swap a focus area only with a still-building domain,
+/// so the number of focus areas never changes.
 class ResultsSections {
-  /// Percentage from which a domain counts as a strength. Proposed in
-  /// SCRUM-57; the final value is still to be confirmed.
-  static const strengthThreshold = 80.0;
+  static const minFocus = 3;
 
   final List<DomainResult> focus;
   final List<DomainResult> stillBuilding;
@@ -21,19 +21,25 @@ class ResultsSections {
 
   factory ResultsSections.suggested(List<DomainResult> results) {
     final sorted = [...results]..sort(_weakestFirst);
-    final focus = sorted.take(3).toList();
-    final rest = sorted.skip(3);
+    final focus = [for (final r in sorted) if (r.displayLevel == 'Emerging') r];
+    for (final r in sorted) {
+      if (focus.length >= minFocus) break;
+      if (!focus.contains(r)) focus.add(r);
+    }
+    final rest = [for (final r in sorted) if (!focus.contains(r)) r];
     return ResultsSections._(
       focus,
-      [for (final r in rest) if (r.percentage < strengthThreshold) r],
-      [for (final r in rest) if (r.percentage >= strengthThreshold) r],
+      [for (final r in rest) if (r.displayLevel != 'Consistent') r],
+      [for (final r in rest) if (r.displayLevel == 'Consistent') r],
     );
   }
 
-  bool get canBuildPlan => focus.length == 3;
+  bool get canBuildPlan => focus.length >= minFocus;
 
   /// Puts [domainCode], which must be still building, in focus slot
-  /// [slot]; the domain it replaces goes back to Still building.
+  /// [slot]; the domain it replaces goes back to Still building. (A
+  /// Consistent domain only fills focus when nothing is still building,
+  /// so it can't be swapped out.)
   ResultsSections swap(int slot, String domainCode) {
     final incoming = stillBuilding.indexWhere((r) => r.domainCode == domainCode);
     if (slot < 0 || slot >= focus.length || incoming < 0) return this;

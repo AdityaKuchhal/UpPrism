@@ -10,28 +10,39 @@ import 'package:upprism/features/assessment/data/assessment_repository.dart';
 import 'package:upprism/features/assessment/domain/results_sections.dart';
 import 'package:upprism/features/assessment/presentation/pages/results_page.dart';
 
-DomainResult _r(String code, double pct, [String level = 'Building']) =>
-    DomainResult(
+/// Stage from the v2 bands: 0-40 Emerging, 41-70 Building, 71+ Consistent.
+DomainResult _r(String code, double pct) => DomainResult(
       domainCode: code,
       rawScore: pct / 10,
       maxScore: 10,
       percentage: pct,
-      displayLevel: level,
+      displayLevel: pct <= 40
+          ? 'Emerging'
+          : pct <= 70
+              ? 'Building'
+              : 'Consistent',
       explanation: 'Some of these skills are showing up.',
     );
 
-// Weakest first: communication 20, cognitive 30, daily living 40,
-// attention 50, fine motor 60; strengths sensory, social, gross.
+// Emerging: communication 20, cognitive 30, daily living 40.
+// Building: attention 50, fine motor 60. Consistent: social, sensory, gross.
 final _mixed = [
-  _r('gross_motor', 100, 'Consistent'),
+  _r('gross_motor', 100),
   _r('fine_motor', 60),
   _r('daily_living', 40),
-  _r('sensory', 90, 'Consistent'),
+  _r('sensory', 90),
   _r('attention_play', 50),
-  _r('cognitive', 30, 'Emerging'),
-  _r('social_emotional', 80, 'Consistent'),
-  _r('communication', 20, 'Emerging'),
+  _r('cognitive', 30),
+  _r('social_emotional', 80),
+  _r('communication', 20),
 ];
+
+const _all = [
+  'communication', 'cognitive', 'sensory', 'fine_motor',
+  'gross_motor', 'daily_living', 'attention_play', 'social_emotional',
+];
+
+List<String> _codes(List<DomainResult> rs) => [for (final r in rs) r.domainCode];
 
 class _FakeResults implements AssessmentRepository {
   List<DomainResult>? domains;
@@ -58,58 +69,88 @@ class _FakeResults implements AssessmentRepository {
 
 void main() {
   group('ResultsSections', () {
-    test('focus is the three weakest, strengths are 80% and up', () {
+    test('Emerging is focus, Building still building, Consistent strengths',
+        () {
       final s = ResultsSections.suggested(_mixed);
-      expect(s.focus.map((r) => r.domainCode),
-          ['communication', 'cognitive', 'daily_living']);
-      expect(s.stillBuilding.map((r) => r.domainCode),
-          ['attention_play', 'fine_motor']);
-      expect(s.strengths.map((r) => r.domainCode),
+      expect(_codes(s.focus), ['communication', 'cognitive', 'daily_living']);
+      expect(_codes(s.stillBuilding), ['attention_play', 'fine_motor']);
+      expect(_codes(s.strengths),
           ['social_emotional', 'sensory', 'gross_motor']);
       expect(s.canBuildPlan, isTrue);
     });
 
-    test('ties keep questionnaire order, so the suggestion is stable', () {
+    test('40 is Emerging, 41 Building, 71 Consistent', () {
       final s = ResultsSections.suggested([
-        for (final c in [
-          'communication', 'cognitive', 'sensory', 'fine_motor',
-          'gross_motor', 'daily_living', 'attention_play', 'social_emotional',
-        ])
-          _r(c, 50),
+        _r('communication', 40),
+        _r('cognitive', 40),
+        _r('sensory', 40),
+        _r('fine_motor', 41),
+        _r('gross_motor', 70),
+        _r('daily_living', 71),
+        _r('attention_play', 100),
+        _r('social_emotional', 100),
       ]);
-      expect(s.focus.map((r) => r.domainCode),
-          ['fine_motor', 'gross_motor', 'daily_living']);
+      expect(_codes(s.focus), ['sensory', 'cognitive', 'communication']);
+      expect(_codes(s.stillBuilding), ['fine_motor', 'gross_motor']);
+      expect(_codes(s.strengths),
+          ['daily_living', 'attention_play', 'social_emotional']);
     });
 
-    test('a weak strength-level domain still fills focus', () {
-      // Only two domains under 80%: the third focus area is the weakest
-      // of the rest, and Still building is empty.
+    test('more than three Emerging all go to focus', () {
       final s = ResultsSections.suggested([
-        _r('gross_motor', 30, 'Emerging'),
-        _r('fine_motor', 40),
+        for (final c in _all.take(4)) _r(c, 20),
+        for (final c in _all.skip(4)) _r(c, 90),
+      ]);
+      expect(s.focus, hasLength(4));
+      expect(s.canBuildPlan, isTrue);
+    });
+
+    test('fewer than three Emerging: the weakest of the rest fill focus', () {
+      final s = ResultsSections.suggested([
+        _r('gross_motor', 30),
+        _r('fine_motor', 60),
+        _r('communication', 90),
         for (final c in [
           'daily_living', 'sensory', 'attention_play', 'cognitive',
           'social_emotional',
         ])
-          _r(c, 100, 'Consistent'),
-        _r('communication', 90, 'Consistent'),
+          _r(c, 100),
       ]);
-      expect(s.focus.map((r) => r.domainCode),
-          ['gross_motor', 'fine_motor', 'communication']);
+      expect(_codes(s.focus), ['gross_motor', 'fine_motor', 'communication']);
       expect(s.stillBuilding, isEmpty);
       expect(s.strengths, hasLength(5));
+    });
+
+    test('ties keep questionnaire order, so the suggestion is stable', () {
+      final s = ResultsSections.suggested([for (final c in _all) _r(c, 50)]);
+      expect(_codes(s.focus), ['fine_motor', 'gross_motor', 'daily_living']);
     });
 
     test('swap trades a focus area with a still-building domain only', () {
       final s = ResultsSections.suggested(_mixed);
       final swapped = s.swap(2, 'fine_motor');
-      expect(swapped.focus.map((r) => r.domainCode),
+      expect(_codes(swapped.focus),
           ['communication', 'cognitive', 'fine_motor']);
-      expect(swapped.stillBuilding.map((r) => r.domainCode),
+      expect(_codes(swapped.stillBuilding),
           ['daily_living', 'attention_play']);
-      expect(swapped.focus, hasLength(3));
-      // Strengths never move.
+      // Strengths never move in.
       expect(identical(s.swap(0, 'sensory'), s), isTrue);
+    });
+
+    test('Building fills focus before Consistent', () {
+      final s = ResultsSections.suggested([
+        _r('gross_motor', 30),
+        _r('fine_motor', 35),
+        _r('communication', 75),
+        _r('cognitive', 60),
+        for (final c in [
+          'daily_living', 'sensory', 'attention_play', 'social_emotional',
+        ])
+          _r(c, 100),
+      ]);
+      expect(_codes(s.focus), ['gross_motor', 'fine_motor', 'cognitive']);
+      expect(s.stillBuilding, isEmpty);
+      expect(_codes(s.strengths).first, 'communication');
     });
   });
 

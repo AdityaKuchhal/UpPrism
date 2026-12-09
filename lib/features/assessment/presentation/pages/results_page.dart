@@ -136,13 +136,11 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
                               _Calculating(name: hasName ? "$name's" : 'the')
                             else ...[
                               Text(
-                                sections.stillBuilding.isEmpty
-                                    ? 'We suggest starting with the 3 '
-                                          'domains below.'
-                                    : 'We suggest starting with the 3 '
-                                          'domains below. To change one, drag '
-                                          'a domain from Still building onto '
-                                          'it.',
+                                'We suggest starting with the '
+                                '${sections.focus.length} domains below.'
+                                '${sections.stillBuilding.isEmpty ? '' : ' To '
+                                    'change one, drag a domain from Still '
+                                    'building onto it.'}',
                                 style: AppTypography.typeBody.copyWith(
                                   color: scheme.textSecondary,
                                 ),
@@ -152,7 +150,7 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
                                 title: 'Domains to focus on',
                                 trailing: _hoverSlot != null
                                     ? 'Release to swap'
-                                    : '${sections.focus.length} of 3',
+                                    : '${sections.focus.length} of ${sections.focus.length}',
                               ),
                               const SizedBox(height: AppSpacing.space2),
                               _FocusCard(
