@@ -29,7 +29,8 @@ class StartedAssessment {
   });
 
   factory StartedAssessment.fromRow(Map<String, dynamic> row) {
-    if (row['status'] != 'in_progress') {
+    // A submitted one comes back only to finish scoring it (FT-030).
+    if (row['status'] != 'in_progress' && row['status'] != 'submitted') {
       throw const FormatException('Start returned a closed assessment');
     }
     return StartedAssessment(
@@ -69,6 +70,37 @@ class SubmittedAssessment {
       );
 }
 
+/// One domain's result from score_assessment (FT-030), worked out on the
+/// server from the submitted answers and the check-in's scoring version.
+class DomainResult {
+  final String domainCode;
+  final double rawScore;
+  final double maxScore;
+  final double percentage;
+
+  /// Emerging, Building or Consistent.
+  final String displayLevel;
+  final String explanation;
+
+  const DomainResult({
+    required this.domainCode,
+    required this.rawScore,
+    required this.maxScore,
+    required this.percentage,
+    required this.displayLevel,
+    required this.explanation,
+  });
+
+  factory DomainResult.fromRow(Map<String, dynamic> row) => DomainResult(
+        domainCode: row['domain_code'] as String,
+        rawScore: (row['raw_score'] as num).toDouble(),
+        maxScore: (row['max_score'] as num).toDouble(),
+        percentage: (row['percentage'] as num).toDouble(),
+        displayLevel: row['display_level'] as String,
+        explanation: row['explanation'] as String,
+      );
+}
+
 abstract class AssessmentRepository {
   /// Creates the child's check-in, or returns the one already in progress.
   Future<StartedAssessment> start(String childId);
@@ -93,6 +125,10 @@ abstract class AssessmentRepository {
     required String scoringVersionId,
     required Map<String, int> answers,
   });
+
+  /// Scores a submitted check-in on the server (FT-030), or returns its
+  /// stored results if it's already scored. Weakest domain first.
+  Future<List<DomainResult>> score(String assessmentId);
 }
 
 /// supabase/migrations/20261211000000_start_assessment.sql
@@ -159,6 +195,19 @@ class SupabaseAssessmentRepository implements AssessmentRepository {
     return SubmittedAssessment.fromRow(
       Map<String, dynamic>.from(list.first as Map),
     );
+  }
+
+  /// supabase/migrations/20261215000000_score_assessment.sql
+  @override
+  Future<List<DomainResult>> score(String assessmentId) async {
+    final rows = await SupabaseService.client.rpc(
+      'score_assessment',
+      params: {'p_assessment_id': assessmentId},
+    );
+    return [
+      for (final r in rows as List)
+        DomainResult.fromRow(Map<String, dynamic>.from(r as Map)),
+    ];
   }
 }
 

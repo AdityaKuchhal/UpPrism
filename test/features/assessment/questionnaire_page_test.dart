@@ -66,6 +66,14 @@ class _FakeAssessments implements AssessmentRepository {
       submittedAt: DateTime(2026),
     );
   }
+
+  final scored = <String>[];
+
+  @override
+  Future<List<DomainResult>> score(String assessmentId) async {
+    scored.add(assessmentId);
+    return [];
+  }
 }
 
 class _FakeBank implements QuestionBankRepository {
@@ -438,6 +446,8 @@ void main() {
       expect(assessments.submitted,
           ['draft-1 v2 scoring-v1 id-fm1=2,id-fm2=1']);
       await tester.pumpAndSettle();
+      // Scored before leaving, so the guard lets the parent through.
+      expect(assessments.scored, ['draft-1']);
     });
 
     testWidgets('a refused submit keeps the parent here to try again',

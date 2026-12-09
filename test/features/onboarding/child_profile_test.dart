@@ -78,6 +78,10 @@ class _FakeAssessments implements AssessmentRepository {
     required String scoringVersionId,
     required Map<String, int> answers,
   }) => throw UnimplementedError();
+
+  @override
+  Future<List<DomainResult>> score(String assessmentId) =>
+      throw UnimplementedError();
 }
 
 class _Host {

@@ -5,8 +5,6 @@ import '../../domain/models/comm_slot_state.dart';
 import '../../domain/models/question_model.dart';
 import '../../domain/repositories/question_repository.dart';
 import '../../data/repositories/question_repository_impl.dart';
-import '../../../../core/router/route_guards.dart';
-import '../../../../core/services/supabase_service.dart';
 
 part 'questionnaire_provider.g.dart';
 
@@ -74,122 +72,6 @@ class QuestionnaireNotifier extends _$QuestionnaireNotifier {
 
   void syncCommSlots(List<CommSlotState> slots) {
     state = state.copyWith(commSlots: slots);
-  }
-
-  Future<String?> saveAssessment({
-    required List<QuestionModel> regularQuestions,
-    required List<CommSlotState> commSlots,
-  }) async {
-    try {
-      final userId = SupabaseService.currentUser?.id;
-      if (userId == null) throw Exception('User not authenticated');
-
-      // Get child ID from Supabase
-      final childResponse = await SupabaseService.client
-          .from('children')
-          .select('id, age_group')
-          .eq('parent_id', userId)
-          .single();
-
-      final childId = childResponse['id'] as String;
-      final ageGroup = childResponse['age_group'] as String;
-
-      final now = DateTime.now().toUtc().toIso8601String();
-
-      // STEP 1 — Create assessment record
-      final assessmentResponse = await SupabaseService.client
-          .from('assessments')
-          .insert({
-            'child_id': childId,
-            'parent_id': userId,
-            'age_group': ageGroup,
-            'completed_at': now,
-            'created_at': now,
-          })
-          .select()
-          .single();
-
-      final assessmentId = assessmentResponse['id'] as String;
-
-      // STEP 2 — Save individual question responses
-      final responseRows = <Map<String, dynamic>>[];
-
-      // Regular questions
-      for (final q in regularQuestions) {
-        final score = state.responses[q.id] ?? 0;
-        responseRows.add({
-          'assessment_id': assessmentId,
-          'question_id': q.id,
-          'domain': q.domain,
-          'score': score,
-          'created_at': now,
-        });
-      }
-
-      // Communication domain slots — iterate chain+scores directly
-      // to save one row per answered level with the actual question ID
-      for (final slot in commSlots) {
-        for (int level = 0; level < slot.chain.length; level++) {
-          final score = slot.scores[level];
-          if (score != null) {
-            responseRows.add({
-              'assessment_id': assessmentId,
-              'question_id': slot.chain[level].id,
-              'domain': 'Communication',
-              'score': score,
-              'created_at': now,
-            });
-          }
-        }
-      }
-
-      await SupabaseService.client
-          .from('assessment_responses')
-          .insert(responseRows);
-
-      // STEP 3 — Save domain results
-      final domainResultRows = <Map<String, dynamic>>[];
-
-      for (final domain in state.domainScores.keys) {
-        final rawScore = state.domainScores[domain] ?? 0;
-        final maxScore = domain == 'Communication'
-            ? commSlots.length * 2
-            : regularQuestions
-                    .where((q) => q.domain == domain)
-                    .length *
-                2;
-        final percentage = state.domainPercentages[domain] ?? 0.0;
-        final level = state.domainLevel(domain);
-
-        domainResultRows.add({
-          'assessment_id': assessmentId,
-          'domain': domain,
-          'raw_score': rawScore,
-          'max_score': maxScore,
-          'percentage': percentage,
-          'level': level,
-          'created_at': now,
-        });
-      }
-
-      await SupabaseService.client
-          .from('domain_results')
-          .insert(domainResultRows);
-
-      // STEP 4 — Store assessmentId in state for downstream use
-      state = state.copyWith(assessmentId: assessmentId);
-
-      // See route_guards.dart's OnboardingCompleteCache doc comment: not a
-      // fix for today's flow (this user can't have been cached "complete"
-      // if AssessmentStepCheck was still failing them into this screen),
-      // but keeps a future retake/re-assessment flow correct too.
-      ref.read(onboardingCompleteCacheProvider.notifier).invalidate(userId);
-
-      return assessmentId;
-    } catch (e) {
-      state = state.copyWith(error: e.toString());
-      return null;
-    }
   }
 }
 
