@@ -28,6 +28,13 @@ class FakeAuthGateway implements AuthGateway {
   /// Leave a Google sign-in hanging (to test the in-flight guard).
   Completer<ProviderOutcome>? pendingGoogle;
 
+  int appleCalls = 0;
+  ProviderOutcome appleOutcome = ProviderOutcome.signedIn;
+  AuthFailure? appleFailure;
+
+  /// Leave an Apple sign-in hanging (to test the in-flight guard).
+  Completer<ProviderOutcome>? pendingApple;
+
   /// The one code that verifies; anything else is A-03.
   String goodCode = '123456';
 
@@ -113,6 +120,14 @@ class FakeAuthGateway implements AuthGateway {
   int signOutCalls = 0;
   @override
   Future<void> signOut() async => signOutCalls++;
+
+  @override
+  Future<ProviderOutcome> signInWithApple() async {
+    appleCalls++;
+    if (pendingApple != null) return pendingApple!.future;
+    if (appleFailure != null) throw appleFailure!;
+    return appleOutcome;
+  }
 
   @override
   String? get currentUserId => 'user-1';
