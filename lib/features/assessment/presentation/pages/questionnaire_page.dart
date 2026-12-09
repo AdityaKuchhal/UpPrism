@@ -16,6 +16,7 @@ import '../../data/question_bank.dart';
 import '../../domain/models/comm_slot_state.dart';
 import '../providers/questionnaire_provider.dart';
 import '../widgets/assessment_intro_sheet.dart';
+import '../../data/assessment_repository.dart';
 
 class QuestionnairePage extends ConsumerStatefulWidget {
   const QuestionnairePage({super.key});
@@ -99,7 +100,14 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
     }
     if (!mounted) return;
     final child = ref.read(childNotifierProvider);
-    if (child == null || await AssessmentIntroSeen.get(child.id)) return;
+    if (child == null) return;
+    if (await AssessmentIntroSeen.get(child.id)) {
+      // Start was tapped before: pick up that check-in.
+      if (ref.read(activeAssessmentProvider) == null) {
+        await beginCheckIn(ref, child.id);
+      }
+      return;
+    }
     if (!mounted) return;
     final choice = await showAssessmentIntroSheet(
       context,
@@ -110,6 +118,7 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
     switch (choice) {
       case AssessmentIntroChoice.start:
         await AssessmentIntroSeen.set(child.id);
+        await beginCheckIn(ref, child.id);
       case AssessmentIntroChoice.notNow:
         await ref.read(authGatewayProvider).signOut();
         if (mounted) context.go(AppRoutes.signIn);

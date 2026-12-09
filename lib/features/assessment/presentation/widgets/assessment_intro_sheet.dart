@@ -10,6 +10,7 @@ import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/brand/brand_lockup.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../onboarding/data/child_repository.dart';
+import '../../data/assessment_repository.dart';
 
 enum AssessmentIntroChoice { start, notNow }
 
@@ -24,6 +25,20 @@ class AssessmentIntroSeen {
 
   static Future<void> set(String childId) async =>
       (await SharedPreferences.getInstance()).setBool(_key(childId), true);
+}
+
+/// Starts the child's check-in, or picks up the one in progress (FT-023),
+/// and keeps it in [activeAssessmentProvider]. A failure (offline, no
+/// active bank yet) is logged and doesn't block the questionnaire.
+Future<StartedAssessment?> beginCheckIn(WidgetRef ref, String childId) async {
+  try {
+    final draft = await ref.read(assessmentRepositoryProvider).start(childId);
+    ref.read(activeAssessmentProvider.notifier).state = draft;
+    return draft;
+  } catch (e) {
+    debugPrint('Starting the check-in failed: $e');
+    return null;
+  }
 }
 
 /// "Before you start" (FT-021, V2 deck slide 3, Frontend Spec v3

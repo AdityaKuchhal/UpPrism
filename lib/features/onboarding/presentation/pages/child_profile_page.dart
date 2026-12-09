@@ -156,6 +156,7 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
     switch (choice) {
       case AssessmentIntroChoice.start:
         await AssessmentIntroSeen.set(child.id);
+        await beginCheckIn(ref, child.id);
         if (mounted) context.go(AppRoutes.onboardingAssessment);
       case AssessmentIntroChoice.notNow:
         await ref.read(authGatewayProvider).signOut();
