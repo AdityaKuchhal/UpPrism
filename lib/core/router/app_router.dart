@@ -137,6 +137,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // simpler of the two options GoRouter supports here (see FT-003
       // report for the tradeoff).
       GoRoute(
+        path: AppRoutes.editChild,
+        name: 'edit-child',
+        builder: (context, state) => const ChildProfilePage(editing: true),
+      ),
+      GoRoute(
         path: AppRoutes.activityPattern,
         name: 'activity',
         builder: (context, state) {

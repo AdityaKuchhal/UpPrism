@@ -33,11 +33,15 @@ typedef DatePicker = Future<DateTime?> Function(
 /// nickname, date of birth with a live age confirmation, optional gender,
 /// relationship. Saves through one trusted call that also makes this
 /// parent the owner, then goes on to the check-in.
+///
+/// With [editing] it is the Edit form from the Profile child card
+/// (FT-020): prefilled from the active child, saves changes and goes back.
 class ChildProfilePage extends ConsumerStatefulWidget {
   /// Test seam for the platform date picker.
   final DatePicker? pickDate;
+  final bool editing;
 
-  const ChildProfilePage({super.key, this.pickDate});
+  const ChildProfilePage({super.key, this.pickDate, this.editing = false});
 
   @override
   ConsumerState<ChildProfilePage> createState() => _ChildProfilePageState();
@@ -52,11 +56,28 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
       'We couldn\'t save this yet. Check your connection and try again.';
 
   // One id per form: a second tap or a retry creates nothing new (C-05).
-  final _childId = const Uuid().v4();
+  late final String _childId;
   final _name = TextEditingController();
   DateTime? _dob;
   ChildGender? _gender;
   CaregiverRelationship? _relationship;
+
+  /// The child being edited; null when creating.
+  ChildModel? _original;
+
+  @override
+  void initState() {
+    super.initState();
+    final child = widget.editing ? ref.read(childNotifierProvider) : null;
+    _original = child;
+    _childId = child?.id ?? const Uuid().v4();
+    if (child != null) {
+      _name.text = child.name;
+      _dob = child.dateOfBirth;
+      _gender = ChildGender.fromValue(child.gender);
+      _relationship = CaregiverRelationship.fromValue(child.relationship);
+    }
+  }
 
   bool _submitted = false;
   bool _saving = false;
@@ -114,6 +135,10 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
   /// Consent is already saved, so there is no earlier step to return to:
   /// Back leaves onboarding the same way "Not now" does on consent.
   Future<void> _back() async {
+    if (widget.editing) {
+      context.canPop() ? context.pop() : context.go(AppRoutes.profile);
+      return;
+    }
     await ref.read(authGatewayProvider).signOut();
     if (mounted) context.go(AppRoutes.signIn);
   }
@@ -138,6 +163,31 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
     );
 
     setState(() => _saving = true);
+    final original = _original;
+    if (original != null) {
+      try {
+        await ref.read(childRepositoryProvider).update(child);
+        ref.read(childNotifierProvider.notifier).setChild(
+              original.copyWith(
+                name: child.preferredName,
+                dateOfBirth: child.dateOfBirth,
+                gender: child.gender?.value ?? '',
+                ageGroup: _age!.legacyAgeGroup,
+                relationship: child.relationship.value,
+                updatedAt: DateTime.now(),
+              ),
+            );
+        if (mounted) {
+          context.canPop() ? context.pop() : context.go(AppRoutes.profile);
+        }
+      } catch (e) {
+        debugPrint('Saving child edits failed: ${e.runtimeType}');
+        if (mounted) setState(() => _error = _saveFailed);
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+      return;
+    }
     try {
       final id = await ref.read(childRepositoryProvider).create(child);
       final now = DateTime.now();
@@ -148,9 +198,9 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
               parentId: userId,
               name: child.preferredName,
               dateOfBirth: child.dateOfBirth,
-              gender: _gender?.label ?? '',
+              gender: _gender?.value ?? '',
               ageGroup: age.legacyAgeGroup,
-              relationship: _relationship!.label,
+              relationship: _relationship!.value,
               createdAt: now,
               updatedAt: now,
             ),
@@ -213,7 +263,9 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
                                 Semantics(
                                   header: true,
                                   child: Text(
-                                    'About your child',
+                                    widget.editing
+                                        ? 'Edit details'
+                                        : 'About your child',
                                     style: AppTypography.typeTitle.copyWith(
                                       color: scheme.textPrimary,
                                     ),
@@ -221,7 +273,9 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'So the questions match their age.',
+                                  widget.editing
+                                      ? 'Past check-ins stay as they were.'
+                                      : 'So the questions match their age.',
                                   style: AppTypography.typeBody.copyWith(
                                     color: scheme.textSecondary,
                                   ),
@@ -319,8 +373,10 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
                   AppSpacing.space4,
                 ),
                 child: AppButton.primary(
-                  label: 'Continue',
-                  trailingIcon: Icons.arrow_forward_rounded,
+                  label: widget.editing ? 'Save changes' : 'Continue',
+                  trailingIcon: widget.editing
+                      ? null
+                      : Icons.arrow_forward_rounded,
                   isLoading: _saving,
                   onPressed: _saving ? null : _continue,
                 ),

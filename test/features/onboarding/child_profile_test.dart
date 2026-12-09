@@ -10,6 +10,7 @@ import 'package:upprism/core/monitoring/analytics_service.dart';
 import 'package:upprism/core/router/app_routes.dart';
 import 'package:upprism/features/auth/data/auth_gateway.dart';
 import 'package:upprism/features/onboarding/data/child_repository.dart';
+import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/pages/child_profile_page.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
 
@@ -31,6 +32,14 @@ class _FakeChildren implements ChildRepository {
   @override
   Future<AssessmentEligibility> eligibility(String childId) =>
       throw UnimplementedError();
+
+  final List<NewChild> updated = [];
+
+  @override
+  Future<void> update(NewChild child) async {
+    updated.add(child);
+    if (fail) throw Exception('timeout');
+  }
 }
 
 class _Host {
@@ -39,13 +48,29 @@ class _Host {
   DateTime? nextDob;
   late final ProviderContainer container;
 
+  /// Set to open the Edit form for this child instead of the create form.
+  ChildModel? editing;
+
   Widget build() {
     final router = GoRouter(
-      initialLocation: AppRoutes.onboardingChildProfile,
+      initialLocation: editing == null
+          ? AppRoutes.onboardingChildProfile
+          : AppRoutes.editChild,
       routes: [
         GoRoute(
           path: AppRoutes.onboardingChildProfile,
           builder: (_, _) => ChildProfilePage(pickDate: (_, _) async => nextDob),
+        ),
+        GoRoute(
+          path: AppRoutes.editChild,
+          builder: (_, _) => ChildProfilePage(
+            editing: true,
+            pickDate: (_, _) async => nextDob,
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.profile,
+          builder: (_, _) => const Text('PROFILE'),
         ),
         GoRoute(
           path: AppRoutes.onboardingAssessment,
@@ -65,6 +90,9 @@ class _Host {
         analyticsServiceProvider.overrideWithValue(AnalyticsService()),
       ],
     );
+    if (editing != null) {
+      container.read(childNotifierProvider.notifier).setChild(editing!);
+    }
     return UncontrolledProviderScope(
       container: container,
       child: MaterialApp.router(routerConfig: router),
@@ -278,6 +306,128 @@ void main() {
       expect(host.gateway.signOutCalls, 1);
       expect(host.children.created, isEmpty);
       expect(find.text('SIGN IN'), findsOneWidget);
+    });
+  });
+
+  group('edit child profile', () {
+    ChildModel maya({String relationship = 'mother'}) {
+      final dob = _yearsMonthsAgo(2, 4);
+      return ChildModel(
+        id: 'child-1',
+        parentId: 'user-1',
+        name: 'Maya',
+        dateOfBirth: dob,
+        gender: 'girl',
+        ageGroup: '2-3',
+        relationship: relationship,
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+      );
+    }
+
+    testWidgets('opens prefilled with Save changes', (tester) async {
+      final host = _Host()..editing = maya();
+      await tester.pumpWidget(host.build());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit details'), findsOneWidget);
+      expect(find.text('Maya'), findsOneWidget);
+      expect(find.text('Save changes'), findsOneWidget);
+      expect(find.text('Continue'), findsNothing);
+      expect(
+        find.text(
+          'Maya is 2 years, 4 months. Her questions will match this age.',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('saves the same child and updates it everywhere', (
+      tester,
+    ) async {
+      final host = _Host()..editing = maya();
+      await tester.pumpWidget(host.build());
+      await tester.pumpAndSettle();
+
+      await _fill(tester, host, name: 'Mia', dob: _yearsMonthsAgo(3, 1),
+          relationship: 'Guardian');
+      await _tap(tester, find.text('Save changes'));
+
+      final saved = host.children.updated.single;
+      expect(saved.id, 'child-1');
+      expect(saved.preferredName, 'Mia');
+      expect(saved.gender, ChildGender.girl);
+      expect(saved.relationship, CaregiverRelationship.guardian);
+      expect(host.children.created, isEmpty);
+
+      final active = host.container.read(childNotifierProvider)!;
+      expect((active.id, active.name, active.relationship),
+          ('child-1', 'Mia', 'guardian'));
+      expect(active.dateOfBirth, saved.dateOfBirth);
+      expect(find.text('PROFILE'), findsOneWidget);
+    });
+
+    testWidgets('an unsupported date of birth is not saved', (tester) async {
+      final host = _Host()..editing = maya();
+      await tester.pumpWidget(host.build());
+      await tester.pumpAndSettle();
+
+      await _fill(tester, host, name: null, dob: _yearsMonthsAgo(6, 1),
+          relationship: null);
+      await _tap(tester, find.text('Save changes'));
+
+      expect(
+        find.text('This version currently supports children ages 1 to 5.'),
+        findsOneWidget,
+      );
+      expect(host.children.updated, isEmpty);
+      expect(host.container.read(childNotifierProvider)!.name, 'Maya');
+    });
+
+    testWidgets('a failed save keeps the edits and the old child', (
+      tester,
+    ) async {
+      final host = _Host()..editing = maya();
+      host.children.fail = true;
+      await tester.pumpWidget(host.build());
+      await tester.pumpAndSettle();
+
+      await _fill(tester, host, name: 'Mia', relationship: null);
+      await _tap(tester, find.text('Save changes'));
+
+      expect(
+        find.text(
+          'We couldn\'t save this yet. Check your connection and try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Mia'), findsOneWidget);
+      expect(host.container.read(childNotifierProvider)!.name, 'Maya');
+    });
+
+    testWidgets('a legacy relationship must be chosen again', (tester) async {
+      final host = _Host()..editing = maya(relationship: 'parent');
+      await tester.pumpWidget(host.build());
+      await tester.pumpAndSettle();
+
+      await _tap(tester, find.text('Save changes'));
+      expect(find.text('This field is required.'), findsOneWidget);
+      expect(host.children.updated, isEmpty);
+    });
+
+    testWidgets('Back returns to Profile and stays signed in', (
+      tester,
+    ) async {
+      final host = _Host()..editing = maya();
+      await tester.pumpWidget(host.build());
+      await tester.pumpAndSettle();
+
+      await _tap(tester, find.bySemanticsLabel('Back'));
+
+      expect(host.gateway.signOutCalls, 0);
+      expect(host.children.updated, isEmpty);
+      expect(find.text('PROFILE'), findsOneWidget);
     });
   });
 }

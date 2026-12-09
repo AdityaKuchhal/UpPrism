@@ -62,6 +62,10 @@ enum ChildGender {
     ChildGender.boy => 'boy',
     ChildGender.preferNotToSay => 'prefer_not_to_say',
   };
+
+  /// Null for no answer or anything unknown.
+  static ChildGender? fromValue(String? value) =>
+      values.where((g) => g.value == value).firstOrNull;
 }
 
 /// Stored values for the relationship chips (child_caregivers.relationship_type).
@@ -77,6 +81,10 @@ enum CaregiverRelationship {
   const CaregiverRelationship(this.label);
 
   String get value => name;
+
+  /// Null for the legacy 'parent' value, so an edit asks again.
+  static CaregiverRelationship? fromValue(String? value) =>
+      values.where((r) => r.value == value).firstOrNull;
 }
 
 class NewChild {
@@ -129,6 +137,10 @@ abstract class ChildRepository {
 
   /// Age and eligibility worked out by the server on today's date.
   Future<AssessmentEligibility> eligibility(String childId);
+
+  /// Saves edits to an existing child (FT-020). Past check-ins keep the
+  /// age they started with.
+  Future<void> update(NewChild child);
 }
 
 /// supabase/migrations/20261207000000_create_child_profile.sql
@@ -137,21 +149,34 @@ class SupabaseChildRepository implements ChildRepository {
 
   @override
   Future<String> create(NewChild child) async {
-    final dob = child.dateOfBirth;
     final id = await SupabaseService.client.rpc(
       'create_child_profile',
-      params: {
-        'p_child_id': child.id,
-        'p_preferred_name': child.preferredName.trim(),
-        'p_date_of_birth':
-            '${dob.year.toString().padLeft(4, '0')}-'
-            '${dob.month.toString().padLeft(2, '0')}-'
-            '${dob.day.toString().padLeft(2, '0')}',
-        'p_gender': child.gender?.value,
-        'p_relationship': child.relationship.value,
-      },
+      params: _params(child),
     );
     return id as String;
+  }
+
+  /// supabase/migrations/20261209000000_update_child_profile.sql
+  @override
+  Future<void> update(NewChild child) async {
+    await SupabaseService.client.rpc(
+      'update_child_profile',
+      params: _params(child),
+    );
+  }
+
+  static Map<String, dynamic> _params(NewChild child) {
+    final dob = child.dateOfBirth;
+    return {
+      'p_child_id': child.id,
+      'p_preferred_name': child.preferredName.trim(),
+      'p_date_of_birth':
+          '${dob.year.toString().padLeft(4, '0')}-'
+          '${dob.month.toString().padLeft(2, '0')}-'
+          '${dob.day.toString().padLeft(2, '0')}',
+      'p_gender': child.gender?.value,
+      'p_relationship': child.relationship.value,
+    };
   }
 
   /// supabase/migrations/20261208000000_age_eligibility.sql
