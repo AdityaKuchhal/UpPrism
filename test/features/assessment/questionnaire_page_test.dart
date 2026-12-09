@@ -66,6 +66,9 @@ class _FakeAssessments implements AssessmentRepository {
       submittedAt: DateTime(2026),
     );
   }
+
+  @override
+  Future<List<DomainResult>> score(String assessmentId) async => [];
 }
 
 class _FakeBank implements QuestionBankRepository {
