@@ -96,12 +96,17 @@ void main() {
           ['daily_living', 'attention_play', 'social_emotional']);
     });
 
-    test('more than three Emerging all go to focus', () {
+    test('at most three focus areas: extra Emerging is still building', () {
       final s = ResultsSections.suggested([
-        for (final c in _all.take(4)) _r(c, 20),
+        _r('communication', 10),
+        _r('cognitive', 20),
+        _r('sensory', 30),
+        _r('fine_motor', 40),
         for (final c in _all.skip(4)) _r(c, 90),
       ]);
-      expect(s.focus, hasLength(4));
+      expect(_codes(s.focus), ['communication', 'cognitive', 'sensory']);
+      expect(_codes(s.stillBuilding), ['fine_motor']);
+      expect(s.strengths, hasLength(4));
       expect(s.canBuildPlan, isTrue);
     });
 

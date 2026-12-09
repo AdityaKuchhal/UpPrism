@@ -6,12 +6,13 @@ import 'questionnaire_flow.dart';
 ///
 /// Sections follow the stage scoring gave each domain (scoring v2):
 /// Emerging (0-40%) is a focus area, Building (41-70%) is still building
-/// and Consistent (71-100%) is a strength. Focus always holds at least
-/// [minFocus]: with fewer Emerging domains, the weakest of the rest fill
-/// it. A parent can swap a focus area only with a still-building domain,
-/// so the number of focus areas never changes.
+/// and Consistent (71-100%) is a strength. Focus holds exactly [focusSize]:
+/// the weakest Emerging domains, filled up with the next weakest when
+/// fewer than three are Emerging. Emerging domains past the third go to
+/// Still building. A parent can swap a focus area only with a
+/// still-building domain; strengths are locked.
 class ResultsSections {
-  static const minFocus = 3;
+  static const focusSize = 3;
 
   final List<DomainResult> focus;
   final List<DomainResult> stillBuilding;
@@ -21,11 +22,9 @@ class ResultsSections {
 
   factory ResultsSections.suggested(List<DomainResult> results) {
     final sorted = [...results]..sort(_weakestFirst);
-    final focus = [for (final r in sorted) if (r.displayLevel == 'Emerging') r];
-    for (final r in sorted) {
-      if (focus.length >= minFocus) break;
-      if (!focus.contains(r)) focus.add(r);
-    }
+    // Weakest first, so the first three are the weakest Emerging domains,
+    // or all of them plus the closest weakest when fewer than three.
+    final focus = sorted.take(focusSize).toList();
     final rest = [for (final r in sorted) if (!focus.contains(r)) r];
     return ResultsSections._(
       focus,
@@ -34,7 +33,7 @@ class ResultsSections {
     );
   }
 
-  bool get canBuildPlan => focus.length >= minFocus;
+  bool get canBuildPlan => focus.length == focusSize;
 
   /// Puts [domainCode], which must be still building, in focus slot
   /// [slot]; the domain it replaces goes back to Still building. (A
