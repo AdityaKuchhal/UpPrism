@@ -326,4 +326,86 @@ void main() {
       expect(find.text('Question 1 of 2'), findsOneWidget);
     });
   });
+
+  group('Questionnaire complete (FT-028)', () {
+    Future<void> answerAll(WidgetTester tester) async {
+      await tester.tap(find.text('Consistently'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next question'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sometimes'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Finish'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the last answer opens it with each domain counted',
+        (tester) async {
+      await open(tester);
+      await answerAll(tester);
+
+      expect(find.text('Questionnaire complete'), findsOneWidget);
+      expect(
+        find.text('Thank you. You answered all 2 questions about Maya '
+            'across the 1 domain.'),
+        findsOneWidget,
+      );
+      expect(find.text('Fine Motor'), findsOneWidget);
+      expect(find.text('2 of 2'), findsOneWidget);
+      expect(find.textContaining('these answers are locked'), findsOneWidget);
+      expect(find.text("See Maya's results"), findsOneWidget);
+      expect(find.text('Review answers'), findsOneWidget);
+    });
+
+    testWidgets('a domain opens at its first question and leads back',
+        (tester) async {
+      await open(tester);
+      await answerAll(tester);
+
+      await tester.tap(find.text('Fine Motor'));
+      await tester.pumpAndSettle();
+      expect(find.text('Question 1 of 2'), findsOneWidget);
+      await tester.tap(find.text('Not yet'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next question'));
+      await tester.pumpAndSettle();
+      expect(find.text('Question 2 of 2'), findsOneWidget);
+
+      await tester.tap(find.text('Back to summary'));
+      await tester.pumpAndSettle();
+      expect(find.text('Questionnaire complete'), findsOneWidget);
+      expect(assessments.saved.map((s) => '$s'),
+          ['id-fm1=2', 'id-fm2=1', 'id-fm1=0']);
+    });
+
+    testWidgets('changing an answer to Not yet asks the simpler step first',
+        (tester) async {
+      await open(
+        tester,
+        rows: chain,
+        server: {'id-share': 2, 'id-phrases': 2},
+      );
+      expect(find.text('Questionnaire complete'), findsOneWidget);
+      await tester.tap(find.text('Communication'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Not yet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Back to summary'), findsNothing);
+      await tester.tap(find.text('Next question'));
+      await tester.pumpAndSettle();
+      expect(find.text('Does Maya words?'), findsOneWidget);
+      expect(find.text('Communication works a little differently'),
+          findsNothing);
+    });
+
+    testWidgets('opening a finished check-in shows it, not Welcome back',
+        (tester) async {
+      await open(tester, server: {'id-fm1': 2, 'id-fm2': 2});
+      expect(find.textContaining('Welcome back'), findsNothing);
+      expect(find.text('Questionnaire complete'), findsOneWidget);
+      await tester.tap(find.text('Review answers'));
+      await tester.pumpAndSettle();
+      expect(find.text('Question 1 of 2'), findsOneWidget);
+    });
+  });
 }

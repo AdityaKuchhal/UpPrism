@@ -305,4 +305,27 @@ void main() {
       expect(f.nextEntersCommunication, isFalse);
     });
   });
+  group('review (FT-028)', () {
+    test('counts per domain and opens a domain at its first question', () {
+      final f = QuestionnaireFlow(_bank());
+      expect(f.domainCounts.first, (done: 0, total: 5));
+      f
+        ..answer(2)
+        ..next()
+        ..answer(1);
+      expect(f.domainCounts.first, (done: 2, total: 5));
+      expect(f.domainCounts.last.total, 5);
+      expect(f.firstSlotOfDomain(7), 35);
+
+      f
+        ..goToSlot(35)
+        ..answer(0)
+        ..next();
+      expect(f.question.key, 'c1b');
+      f.goToSlot(35, firstStep: true);
+      expect(f.question.key, 'c1a');
+      f.goToSlot(35);
+      expect(f.question.key, 'c1b');
+    });
+  });
 }
