@@ -460,7 +460,7 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
         regularQuestions: regular,
         commSlots: comm,
       );
-      if (mounted) context.go(AppRoutes.onboardingAssessmentAnalyzing);
+      if (mounted) context.go(AppRoutes.onboardingPriorities);
     } catch (e) {
       debugPrint('Finishing the questionnaire failed: $e');
       if (!mounted) return;

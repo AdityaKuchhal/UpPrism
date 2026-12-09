@@ -74,6 +74,8 @@ class _FakeAssessments implements AssessmentRepository {
     scored.add(assessmentId);
     return [];
   }
+  @override
+  Future<AssessmentResults?> latestResults() async => null;
 }
 
 class _FakeBank implements QuestionBankRepository {
