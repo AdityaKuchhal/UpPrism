@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/services/auth_service.dart';
+import '../../data/sign_out_intent.dart';
 import '../../../../core/services/supabase_service.dart';
 
 // ── Auth Status ──────────────────────────────────────────────────────────────
@@ -16,11 +18,17 @@ class AppAuthState {
   final String? error;
   final bool isLoading;
 
+  /// Signed out by Supabase rather than by the parent (revoked or expired
+  /// session): the guard sends them to sign-in with A-07. Cleared by the
+  /// next sign-in or sign-out.
+  final bool sessionExpired;
+
   const AppAuthState({
     this.status = AuthStatus.unknown,
     this.user,
     this.error,
     this.isLoading = false,
+    this.sessionExpired = false,
   });
 
   bool get isAuthenticated => status == AuthStatus.authenticated;
@@ -32,6 +40,7 @@ class AppAuthState {
     User? user,
     String? error,
     bool? isLoading,
+    bool? sessionExpired,
     bool clearError = false,
     bool clearUser = false,
   }) {
@@ -40,6 +49,7 @@ class AppAuthState {
       user: clearUser ? null : (user ?? this.user),
       error: clearError ? null : (error ?? this.error),
       isLoading: isLoading ?? this.isLoading,
+      sessionExpired: sessionExpired ?? this.sessionExpired,
     );
   }
 }
@@ -53,6 +63,10 @@ class AuthNotifier extends StateNotifier<AppAuthState> {
     _init();
   }
 
+  /// Starts from [initial] without touching Supabase.
+  @visibleForTesting
+  AuthNotifier.seeded(super.initial);
+
   void _init() {
     final currentUser = AuthService.currentUser;
     if (currentUser != null) {
@@ -61,27 +75,39 @@ class AuthNotifier extends StateNotifier<AppAuthState> {
         user: currentUser,
       );
     } else {
-      state = state.copyWith(status: AuthStatus.unauthenticated);
+      state = state.copyWith(
+        status: AuthStatus.unauthenticated,
+        sessionExpired: SignOutIntent.restoreFailed,
+      );
+      SignOutIntent.restoreFailed = false;
     }
 
-    _authSubscription = SupabaseService.authStateChanges.listen((event) {
-      final user = event.session?.user;
-      if (user != null) {
-        state = state.copyWith(
-          status: AuthStatus.authenticated,
-          user: user,
-          isLoading: false,
-          clearError: true,
-        );
-      } else {
-        state = state.copyWith(
-          status: AuthStatus.unauthenticated,
-          isLoading: false,
-          clearUser: true,
-          clearError: true,
-        );
-      }
-    });
+    _authSubscription = SupabaseService.authStateChanges.listen(onAuthEvent);
+  }
+
+  /// One auth event from Supabase. Public so tests can drive it.
+  void onAuthEvent(AuthState event) {
+    final user = event.session?.user;
+    if (user != null) {
+      state = state.copyWith(
+        status: AuthStatus.authenticated,
+        user: user,
+        isLoading: false,
+        sessionExpired: false,
+        clearError: true,
+      );
+      return;
+    }
+    final asked = event.event == AuthChangeEvent.signedOut
+        ? SignOutIntent.consume()
+        : true;
+    state = state.copyWith(
+      status: AuthStatus.unauthenticated,
+      isLoading: false,
+      sessionExpired: state.isAuthenticated && !asked,
+      clearUser: true,
+      clearError: true,
+    );
   }
 
   Future<void> signUp({

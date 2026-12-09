@@ -16,10 +16,10 @@ dependencies:
   riverpod_annotation: ^2.3.3
   
   # Navigation
-  go_router: ^16.2.1
+  go_router: ^18.1.5
   
   # UI Components
-  cupertino_icons: ^1.0.6
+  cupertino_icons: ^2.0.0
   google_fonts: ^6.1.0
   flutter_svg: ^2.5.1
   lottie: ^3.8.2
@@ -35,10 +35,12 @@ dependencies:
   hive_flutter: ^1.1.0
   
   # Authentication
-  firebase_core: ^4.15.2
-  firebase_auth: ^6.0.2
+  firebase_core: ^5.2.0
+  firebase_auth: ^7.1.0
   google_sign_in: ^7.2.0
   crypto: ^3.0.6
+  app_links: ^7.2.2
+  url_launcher: ^6.3.3
   sign_in_with_apple: ^8.2.0
   
   # Media & Camera
@@ -60,7 +62,7 @@ dependencies:
 
   # Environment & Security
   flutter_dotenv: ^5.1.0
-  flutter_secure_storage: ^9.2.2
+  flutter_secure_storage: ^10.3.4
   
   # Animations
   flutter_animate: ^4.3.0

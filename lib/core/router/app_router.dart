@@ -9,17 +9,20 @@ import '../../features/assessment/presentation/pages/priority_selection_page.dar
 import '../../features/assessment/presentation/pages/questionnaire_page.dart';
 import '../../features/auth/presentation/pages/auth_page.dart';
 import '../../features/auth/presentation/pages/email_verification_page.dart';
+import '../../features/auth/presentation/pages/forgot_password_page.dart';
 import '../../features/auth/presentation/pages/reset_password_page.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
+import '../../features/auth/presentation/providers/password_recovery_provider.dart';
+import '../../features/auth/presentation/providers/user_scope.dart';
 import '../../features/dashboard/presentation/pages/dashboard_page.dart';
 import '../../features/onboarding/presentation/pages/child_profile_page.dart';
+import '../../features/onboarding/presentation/pages/consent_page.dart';
 import '../../features/onboarding/presentation/pages/intro_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/progress/presentation/pages/progress_page.dart';
 import '../../features/search/presentation/pages/search_page.dart';
 import '../../features/splash/presentation/pages/splash_page.dart';
 import '../widgets/feedback/not_found_screen.dart';
-import '../widgets/feedback/placeholder_screen.dart';
 import 'app_routes.dart';
 import 'app_shell.dart';
 import 'route_guards.dart';
@@ -32,6 +35,13 @@ import 'route_guards.dart';
 // for the guard design.
 
 final appRouterProvider = Provider<GoRouter>((ref) {
+  // Registered before _AuthRefreshNotifier so the cache is already cleared
+  // when the router re-runs its redirect after a sign-out.
+  ref.listen(authProvider, (previous, next) {
+    clearOnboardingCacheOnSignOut(ref, next);
+    clearUserScopeOnUserChange(ref, previous, next);
+  });
+
   return GoRouter(
     initialLocation: AppRoutes.splash,
     refreshListenable: _AuthRefreshNotifier(ref),
@@ -60,8 +70,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.signIn,
         name: 'sign-in',
         builder: (context, state) {
-          final email = state.uri.queryParameters['email'];
-          return AuthPage(email: email, initialIsSignUp: false);
+          final params = state.uri.queryParameters;
+          return AuthPage(
+            email: params['email'],
+            initialIsSignUp: false,
+            passwordWasReset: params['reset'] == 'done',
+            sessionExpired: params['session'] == 'expired',
+          );
         },
       ),
       GoRoute(
@@ -78,42 +93,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.forgotPassword,
         name: 'forgot-password',
-        builder: (context, state) => const PlaceholderScreen(
-          title: 'Forgot password',
-          message: "Use 'Forgot password?' on the sign-in screen for now — "
-              'a dedicated screen is coming soon.',
-          safeActionLabel: 'Back to sign in',
-          safeActionRoute: AppRoutes.signIn,
-        ),
+        builder: (context, state) =>
+            ForgotPasswordPage(email: state.uri.queryParameters['email']),
       ),
       GoRoute(
         path: AppRoutes.resetPassword,
         name: 'reset-password',
-        builder: (context, state) {
-          final code = state.uri.queryParameters['code'];
-          return ResetPasswordPage(code: code);
-        },
+        // Reached only through PasswordRecoveryNotifier, which handles the
+        // emailed link itself: the reset code never appears in a route.
+        builder: (context, state) => const ResetPasswordPage(),
       ),
 
       // ── Onboarding group ──────────────────────────────────────────────────
       GoRoute(
         path: AppRoutes.onboardingConsent,
         name: 'onboarding-consent',
-        // STUB: ConsentStepCheck always reports satisfied today (FT-017 owns
-        // the real table), so the guard never actually routes anyone here —
-        // this route exists so FT-017 only has to flip the check, not add a
-        // route. See route_guards.dart's ConsentStepCheck.
-        builder: (context, state) => const PlaceholderScreen(
-          title: 'Consent',
-          message: 'Consent collection is coming soon.',
-          safeActionLabel: 'Continue',
-          safeActionRoute: AppRoutes.onboardingChildProfile,
-        ),
+        builder: (context, state) => const ConsentPage(),
       ),
       GoRoute(
         path: AppRoutes.onboardingChildProfile,
         name: 'onboarding-child-profile',
-        builder: (context, state) => const ChildProfilePageNew(),
+        builder: (context, state) => const ChildProfilePage(),
       ),
       GoRoute(
         path: AppRoutes.onboardingAssessment,
@@ -136,6 +136,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // bottom nav chrome simply isn't part of this screen's tree — the
       // simpler of the two options GoRouter supports here (see FT-003
       // report for the tradeoff).
+      GoRoute(
+        path: AppRoutes.editChild,
+        name: 'edit-child',
+        builder: (context, state) => const ChildProfilePage(editing: true),
+      ),
       GoRoute(
         path: AppRoutes.activityPattern,
         name: 'activity',
@@ -167,8 +172,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ]),
           StatefulShellBranch(routes: [
             GoRoute(
-              path: AppRoutes.search,
-              name: 'search',
+              path: AppRoutes.activities,
+              name: 'activities',
               builder: (context, state) => const SearchPage(),
             ),
           ]),
@@ -201,5 +206,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 class _AuthRefreshNotifier extends ChangeNotifier {
   _AuthRefreshNotifier(Ref ref) {
     ref.listen(authProvider, (_, __) => notifyListeners());
+    ref.listen(passwordRecoveryProvider, (_, __) => notifyListeners());
   }
 }

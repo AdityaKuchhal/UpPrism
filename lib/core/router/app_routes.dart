@@ -9,6 +9,9 @@ class AppRoutes {
   static const welcome = '/welcome';
   static const signUp = '/sign-up';
   static const signIn = '/sign-in';
+
+  /// Sign in with "Your session expired" (A-07) above the form.
+  static const signInSessionExpired = '/sign-in?session=expired';
   static const verifyEmail = '/verify-email';
   static const forgotPassword = '/forgot-password';
   static const resetPassword = '/reset-password';
@@ -49,9 +52,10 @@ class AppRoutes {
 
   // ─── Authenticated + onboarded group ────────────────────────────────────
   static const home = '/home';
-  static const search = '/search';
+  static const activities = '/activities';
   static const progress = '/progress';
   static const profile = '/profile';
+  static const editChild = '/child/edit';
 
   static String activity(String activityId) => '/activity/$activityId';
   static String activityCompletion(String activityId) => '/activity/$activityId/completion';

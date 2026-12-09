@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/app_routes.dart';
+import '../../../../core/services/navigation_service.dart';
 import '../../../../core/theme/app_motion.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -38,12 +40,21 @@ class _SplashPageState extends ConsumerState<SplashPage>
 
   Future<void> _navigateWhenReady() async {
     final introSeen = IntroSeenStore.isSeen();
+    // A restored session needs its child too (name, age, theme), the same
+    // as after signing in. Loads during the splash, so no extra wait.
+    final child = NavigationService.loadActiveChildIfAny(ref);
     await Future<void>.delayed(SplashPage.duration);
     final seen = await introSeen;
+    await child;
     if (!mounted) return;
-    final isAuthenticated = ref.read(authProvider).isAuthenticated;
+    final auth = ref.read(authProvider);
     context.go(
-      splashDestination(isAuthenticated: isAuthenticated, introSeen: seen),
+      auth.sessionExpired
+          ? AppRoutes.signInSessionExpired
+          : splashDestination(
+              isAuthenticated: auth.isAuthenticated,
+              introSeen: seen,
+            ),
     );
   }
 

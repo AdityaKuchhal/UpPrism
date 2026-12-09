@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:upprism/core/network/api_auth_gateway.dart';
 import 'package:upprism/core/network/api_result.dart';
 import 'package:upprism/core/network/app_api_client.dart';
+import 'package:upprism/features/auth/domain/auth_failure.dart';
+import 'package:upprism/core/network/error_catalogue.dart';
 import 'package:upprism/core/network/app_error.dart';
 import 'package:upprism/core/network/http_transport.dart';
 
@@ -502,7 +504,72 @@ void main() {
       },
     );
   });
+
+  group('7. Documented error codes (FT-071)', () {
+    Future<AppError> failWith(int status, String code, String userMessage) async {
+      transport.defaultResponse = RawHttpResponse(
+        statusCode: status,
+        body: _errorBody(code, userMessage),
+      );
+      final result = await client.get('/x', parse: (j) => j);
+      return (result as ApiFailure).error;
+    }
+
+    test('each prefix maps to its typed error with the catalogue message', () async {
+      final cases = <String, Matcher>{
+        'A-03': isA<AuthApiError>(),
+        'C-06': isA<ChildApiError>(),
+        'Q-04': isA<AssessmentApiError>(),
+        'R-05': isA<RecommendationApiError>(),
+        'P-02': isA<ProgressApiError>(),
+        'G-05': isA<ConflictError>(),
+      };
+      for (final MapEntry(key: code, value: type) in cases.entries) {
+        final error = await failWith(400, code, 'raw: relation "x" does not exist');
+        expect(error, type, reason: code);
+        expect(error.code, code);
+        expect(error.message, ErrorCatalogue.lookup(code)!.message);
+        expect(error.message, isNot(contains('relation')));
+        expect(error.requestId, 'srv-req-1');
+      }
+    });
+
+    test('A-03 from the API shows the code screen inline message', () async {
+      final error = await failWith(400, 'A-03', 'otp_expired');
+      final failure = AuthFailure.fromCode(error.code!);
+      expect(failure, same(AuthFailure.wrongOrExpiredCode));
+      expect(failure.field, AuthField.code);
+      expect(error.message, failure.message);
+    });
+
+    test('a G code is the same typed error as its status', () async {
+      expect(await failWith(400, 'G-03', 'x'), isA<ForbiddenError>());
+      expect(await failWith(500, 'G-08', 'x'), isA<OfflineError>());
+      transport.defaultResponse = RawHttpResponse(
+        statusCode: 429,
+        headers: const {'retry-after': '30'},
+        body: _errorBody('G-06', 'slow down'),
+      );
+      final result = await client.get('/x', parse: (j) => j);
+      final error = (result as ApiFailure).error as RateLimitedError;
+      expect(error.retryAfterSeconds, 30);
+    });
+
+    test('silent codes have no message', () async {
+      final error = await failWith(409, 'P-03', 'duplicate key');
+      expect(error.isSilent, isTrue);
+      expect(error.message, isEmpty);
+    });
+
+    test('an unknown code falls back to the status mapping', () async {
+      final error = await failWith(503, 'DB_DOWN', 'pg: too many connections');
+      expect(error, isA<ServerError>());
+      expect(error.code, 'G-07');
+      expect(error.message, isNot(contains('pg')));
+    });
+  });
 }
+
 
 class _FakeAppApiClient implements AppApiClient {
   bool wasCalled = false;
@@ -570,4 +637,3 @@ class _FakeAppApiClient implements AppApiClient {
     return ApiSuccess(parse({'id': 'fake-1'}));
   }
 }
-

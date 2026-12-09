@@ -51,7 +51,7 @@ void main() {
     expect(AppColors.oceanDark.primary, const Color(0xFF73A9DB));
     expect(AppColors.oceanDark.primaryStrong, const Color(0xFF8BBFF0));
     expect(AppColors.oceanDark.onPrimary, const Color(0xFF0D1822));
-    expect(AppColors.blossomLight.primary, const Color(0xFFA95F86));
+    expect(AppColors.blossomLight.primary, const Color(0xFFA65981));
     expect(AppColors.blossomDark.primary, const Color(0xFFD58FB2));
     expect(AppColors.blossomDark.primaryStrong, const Color(0xFFEAA6C8));
     expect(AppColors.blossomDark.onPrimary, const Color(0xFF1B1218));

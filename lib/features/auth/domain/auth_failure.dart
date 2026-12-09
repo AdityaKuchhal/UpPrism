@@ -43,26 +43,66 @@ class AuthFailure implements Exception {
     'A-09',
     'Too many tries for now. Please wait a few minutes and try again.',
   );
+
+  /// Sign in locked after repeated wrong passwords, or Supabase's own
+  /// limiter said no. Shown with a countdown.
+  static const tooManySignInAttempts = AuthFailure(
+    'A-09',
+    'Too many attempts. Please wait a little and try again.',
+  );
   static const tooManyEmails = AuthFailure(
     'A-09',
     'We’ve sent a few emails already. Please wait a moment before asking '
         'for another.',
   );
 
+  /// The reset link was used already, expired, was opened on a different
+  /// device from the one that asked for it, or is just wrong.
+  static const sessionExpired = AuthFailure(
+    'A-07',
+    'Your session expired. Please sign in again.',
+  );
+  static const resetLinkExpired = AuthFailure(
+    'A-08',
+    'This reset link has expired. Request a new one.',
+  );
+  static const samePassword = AuthFailure(
+    'C-01',
+    'Choose a password you haven’t used for this account before.',
+    field: AuthField.password,
+  );
+
   /// Google (or later Apple) said no, or its token didn't check out with
   /// Supabase. Cancelling is not a failure: that returns quietly (A-05).
+  static const cancelled = AuthFailure('A-05', 'Sign-in was cancelled.');
   static const providerFailed = AuthFailure(
     'A-06',
     'We couldn’t sign you in right now. Please try again.',
   );
   static const network = AuthFailure(
-    'G-01',
+    'G-08',
     'We couldn’t connect. Check your internet connection and try again.',
   );
   static const unknown = AuthFailure(
     'G-00',
     'Something went wrong. Please try again.',
   );
+
+  /// The inline failure for an A-xx code the API sent (FT-071), so it
+  /// shows exactly where and how the same Supabase failure would. Unknown
+  /// codes give [unknown].
+  static AuthFailure fromCode(String code) => switch (code) {
+        'A-01' => wrongCredentials,
+        'A-02' => emailNotVerified,
+        'A-03' => wrongOrExpiredCode,
+        'A-04' => accountMayExist,
+        'A-05' => cancelled,
+        'A-06' => providerFailed,
+        'A-07' => sessionExpired,
+        'A-08' => resetLinkExpired,
+        'A-09' => tooManySignInAttempts,
+        _ => unknown,
+      };
 
   /// Maps a Supabase Auth error to the failure the parent should see.
   /// Never passes the provider's raw message through.
@@ -89,6 +129,10 @@ class AuthFailure implements Exception {
         code == 'email_exists' ||
         msg.contains('already registered')) {
       return accountMayExist;
+    }
+    if (code == 'same_password' ||
+        msg.contains('different from the old password')) {
+      return samePassword;
     }
     if (code == 'weak_password' || msg.contains('password should be')) {
       return const AuthFailure(

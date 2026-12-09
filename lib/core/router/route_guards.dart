@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/presentation/providers/auth_provider.dart';
+import '../../features/auth/presentation/providers/password_recovery_provider.dart';
+import '../../features/onboarding/data/consent_repository.dart';
 import '../services/supabase_service.dart';
 import 'app_routes.dart';
 
@@ -46,10 +48,16 @@ class ConsentStepCheck extends OnboardingStepCheck {
 
   @override
   Future<bool> isSatisfied(Ref ref, String userId) async {
-    // TODO(FT-017): query consents table once it exists; currently a
-    // no-op pass-through so existing users aren't blocked on a table that
-    // doesn't exist.
-    return true;
+    // Every required acknowledgement, for the current wording. A new
+    // ConsentDocument.version sends everyone back here once.
+    try {
+      final accepted =
+          await ref.read(consentRepositoryProvider).acceptedTypes(userId);
+      return accepted.containsAll(ConsentDocument.required);
+    } catch (_) {
+      // Fail closed, like the other steps.
+      return false;
+    }
   }
 }
 
@@ -64,10 +72,13 @@ class ChildProfileStepCheck extends OnboardingStepCheck {
     try {
       // Direct Supabase read (RLS-scoped to this user), per the
       // reads-go-direct architecture rule — no backend endpoint for this.
+      // FT-018: a child exists for this parent once they hold an active
+      // caregiver row; create_child_profile writes both together.
       final response = await SupabaseService.client
-          .from('children')
-          .select('id')
-          .eq('parent_id', userId)
+          .from('child_caregivers')
+          .select('child_id')
+          .eq('user_id', userId)
+          .eq('is_active', true)
           .limit(1)
           .maybeSingle();
       return response != null;
@@ -128,8 +139,28 @@ class PrioritiesStepCheck extends OnboardingStepCheck {
 
   @override
   Future<bool> isSatisfied(Ref ref, String userId) async {
-    // TODO(FT-034): query priorities table once it exists.
-    return true;
+    // FT-070: Home and the tabs stay locked until three focus areas are
+    // chosen. Saving them is FT-034; until then nobody passes this step,
+    // which is the intended lock.
+    try {
+      final link = await SupabaseService.client
+          .from('child_caregivers')
+          .select('child_id')
+          .eq('user_id', userId)
+          .eq('is_active', true)
+          .limit(1)
+          .maybeSingle();
+      if (link == null) return false;
+      final rows = await SupabaseService.client
+          .from('child_priorities')
+          .select('id')
+          .eq('child_id', link['child_id'] as String)
+          .eq('is_active', true);
+      // One active row per rank (1-3).
+      return rows.length >= 3;
+    } catch (_) {
+      return false;
+    }
   }
 }
 
@@ -186,8 +217,8 @@ class OnboardingCompleteCache extends Notifier<Set<String>> {
   }
 
   /// Called wherever onboarding status could actually change for a user:
-  /// sign-out (see evaluateRedirectFor's unauthenticated branch, which
-  /// clears the whole cache), a child being created
+  /// sign-out (see [clearOnboardingCacheOnSignOut], which clears the whole
+  /// cache), a child being created
   /// (child_profile_page.dart), or an assessment being completed
   /// (questionnaire_provider.dart). In the current flows these mostly fire
   /// for a user who wasn't cached as complete yet anyway — you can't have
@@ -201,7 +232,22 @@ class OnboardingCompleteCache extends Notifier<Set<String>> {
     }
   }
 
-  void clear() => state = {};
+  void clear() {
+    if (state.isNotEmpty) state = {};
+  }
+}
+
+/// Sign-out (or a session that just expired): drop any cached "complete"
+/// result so a later sign-in — by this user or another one on the same
+/// device — re-verifies live rather than trusting a stale cache entry.
+///
+/// Called from a `ref.listen(authProvider, ...)` in `appRouterProvider`, not
+/// from [evaluateRedirectFor]: the redirect runs during the Router's build,
+/// where writing a provider throws.
+void clearOnboardingCacheOnSignOut(Ref ref, AppAuthState authState) {
+  if (authState.isUnauthenticated) {
+    ref.read(onboardingCompleteCacheProvider.notifier).clear();
+  }
 }
 
 final onboardingCompleteCacheProvider =
@@ -244,7 +290,13 @@ Future<String?> evaluateRedirect(
   // Test seam — see resolveOnboardingRedirect's `steps` param.
   List<OnboardingStepCheck> steps = onboardingSteps,
 }) {
-  return evaluateRedirectFor(ref.read(authProvider), ref, location, steps: steps);
+  return evaluateRedirectFor(
+    ref.read(authProvider),
+    ref,
+    location,
+    steps: steps,
+    recovery: ref.read(passwordRecoveryProvider),
+  );
 }
 
 /// The actual guard logic, taking [authState] explicitly rather than
@@ -259,7 +311,15 @@ Future<String?> evaluateRedirectFor(
   Ref ref,
   String location, {
   List<OnboardingStepCheck> steps = onboardingSteps,
+  PasswordRecovery recovery = PasswordRecovery.none,
 }) async {
+  // A reset link opened the app (FT-015): stay on /reset-password until
+  // the parent is done there, whatever the session does meanwhile. The
+  // link signs them in, and without this they'd be sent Home instead.
+  if (recovery != PasswordRecovery.none) {
+    return location == AppRoutes.resetPassword ? null : AppRoutes.resetPassword;
+  }
+
   // Deep-link/token-carrying routes: Supabase's own SDK validates the
   // token: this router never trusts a route parameter as identity, and
   // never redirects into or out of these based on session state. See the
@@ -276,13 +336,13 @@ Future<String?> evaluateRedirectFor(
 
   // ── 1. Auth check ────────────────────────────────────────────────────
   if (!isAuthenticated) {
-    // Sign-out (or a session that just expired): drop any cached
-    // "complete" result so a later sign-in — by this user or another one
-    // on the same device — re-verifies live rather than trusting a stale
-    // cache entry.
-    ref.read(onboardingCompleteCacheProvider.notifier).clear();
+    // No provider writes in here: GoRouter runs the redirect while the
+    // Router widget builds, and Riverpod throws on a write during build.
+    // The sign-out cache clear lives in [clearOnboardingCacheOnSignOut].
     if (AppRoutes.signedOutGroup.contains(location)) return null;
-    return AppRoutes.signIn;
+    return authState.sessionExpired
+        ? AppRoutes.signInSessionExpired
+        : AppRoutes.signIn;
   }
 
   // Authenticated from here on.
@@ -316,5 +376,5 @@ Future<String?> evaluateRedirectFor(
     return AppRoutes.home;
   }
 
-  return null; // allow: /home, /search, /progress, /profile, /activity/*, ...
+  return null; // allow: /home, /activities, /progress, /profile, /activity/*, ...
 }

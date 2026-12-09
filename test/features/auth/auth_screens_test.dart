@@ -1,5 +1,6 @@
-// FT-011: Create account, Sign in (A-02 path only) and Verify email;
-// FT-012: Continue with Google on both tabs. All
+// FT-011: Create account, Sign in (A-02 path) and Verify email;
+// FT-012: Continue with Google on both tabs; FT-014: the rest of Sign in.
+// All
 // driven through a fake AuthGateway so no Supabase is involved.
 import 'dart:async';
 
@@ -109,6 +110,28 @@ Future<void> _fillSignUp(
       matching: find.byType(EditableText),
     ),
     confirm ?? password,
+  );
+  await tester.pump();
+}
+
+Future<void> _fillSignIn(
+  WidgetTester tester, {
+  String email = 'sam@example.com',
+  String password = 'goodpass1',
+}) async {
+  await tester.enterText(
+    find.descendant(
+      of: find.byKey(const ValueKey('signin-email')),
+      matching: find.byType(EditableText),
+    ),
+    email,
+  );
+  await tester.enterText(
+    find.descendant(
+      of: find.byKey(const ValueKey('signin-password')),
+      matching: find.byType(EditableText),
+    ),
+    password,
   );
   await tester.pump();
 }
@@ -335,6 +358,165 @@ void main() {
 
       expect(find.text('Email or password is incorrect.'), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('valid credentials sign in and go Home', (tester) async {
+      final host = _Host();
+      await tester.pumpWidget(host.build(AppRoutes.signIn));
+      await tester.pumpAndSettle();
+
+      await _fillSignIn(tester, email: '  sam@example.com ');
+      await _tapPrimary(tester, 'Sign in');
+      await tester.pumpAndSettle();
+
+      expect(host.gateway.signInCalls, 1);
+      expect(host.gateway.lastSignInEmail, 'sam@example.com');
+      expect(host.location, AppRoutes.home);
+      expect(host.analytics.events, contains('signin_completed'));
+    });
+
+    testWidgets('empty or bad fields are caught before sending', (
+      tester,
+    ) async {
+      final host = _Host();
+      await tester.pumpWidget(host.build(AppRoutes.signIn));
+      await tester.pumpAndSettle();
+
+      await _tapPrimary(tester, 'Sign in');
+      await tester.pumpAndSettle();
+      expect(find.text('Please enter your password.'), findsOneWidget);
+
+      await _fillSignIn(tester, email: 'not-an-email');
+      await _tapPrimary(tester, 'Sign in');
+      await tester.pumpAndSettle();
+
+      expect(host.gateway.signInCalls, 0);
+      expect(host.location, AppRoutes.signIn);
+    });
+
+    testWidgets('a second tap while signing in sends nothing else', (
+      tester,
+    ) async {
+      final host = _Host()..gateway.pendingSignIn = Completer<void>();
+      await tester.pumpWidget(host.build(AppRoutes.signIn));
+      await tester.pumpAndSettle();
+
+      await _fillSignIn(tester);
+      await _tapPrimary(tester, 'Sign in');
+      await tester.tap(find.text('Sign in').last, warnIfMissed: false);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(host.gateway.signInCalls, 1);
+
+      host.gateway.pendingSignIn!.complete();
+      await tester.pumpAndSettle();
+      expect(host.location, AppRoutes.home);
+    });
+
+    testWidgets('no connection shows the network message', (tester) async {
+      final host = _Host()..gateway.signInFailure = AuthFailure.network;
+      await tester.pumpWidget(host.build(AppRoutes.signIn));
+      await tester.pumpAndSettle();
+
+      await _fillSignIn(tester);
+      await _tapPrimary(tester, 'Sign in');
+      await tester.pumpAndSettle();
+
+      expect(find.text(AuthFailure.network.message), findsOneWidget);
+      expect(host.location, AppRoutes.signIn);
+    });
+
+    testWidgets('repeated wrong passwords lock Sign in for a while (A-09)', (
+      tester,
+    ) async {
+      final host = _Host()
+        ..gateway.signInFailure = AuthFailure.wrongCredentials;
+      await tester.pumpWidget(host.build(AppRoutes.signIn));
+      await tester.pumpAndSettle();
+      await _fillSignIn(tester);
+
+      for (var i = 0; i < AuthPage.maxSignInMisses; i++) {
+        await _tapPrimary(tester, 'Sign in');
+        await tester.pump();
+      }
+      expect(host.gateway.signInCalls, AuthPage.maxSignInMisses);
+      expect(
+        find.textContaining(AuthFailure.tooManySignInAttempts.message),
+        findsOneWidget,
+      );
+      expect(find.textContaining('(0:30)'), findsOneWidget);
+
+      // Locked: neither the button nor the keyboard's Done sends anything.
+      await _tapPrimary(tester, 'Sign in');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(host.gateway.signInCalls, AuthPage.maxSignInMisses);
+
+      await tester.pump(AuthPage.signInLockDuration);
+      expect(
+        find.textContaining(AuthFailure.tooManySignInAttempts.message),
+        findsNothing,
+      );
+      host.gateway.signInFailure = null;
+      await _tapPrimary(tester, 'Sign in');
+      await tester.pumpAndSettle();
+      expect(host.location, AppRoutes.home);
+    });
+
+    testWidgets('Supabase rate-limiting (429) locks Sign in too', (
+      tester,
+    ) async {
+      final host = _Host()..gateway.signInFailure = AuthFailure.tooManyRequests;
+      await tester.pumpWidget(host.build(AppRoutes.signIn));
+      await tester.pumpAndSettle();
+      await _fillSignIn(tester);
+
+      await _tapPrimary(tester, 'Sign in');
+      await tester.pump();
+      await _tapPrimary(tester, 'Sign in');
+      await tester.pump();
+
+      expect(host.gateway.signInCalls, 1);
+      expect(
+        find.textContaining(AuthFailure.tooManySignInAttempts.message),
+        findsOneWidget,
+      );
+      await tester.pump(AuthPage.signInLockDuration);
+    });
+
+    testWidgets('the eye shows and hides the password', (tester) async {
+      final host = _Host();
+      await tester.pumpWidget(host.build(AppRoutes.signIn));
+      await tester.pumpAndSettle();
+
+      EditableText password() => tester.widget<EditableText>(
+        find.descendant(
+          of: find.byKey(const ValueKey('signin-password')),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(password().obscureText, isTrue);
+      expect(password().autofillHints, [AutofillHints.password]);
+
+      await tester.tap(find.byTooltip('Show password'));
+      await tester.pump();
+      expect(password().obscureText, isFalse);
+
+      await tester.tap(find.byTooltip('Hide password'));
+      await tester.pump();
+      expect(password().obscureText, isTrue);
+    });
+
+    testWidgets('lays out at 200% text without overflow', (tester) async {
+      final host = _Host()
+        ..gateway.signInFailure = AuthFailure.wrongCredentials;
+      await tester.pumpWidget(host.build(AppRoutes.signIn, textScale: 2.0));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await _fillSignIn(tester);
+      await _tapPrimary(tester, 'Sign in');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
     });
   });
 

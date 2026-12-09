@@ -14,6 +14,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:upprism/core/router/app_routes.dart';
 import 'package:upprism/core/router/route_guards.dart';
 import 'package:upprism/features/auth/presentation/providers/auth_provider.dart';
+import 'package:upprism/features/auth/presentation/providers/password_recovery_provider.dart';
 
 User _fakeUser(String id) => User(
       id: id,
@@ -77,7 +78,7 @@ void main() {
     // activity, history or settings routes."
     const guardedRoutes = [
       AppRoutes.home, // dashboard
-      AppRoutes.search,
+      AppRoutes.activities,
       AppRoutes.progress, // "history"-equivalent
       AppRoutes.profile, // "settings"-equivalent
       AppRoutes.onboardingChildProfile, // "child" route
@@ -211,6 +212,54 @@ void main() {
     });
   });
 
+  group('7. A reset link in play pins the parent to /reset-password', () {
+    for (final recovery in [
+      PasswordRecovery.checking,
+      PasswordRecovery.ready,
+      PasswordRecovery.failed,
+    ]) {
+      test('${recovery.name}: signed in by the link, still not sent Home', () async {
+        for (final location in [
+          AppRoutes.splash,
+          AppRoutes.signIn,
+          AppRoutes.forgotPassword,
+          AppRoutes.home,
+          AppRoutes.onboardingChildProfile,
+        ]) {
+          for (final auth in [_unauth, _authed]) {
+            expect(
+              await evaluateRedirectFor(
+                auth,
+                ref,
+                location,
+                steps: [const _NeverSatisfied(AppRoutes.onboardingConsent)],
+                recovery: recovery,
+              ),
+              AppRoutes.resetPassword,
+              reason: location,
+            );
+          }
+        }
+        expect(
+          await evaluateRedirectFor(
+            _authed,
+            ref,
+            AppRoutes.resetPassword,
+            recovery: recovery,
+          ),
+          isNull,
+        );
+      });
+    }
+
+    test('none: back to the normal rules', () async {
+      expect(
+        await evaluateRedirectFor(_unauth, ref, AppRoutes.forgotPassword),
+        isNull,
+      );
+    });
+  });
+
   group('Auth-only routes redirect an already-authenticated user forward', () {
     test('authenticated user hitting /sign-in is routed to their onboarding step', () async {
       final steps = [const _NeverSatisfied(AppRoutes.onboardingConsent)];
@@ -252,7 +301,7 @@ void main() {
       // timeout on either step, the pre-fix behavior would fail closed and
       // bounce the user into onboarding; with caching it must not even
       // attempt the query.
-      final second = await evaluateRedirectFor(_authed, ref, AppRoutes.search, steps: steps);
+      final second = await evaluateRedirectFor(_authed, ref, AppRoutes.activities, steps: steps);
       expect(second, isNull);
       expect(
         callCount,
@@ -271,11 +320,23 @@ void main() {
       await evaluateRedirectFor(_authed, ref, AppRoutes.home, steps: steps);
       expect(callCount, 1);
 
-      await evaluateRedirectFor(_authed, ref, AppRoutes.search, steps: steps);
+      await evaluateRedirectFor(_authed, ref, AppRoutes.activities, steps: steps);
       expect(
         callCount,
         2,
         reason: 'an incomplete user must never be short-circuited by the cache',
+      );
+    });
+
+    test('a signed-in auth change leaves the cache alone', () async {
+      final steps = [const _AlwaysSatisfied(AppRoutes.onboardingConsent)];
+      await evaluateRedirectFor(_authed, ref, AppRoutes.home, steps: steps);
+
+      clearOnboardingCacheOnSignOut(ref, _authed);
+
+      expect(
+        ref.read(onboardingCompleteCacheProvider.notifier).isComplete('user-1'),
+        isTrue,
       );
     });
 
@@ -287,11 +348,76 @@ void main() {
         isTrue,
       );
 
-      await evaluateRedirectFor(_unauth, ref, AppRoutes.signIn);
+      clearOnboardingCacheOnSignOut(ref, _unauth);
 
       expect(
         ref.read(onboardingCompleteCacheProvider.notifier).isComplete('user-1'),
         isFalse,
+      );
+    });
+  });
+  group('FT-070. First check-in gate and tab shell', () {
+    const tabs = [
+      AppRoutes.home,
+      AppRoutes.activities,
+      AppRoutes.progress,
+      AppRoutes.profile,
+    ];
+
+    test('an unfinished check-in keeps every tab locked', () async {
+      final steps = [
+        const _AlwaysSatisfied(AppRoutes.onboardingConsent),
+        const _AlwaysSatisfied(AppRoutes.onboardingChildProfile),
+        const _NeverSatisfied(AppRoutes.onboardingAssessment),
+        const _NeverSatisfied(AppRoutes.onboardingPriorities),
+      ];
+      for (final tab in tabs) {
+        expect(
+          await evaluateRedirectFor(_authed, ref, tab, steps: steps),
+          AppRoutes.onboardingAssessment,
+          reason: tab,
+        );
+      }
+    });
+
+    test('a finished check-in without three focus areas stays locked', () async {
+      final steps = [
+        const _AlwaysSatisfied(AppRoutes.onboardingConsent),
+        const _AlwaysSatisfied(AppRoutes.onboardingChildProfile),
+        const _AlwaysSatisfied(AppRoutes.onboardingAssessment),
+        const _NeverSatisfied(AppRoutes.onboardingPriorities),
+      ];
+      for (final tab in tabs) {
+        expect(
+          await evaluateRedirectFor(_authed, ref, tab, steps: steps),
+          AppRoutes.onboardingPriorities,
+          reason: tab,
+        );
+      }
+    });
+
+    test('once done, all four tabs open and the check-in steps close', () async {
+      final steps = [
+        const _AlwaysSatisfied(AppRoutes.onboardingConsent),
+        const _AlwaysSatisfied(AppRoutes.onboardingChildProfile),
+        const _AlwaysSatisfied(AppRoutes.onboardingAssessment),
+        const _AlwaysSatisfied(AppRoutes.onboardingPriorities),
+      ];
+      for (final tab in tabs) {
+        expect(
+          await evaluateRedirectFor(_authed, ref, tab, steps: steps),
+          isNull,
+          reason: tab,
+        );
+      }
+      expect(
+        await evaluateRedirectFor(
+          _authed,
+          ref,
+          AppRoutes.onboardingAssessment,
+          steps: steps,
+        ),
+        AppRoutes.home,
       );
     });
   });

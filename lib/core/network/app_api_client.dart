@@ -7,6 +7,7 @@ import '../config/app_config.dart';
 import 'api_auth_gateway.dart';
 import 'api_result.dart';
 import 'app_error.dart';
+import 'error_catalogue.dart';
 import 'http_transport.dart';
 
 /// The reusable HTTPS client for the versioned Express API (Frontend Spec
@@ -342,6 +343,18 @@ class DioAppApiClient implements AppApiClient {
     final fieldErrors = errorMap?['fieldErrors'] is Map
         ? Map<String, String>.from(errorMap!['fieldErrors'] as Map)
         : null;
+
+    // A documented code wins over the status: its typed error and the
+    // catalogue's message, never the server's own text (FT-071).
+    final entry = ErrorCatalogue.lookup(errorMap?['code']?.toString());
+    if (entry != null) {
+      return ApiFailure(AppError.fromCatalogue(
+        entry,
+        requestId: requestId,
+        fieldErrors: fieldErrors,
+        retryAfterSeconds: _parseRetryAfter(response.headers['retry-after']),
+      ));
+    }
 
     switch (response.statusCode) {
       case 400:

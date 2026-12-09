@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../core/api/api_client.dart';
+import '../sign_out_intent.dart';
 
 class AuthService {
   AuthService._();
@@ -62,9 +63,14 @@ class AuthService {
     return response;
   }
 
-  // Sign out — clears Supabase session and local token.
+  // Sign out — clears Supabase session and local token. The local session
+  // goes first inside signOut(); the server call after it is best effort,
+  // so being offline doesn't leave the parent signed in.
   static Future<void> signOut() async {
-    await SupabaseService.auth.signOut();
+    SignOutIntent.expect();
+    try {
+      await SupabaseService.auth.signOut();
+    } catch (_) {}
     await ApiClient.clearToken();
   }
 
@@ -73,11 +79,27 @@ class AuthService {
     await SupabaseService.auth.resetPasswordForEmail(email.trim());
   }
 
-  // Refresh token on startup if session exists.
+  // Refresh token on startup if session exists. Offline keeps the stored
+  // session (the SDK retries on its own); a refresh token Supabase rejects
+  // means the session is gone for good, so sign out here and let the
+  // sign-in screen say why.
   static Future<void> refreshSessionIfNeeded() async {
     final session = SupabaseService.auth.currentSession;
     if (session != null && session.isExpired) {
-      await SupabaseService.auth.refreshSession();
+      try {
+        await SupabaseService.auth.refreshSession();
+      } on AuthRetryableFetchException {
+        return;
+      } on AuthException {
+        SignOutIntent.restoreFailed = true;
+        try {
+          await SupabaseService.auth.signOut(scope: SignOutScope.local);
+        } catch (_) {}
+        await ApiClient.clearToken();
+        return;
+      } catch (_) {
+        return;
+      }
     }
     final accessToken = SupabaseService.auth.currentSession?.accessToken;
     if (accessToken != null) {

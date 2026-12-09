@@ -13,6 +13,16 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Password reset link (FT-015). supabase_flutter picks it up itself. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.upprism.app" android:host="reset-password" />
+            </intent-filter>
+            <!-- Links go to supabase_flutter, not GoRouter: the reset code
+                 must never become a route. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
         </activity>
         <meta-data android:name="flutterEmbedding" android:value="2" />
     </application>

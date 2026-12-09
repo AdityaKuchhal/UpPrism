@@ -1,372 +1,548 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../../core/monitoring/analytics_event.dart';
 import '../../../../core/monitoring/analytics_service.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/router/route_guards.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/glass_components.dart';
+import '../../../../core/theme/app_radius.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
-import '../../../../core/services/supabase_service.dart';
-import '../../../../core/widgets/cards/glass_card.dart';
-import '../providers/onboarding_provider.dart';
+import '../../../../core/widgets/buttons/app_button.dart';
+import '../../../../core/widgets/buttons/app_icon_button.dart';
+import '../../../../core/widgets/chips/app_chip.dart';
+import '../../../../core/widgets/inputs/app_text_field.dart';
+import '../../../assessment/presentation/widgets/assessment_intro_sheet.dart';
+import '../../../auth/data/auth_gateway.dart';
+import '../../../auth/presentation/widgets/auth_layout.dart';
+import '../../../auth/presentation/widgets/auth_step_scaffold.dart';
+import '../../data/child_repository.dart';
 import '../../domain/models/child_model.dart';
+import '../providers/onboarding_provider.dart';
 
-class ChildProfilePageNew extends ConsumerStatefulWidget {
-  const ChildProfilePageNew({super.key});
+typedef DatePicker = Future<DateTime?> Function(
+  BuildContext context,
+  DateTime? current,
+);
+
+/// "About your child" (FT-018, Frontend Spec v3 Child profile): name or
+/// nickname, date of birth with a live age confirmation, optional gender,
+/// relationship. Saves through one trusted call that also makes this
+/// parent the owner, then goes on to the check-in.
+///
+/// With [editing] it is the Edit form from the Profile child card
+/// (FT-020): prefilled from the active child, saves changes and goes back.
+class ChildProfilePage extends ConsumerStatefulWidget {
+  /// Test seam for the platform date picker.
+  final DatePicker? pickDate;
+  final bool editing;
+
+  const ChildProfilePage({super.key, this.pickDate, this.editing = false});
 
   @override
-  ConsumerState<ChildProfilePageNew> createState() =>
-      _ChildProfilePageNewState();
+  ConsumerState<ChildProfilePage> createState() => _ChildProfilePageState();
 }
 
-class _ChildProfilePageNewState extends ConsumerState<ChildProfilePageNew>
-    with TickerProviderStateMixin {
-  // ── Form keys & controllers (preserved) ──────────────────────────────────
-  final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _birthTimeController = TextEditingController();
+class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
+  static const _required = 'This field is required.';
+  static const _invalidDob = 'Enter a valid date of birth.';
+  static const _unsupportedAge =
+      'This version currently supports children ages 1 to 5.';
+  static const _saveFailed =
+      'We couldn\'t save this yet. Check your connection and try again.';
 
-  // ── Form state (preserved) ────────────────────────────────────────────────
-  DateTime? _selectedDate;
-  String _selectedGender = 'Boy';    // default: Boy per spec
-  bool _isLoading = false;
-  String _relationship = 'Mother';   // updated to match new options list
+  // One id per form: a second tap or a retry creates nothing new (C-05).
+  late final String _childId;
+  final _name = TextEditingController();
+  DateTime? _dob;
+  ChildGender? _gender;
+  CaregiverRelationship? _relationship;
 
-  // ── Age calculation (preserved) ───────────────────────────────────────────
-  String? _ageGroup;
-  bool _isAgeValid = true;
-
-  // ── Animation controllers (preserved for dispose compatibility) ───────────
-  late AnimationController _backgroundAnimationController;
-  late AnimationController _formAnimationController;
-  late Animation<double> _formAnimation;
-
-  // ── Option lists ──────────────────────────────────────────────────────────
-  final List<String> _relationshipOptions = [
-    'Mother', 'Father', 'Guardian', 'Grandparent', 'Therapist', 'Other',
-  ];
-
-  // ── Form validity ─────────────────────────────────────────────────────────
-  bool get _isFormValid =>
-      _nameController.text.trim().isNotEmpty &&
-      _selectedDate != null &&
-      _isAgeValid;
-
-  // ─────────────────────────────────────────────────────────────────────────
-  // LIFECYCLE
-  // ─────────────────────────────────────────────────────────────────────────
+  /// The child being edited; null when creating.
+  ChildModel? _original;
 
   @override
   void initState() {
     super.initState();
-
-    // Preserved verbatim
-    _backgroundAnimationController = AnimationController(
-      duration: const Duration(seconds: 8),
-      vsync: this,
-    )..repeat(reverse: true);
-
-    _formAnimationController = AnimationController(
-      duration: const Duration(milliseconds: 600),
-      vsync: this,
-    );
-
-    _formAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _formAnimationController,
-        curve: Curves.easeOutCubic,
-      ),
-    );
-
-    // Start entry animation
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _formAnimationController.forward();
-    });
+    final child = widget.editing ? ref.read(childNotifierProvider) : null;
+    _original = child;
+    _childId = child?.id ?? const Uuid().v4();
+    if (child != null) {
+      _name.text = child.name;
+      _dob = child.dateOfBirth;
+      _gender = ChildGender.fromValue(child.gender);
+      _relationship = CaregiverRelationship.fromValue(child.relationship);
+    }
   }
+
+  bool _submitted = false;
+  bool _saving = false;
+  String? _error;
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _birthTimeController.dispose();
-    _backgroundAnimationController.dispose();
-    _formAnimationController.dispose();
+    _name.dispose();
     super.dispose();
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // LOGIC — preserved verbatim
-  // ─────────────────────────────────────────────────────────────────────────
+  ChildAge? get _age => _dob == null ? null : ChildAge.of(_dob!, DateTime.now());
 
-  Future<void> _selectDate() async {
-    final scheme = ref.read(activeColorSchemeProvider);
-    final DateTime? picked = await showDatePicker(
+  String? get _nameError =>
+      _submitted && _name.text.trim().isEmpty ? _required : null;
+
+  String? get _dobError {
+    if (_dob == null) return _submitted ? _required : null;
+    final age = _age;
+    if (age == null) return _invalidDob;
+    if (!age.isSupported) return _unsupportedAge;
+    return null;
+  }
+
+  String? get _relationshipError =>
+      _submitted && _relationship == null ? _required : null;
+
+  bool get _valid =>
+      _name.text.trim().isNotEmpty &&
+      _dob != null &&
+      (_age?.isSupported ?? false) &&
+      _relationship != null;
+
+  Future<void> _chooseDob() async {
+    final picked = await (widget.pickDate ?? _platformPicker)(context, _dob);
+    if (picked != null && mounted) setState(() => _dob = picked);
+  }
+
+  static Future<DateTime?> _platformPicker(
+    BuildContext context,
+    DateTime? current,
+  ) {
+    final now = DateTime.now();
+    return showDatePicker(
       context: context,
-      initialDate: DateTime.now().subtract(const Duration(days: 365 * 2)),
-      firstDate: DateTime.now().subtract(const Duration(days: 365 * 6)),
-      lastDate: DateTime.now(),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme(
-              brightness: scheme.isDark ? Brightness.dark : Brightness.light,
-              primary: scheme.primary,
-              onPrimary: scheme.onPrimary,
-              secondary: scheme.secondary,
-              onSecondary: scheme.onSecondary,
-              surface: scheme.surface,
-              onSurface: scheme.textPrimary,
-              error: AppColors.error,
-              onError: AppColors.white,
-            ),
-          ),
-          child: child!,
-        );
-      },
+      initialDate: current ?? DateTime(now.year - 2, now.month, now.day),
+      // A little past the supported range so an older child gets the
+      // supported-ages message rather than a date they can't pick.
+      firstDate: DateTime(now.year - 8),
+      lastDate: now,
+      helpText: 'Date of birth',
+    );
+  }
+
+  /// Consent is already saved, so there is no earlier step to return to:
+  /// Back leaves onboarding the same way "Not now" does on consent.
+  Future<void> _back() async {
+    if (widget.editing) {
+      context.canPop() ? context.pop() : context.go(AppRoutes.profile);
+      return;
+    }
+    await ref.read(authGatewayProvider).signOut();
+    if (mounted) context.go(AppRoutes.signIn);
+  }
+
+  /// "Before you start" over the saved profile (FT-021). Not now leaves
+  /// the same way Back does; signing in again lands on the check-in.
+  Future<void> _offerIntro(NewChild child) async {
+    final choice = await showAssessmentIntroSheet(
+      context,
+      childName: child.preferredName,
+      gender: child.gender,
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case AssessmentIntroChoice.start:
+        await AssessmentIntroSeen.set(child.id);
+        if (mounted) context.go(AppRoutes.onboardingAssessment);
+      case AssessmentIntroChoice.notNow:
+        await ref.read(authGatewayProvider).signOut();
+        if (mounted) context.go(AppRoutes.signIn);
+      case null:
+        break;
+    }
+  }
+
+  Future<void> _continue() async {
+    if (_saving) return;
+    setState(() {
+      _submitted = true;
+      _error = null;
+    });
+    if (!_valid) return;
+
+    final userId = ref.read(authGatewayProvider).currentUserId;
+    if (userId == null) return;
+
+    final child = NewChild(
+      id: _childId,
+      preferredName: _name.text.trim(),
+      dateOfBirth: _dob!,
+      gender: _gender,
+      relationship: _relationship!,
     );
 
-    if (picked != null && picked != _selectedDate) {
-      setState(() {
-        _selectedDate = picked;
-        _calculateAge();
-      });
-    }
-  }
-
-  void _calculateAge() {
-    if (_selectedDate == null) return;
-
-    final now = DateTime.now();
-    final ageInMonths = ((now.year - _selectedDate!.year) * 12) +
-        (now.month - _selectedDate!.month);
-
-    setState(() {
-      if (ageInMonths >= 12 && ageInMonths < 24) {
-        _ageGroup = '1-2 years';
-        _isAgeValid = true;
-      } else if (ageInMonths >= 24 && ageInMonths < 36) {
-        _ageGroup = '2-3 years';
-        _isAgeValid = true;
-      } else if (ageInMonths >= 36 && ageInMonths < 48) {
-        _ageGroup = '3-4 years';
-        _isAgeValid = true;
-      } else if (ageInMonths >= 48 && ageInMonths < 60) {
-        _ageGroup = '4-5 years';
-        _isAgeValid = true;
-      } else {
-        _ageGroup = null;
-        _isAgeValid = false;
-      }
-    });
-  }
-
-  Future<void> _handleContinue() async {
-    if (!_formKey.currentState!.validate()) return;
-    if (_selectedDate == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Please select your child\'s date of birth'),
-          backgroundColor: AppColors.error,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-        ),
-      );
-      return;
-    }
-
-    if (!_isAgeValid) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-              'We currently only provide services for children aged 1-5 years'),
-          backgroundColor: AppColors.error,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-        ),
-      );
-      return;
-    }
-
-    setState(() => _isLoading = true);
-
-    try {
-      // Use calculated age group (validated non-null by _isAgeValid check above)
-      final ageGroup = (_ageGroup ?? '1-2').replaceAll(' years', '');
-
-      // Read directly from Supabase to avoid race with Riverpod state
-      final parentId = SupabaseService.currentUser?.id ?? '';
-      if (parentId.isEmpty) {
-        throw Exception('Not authenticated. Please sign in again.');
-      }
-
-      // Insert child into Supabase
-      final now = DateTime.now();
-      final response = await SupabaseService.client
-          .from('children')
-          .insert({
-            'parent_id': parentId,
-            'name': _nameController.text.trim(),
-            'date_of_birth': _selectedDate!.toIso8601String(),
-            'gender': _selectedGender,
-            'age_group': ageGroup,
-            'relationship': _relationship,
-            'created_at': now.toIso8601String(),
-            'updated_at': now.toIso8601String(),
-          })
-          .select()
-          .single();
-
-      final child = ChildModel(
-        id: response['id'] as String,
-        parentId: parentId,
-        name: _nameController.text.trim(),
-        dateOfBirth: _selectedDate!,
-        gender: _selectedGender,
-        ageGroup: ageGroup,
-        relationship: _relationship,
-        createdAt: now,
-        updatedAt: now,
-      );
-
-      ref.read(childNotifierProvider.notifier).setChild(child);
-      // See route_guards.dart's OnboardingCompleteCache: defensive, not a
-      // fix for today's flow (this user can't have been cached "complete"
-      // if they just created their first child), but keeps a future
-      // add-another-child flow correct too.
-      ref.read(onboardingCompleteCacheProvider.notifier).invalidate(parentId);
-
-      // Beyond FT-008's literal "auth call sites" scope, but flagged there
-      // as a real, existing screen — the practical activation signal for
-      // this app (see analytics_event.dart's ChildProfileCreated doc
-      // comment for the reasoning/caveat behind this interpretation).
-      ref.read(analyticsServiceProvider).capture(const ChildProfileCreated());
-
-      if (mounted) context.go(AppRoutes.onboardingAssessment);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: ${e.toString()}'),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  // ─────────────────────────────────────────────────────────────────────────
-  // UI HELPERS
-  // ─────────────────────────────────────────────────────────────────────────
-
-  String _formatDate(DateTime date) {
-    const months = [
-      'January', 'February', 'March', 'April',
-      'May', 'June', 'July', 'August',
-      'September', 'October', 'November', 'December',
-    ];
-    return '${months[date.month - 1]} ${date.day}, ${date.year}';
-  }
-
-  void _showRelationshipSheet(BuildContext context, AppColorScheme scheme) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (_) => ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Container(
-            decoration: BoxDecoration(
-              color: scheme.surface.withValues(alpha: 0.96),
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(28)),
-              border: Border(
-                top: BorderSide(color: scheme.glassBorder, width: 1),
+    setState(() => _saving = true);
+    final original = _original;
+    if (original != null) {
+      try {
+        await ref.read(childRepositoryProvider).update(child);
+        ref.read(childNotifierProvider.notifier).setChild(
+              original.copyWith(
+                name: child.preferredName,
+                dateOfBirth: child.dateOfBirth,
+                gender: child.gender?.value ?? '',
+                ageGroup: _age!.legacyAgeGroup,
+                relationship: child.relationship.value,
+                updatedAt: DateTime.now(),
               ),
+            );
+        if (mounted) {
+          context.canPop() ? context.pop() : context.go(AppRoutes.profile);
+        }
+      } catch (e) {
+        debugPrint('Saving child edits failed: ${e.runtimeType}');
+        if (mounted) setState(() => _error = _saveFailed);
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+      return;
+    }
+    var saved = false;
+    try {
+      final id = await ref.read(childRepositoryProvider).create(child);
+      final now = DateTime.now();
+      final age = _age!;
+      ref.read(childNotifierProvider.notifier).setChild(
+            ChildModel(
+              id: id,
+              parentId: userId,
+              name: child.preferredName,
+              dateOfBirth: child.dateOfBirth,
+              gender: _gender?.value ?? '',
+              ageGroup: age.legacyAgeGroup,
+              relationship: _relationship!.value,
+              createdAt: now,
+              updatedAt: now,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Handle bar
-                Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.symmetric(vertical: 14),
-                  decoration: BoxDecoration(
-                    color: scheme.textMuted.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(2),
+          );
+      ref.read(onboardingCompleteCacheProvider.notifier).invalidate(userId);
+      ref.read(analyticsServiceProvider).capture(const ChildProfileCreated());
+      saved = true;
+    } catch (e) {
+      // Ids only in logs; never the child's name or date of birth.
+      debugPrint('Saving child profile failed: ${e.runtimeType}');
+      if (mounted) setState(() => _error = _saveFailed);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+    if (saved && mounted) await _offerIntro(child);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final age = _age;
+    final name = _name.text.trim();
+    final error = AppColors.statusFor(AppColors.error, isDark: scheme.isDark);
+
+    return Scaffold(
+      backgroundColor: scheme.background,
+      body: AuthBackground(
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.space6,
                   ),
-                ),
-                Padding(
-                  padding:
-                      const EdgeInsets.only(left: 24, right: 24, bottom: 6),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'I am the child\'s',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: scheme.textSecondary,
-                      ),
-                    ),
-                  ),
-                ),
-                ..._relationshipOptions.map((option) {
-                  final isSelected = _relationship == option;
-                  return InkWell(
-                    onTap: () {
-                      setState(() => _relationship = option);
-                      Navigator.pop(context);
-                    },
-                    child: Container(
-                      height: 52,
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(
-                            color: scheme.glassBorder,
-                            width: 0.5,
-                          ),
-                        ),
-                      ),
-                      child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: AppSpacing.space2),
+                      Row(
                         children: [
-                          Text(
-                            option,
-                            style: TextStyle(
-                              fontSize: 16,
-                              color: scheme.textPrimary,
-                              fontWeight: isSelected
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
+                          AppIconButton(
+                            icon: Icons.arrow_back_rounded,
+                            semanticLabel: 'Back',
+                            shape: AppIconButtonShape.circular,
+                            background: scheme.surface,
+                            onPressed: _saving ? null : _back,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.space5),
+                      Row(
+                        children: [
+                          _InitialAvatar(name: name),
+                          const SizedBox(width: AppSpacing.space4),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Semantics(
+                                  header: true,
+                                  child: Text(
+                                    widget.editing
+                                        ? 'Edit details'
+                                        : 'About your child',
+                                    style: AppTypography.typeTitle.copyWith(
+                                      color: scheme.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  widget.editing
+                                      ? 'Past check-ins stay as they were.'
+                                      : 'So the questions match their age.',
+                                  style: AppTypography.typeBody.copyWith(
+                                    color: scheme.textSecondary,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          const Spacer(),
-                          if (isSelected)
-                            Icon(
-                              Icons.check_rounded,
-                              color: scheme.primary,
-                              size: 20,
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.space6),
+                      const _FieldLabel('Name or nickname'),
+                      AppTextField(
+                        key: const ValueKey('child-name'),
+                        helperText: 'Only you will see this',
+                        errorText: _nameError,
+                        controller: _name,
+                        textInputAction: TextInputAction.done,
+                        onChanged: (_) => setState(() {}),
+                        enabled: !_saving,
+                      ),
+                      const SizedBox(height: AppSpacing.space4),
+                      const _FieldLabel('Date of birth'),
+                      _DobField(
+                        text: _dob == null
+                            ? null
+                            : DateFormat('d MMMM y').format(_dob!),
+                        hasError: _dobError != null,
+                        onTap: _saving ? null : _chooseDob,
+                      ),
+                      if (_dobError != null)
+                        _InlineError(_dobError!, color: error)
+                      else if (age != null)
+                        _AgeConfirmation(
+                          key: const ValueKey('child-age'),
+                          name: name.isEmpty ? 'Your child' : name,
+                          age: age.label,
+                          possessive: switch (_gender) {
+                            ChildGender.girl => 'Her',
+                            ChildGender.boy => 'His',
+                            _ => 'Their',
+                          },
+                        ),
+                      const SizedBox(height: AppSpacing.space5),
+                      const _FieldLabel('Gender', optional: true),
+                      Wrap(
+                        spacing: AppSpacing.space2,
+                        runSpacing: AppSpacing.space2,
+                        children: [
+                          for (final g in ChildGender.values)
+                            AppFilterChip(
+                              label: g.label,
+                              selected: _gender == g,
+                              onChanged: _saving
+                                  ? null
+                                  : (on) =>
+                                      setState(() => _gender = on ? g : null),
                             ),
                         ],
                       ),
+                      const SizedBox(height: AppSpacing.space5),
+                      _FieldLabel(
+                        'Your relationship to '
+                        '${name.isEmpty ? 'your child' : name}',
+                      ),
+                      Wrap(
+                        spacing: AppSpacing.space2,
+                        runSpacing: AppSpacing.space2,
+                        children: [
+                          for (final r in CaregiverRelationship.values)
+                            AppFilterChip(
+                              label: r.label,
+                              selected: _relationship == r,
+                              onChanged: _saving
+                                  ? null
+                                  : (_) => setState(() => _relationship = r),
+                            ),
+                        ],
+                      ),
+                      if (_relationshipError != null)
+                        _InlineError(_relationshipError!, color: error),
+                      if (_error != null) ...[
+                        const SizedBox(height: AppSpacing.space4),
+                        AuthFormMessage(_error!),
+                      ],
+                      const SizedBox(height: AppSpacing.space6),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.space6,
+                  AppSpacing.space2,
+                  AppSpacing.space6,
+                  AppSpacing.space4,
+                ),
+                child: AppButton.primary(
+                  label: widget.editing ? 'Save changes' : 'Continue',
+                  trailingIcon: widget.editing
+                      ? null
+                      : Icons.arrow_forward_rounded,
+                  isLoading: _saving,
+                  onPressed: _saving ? null : _continue,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InitialAvatar extends ConsumerWidget {
+  final String name;
+  const _InitialAvatar({required this.name});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final initial = name.isEmpty ? null : name.characters.first.toUpperCase();
+    return ExcludeSemantics(
+      child: Container(
+        width: 64,
+        height: 64,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: scheme.primaryTint,
+          border: Border.all(color: scheme.surface, width: 3),
+          boxShadow: [
+            BoxShadow(
+              color: scheme.primary.withValues(alpha: 0.15),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: initial == null
+            ? Icon(Icons.face_outlined, size: 30, color: scheme.primary)
+            // Decorative and a fixed-size circle: keep the letter inside it
+            // at any text size.
+            : Padding(
+                padding: const EdgeInsets.all(AppSpacing.space3),
+                child: FittedBox(
+                  child: Text(
+                    initial,
+                    style:
+                        AppTypography.typeTitle.copyWith(color: scheme.primary),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class _FieldLabel extends ConsumerWidget {
+  final String text;
+  final bool optional;
+  const _FieldLabel(this.text, {this.optional = false});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final style = AppTypography.typeLabel.copyWith(
+      color: scheme.textPrimary,
+      fontWeight: FontWeight.w600,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.space2),
+      child: Text.rich(
+        TextSpan(
+          text: text,
+          style: style,
+          children: [
+            if (optional)
+              TextSpan(
+                text: ' (optional)',
+                style: style.copyWith(
+                  color: scheme.textSecondary,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DobField extends ConsumerWidget {
+  final String? text;
+  final bool hasError;
+  final VoidCallback? onTap;
+
+  const _DobField({required this.text, required this.hasError, this.onTap});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Semantics(
+      button: true,
+      label: 'Date of birth',
+      value: text,
+      child: Material(
+        color: scheme.surface,
+        borderRadius: AppRadius.mdRadius,
+        child: InkWell(
+          key: const ValueKey('child-dob'),
+          borderRadius: AppRadius.mdRadius,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.space4,
+              vertical: AppSpacing.space4,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: AppRadius.mdRadius,
+              border: Border.all(
+                color: hasError
+                    ? AppColors.statusFor(AppColors.error, isDark: scheme.isDark)
+                    : scheme.border,
+                width: hasError ? 2 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    text ?? 'Select date of birth',
+                    style: AppTypography.typeBody.copyWith(
+                      color:
+                          text == null ? scheme.textMuted : scheme.textPrimary,
                     ),
-                  );
-                }),
-                SizedBox(
-                    height: MediaQuery.of(context).padding.bottom + 16),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.space3),
+                Icon(
+                  Icons.calendar_today_outlined,
+                  size: 22,
+                  color: scheme.textSecondary,
+                ),
               ],
             ),
           ),
@@ -374,150 +550,52 @@ class _ChildProfilePageNewState extends ConsumerState<ChildProfilePageNew>
       ),
     );
   }
+}
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // BUILD
-  // ─────────────────────────────────────────────────────────────────────────
+/// "Maya is **2 years, 8 months**. Her questions will match this age."
+class _AgeConfirmation extends ConsumerWidget {
+  final String name;
+  final String age;
+  final String possessive;
+
+  const _AgeConfirmation({
+    super.key,
+    required this.name,
+    required this.age,
+    required this.possessive,
+  });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-
-    return Scaffold(
-      backgroundColor: scheme.background,
-      body: Stack(
+    final style = AppTypography.typeLabel.copyWith(color: scheme.textPrimary);
+    return Container(
+      margin: const EdgeInsets.only(top: AppSpacing.space2),
+      padding: const EdgeInsets.all(AppSpacing.space4),
+      decoration: BoxDecoration(
+        color: scheme.primaryTint,
+        borderRadius: AppRadius.mdRadius,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Animated gradient background ──────────────────────────────────
-          AnimatedBuilder(
-            animation: _backgroundAnimationController,
-            builder: (_, __) {
-              final t = _backgroundAnimationController.value;
-              return Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color.lerp(scheme.background,
-                          scheme.primary.withValues(alpha: 0.12), t)!,
-                      Color.lerp(scheme.primary.withValues(alpha: 0.12),
-                          scheme.accent.withValues(alpha: 0.08), t)!,
-                      Color.lerp(scheme.accent.withValues(alpha: 0.08),
-                          scheme.background, 1 - t)!,
-                      scheme.background,
-                    ],
-                    stops: const [0.0, 0.35, 0.65, 1.0],
-                  ),
-                ),
-              );
-            },
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(Icons.check_rounded, size: 18, color: scheme.primary),
           ),
-
-          // ── Content ───────────────────────────────────────────────────────
-          SafeArea(
-            child: AnimatedBuilder(
-              animation: _formAnimation,
-              builder: (context, child) => Transform.translate(
-                offset: Offset(0, 24 * (1 - _formAnimation.value)),
-                child: Opacity(
-                  opacity: _formAnimation.value.clamp(0.0, 1.0),
-                  child: child,
-                ),
-              ),
-              child: CustomScrollView(
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // ── Header ──────────────────────────────────────
-                            _buildHeader(scheme),
-
-                            const SizedBox(height: 28),
-
-                            // ── Avatar ───────────────────────────────────────
-                            _buildAvatar(scheme),
-
-                            const SizedBox(height: 32),
-
-                            // ── Form card ────────────────────────────────────
-                            GlassCard(
-                              borderRadius: 24,
-                              padding: const EdgeInsets.all(20),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  // Field 1 — Name
-                                  _label('Child\'s Name', scheme),
-                                  const SizedBox(height: 8),
-                                  GlassTextField(
-                                    hint: 'Enter child\'s name',
-                                    controller: _nameController,
-                                    prefixIcon:
-                                        Icons.sentiment_satisfied_alt_outlined,
-                                    onChanged: (_) => setState(() {}),
-                                    validator: (v) {
-                                      if (v == null || v.trim().isEmpty) {
-                                        return 'Please enter your child\'s name';
-                                      }
-                                      return null;
-                                    },
-                                  ),
-
-                                  const SizedBox(height: 22),
-
-                                  // Field 2 — Date of birth
-                                  _label('Date of Birth', scheme),
-                                  const SizedBox(height: 8),
-                                  _buildDobField(scheme),
-                                  if (_ageGroup != null) ...[
-                                    const SizedBox(height: 10),
-                                    _buildAgeChip(scheme),
-                                  ],
-
-                                  const SizedBox(height: 22),
-
-                                  // Field 3 — Gender
-                                  _label('Gender', scheme),
-                                  const SizedBox(height: 10),
-                                  _buildGenderCards(scheme),
-
-                                  const SizedBox(height: 22),
-
-                                  // Field 4 — Relationship
-                                  _label('I am the child\'s', scheme),
-                                  const SizedBox(height: 8),
-                                  _buildRelationshipRow(scheme),
-                                ],
-                              ),
-                            ),
-
-                            const SizedBox(height: 28),
-
-                            // ── Continue button ──────────────────────────────
-                            AnimatedOpacity(
-                              duration: const Duration(milliseconds: 200),
-                              opacity: _isFormValid ? 1.0 : 0.4,
-                              child: IgnorePointer(
-                                ignoring: !_isFormValid || _isLoading,
-                                child: _isLoading
-                                    ? _loadingButton(scheme)
-                                    : GlassButton(
-                                        label: 'Continue',
-                                        onPressed: _handleContinue,
-                                      ),
-                              ),
-                            ),
-
-                            const SizedBox(height: 36),
-                          ],
-                        ),
-                      ),
-                    ),
+          const SizedBox(width: AppSpacing.space3),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                style: style,
+                children: [
+                  TextSpan(text: '$name is '),
+                  TextSpan(
+                    text: age,
+                    style: style.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  TextSpan(
+                    text: '. $possessive questions will match this age.',
                   ),
                 ],
               ),
@@ -527,335 +605,29 @@ class _ChildProfilePageNewState extends ConsumerState<ChildProfilePageNew>
       ),
     );
   }
+}
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // WIDGET BUILDERS
-  // ─────────────────────────────────────────────────────────────────────────
+class _InlineError extends StatelessWidget {
+  final String text;
+  final Color color;
+  const _InlineError(this.text, {required this.color});
 
-  Widget _buildHeader(AppColorScheme scheme) {
+  @override
+  Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 12, bottom: 4),
+      padding: const EdgeInsets.only(top: AppSpacing.space2),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Back → auth
-          GestureDetector(
-            onTap: () => context.go(AppRoutes.signIn),
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: scheme.glassBase,
-                shape: BoxShape.circle,
-                border: Border.all(color: scheme.glassBorder),
-              ),
-              child: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                color: scheme.textSecondary,
-                size: 16,
-              ),
-            ),
-          ),
-          const Spacer(),
-          Text(
-            'Child Profile',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: scheme.textPrimary,
-            ),
-          ),
-          const Spacer(),
-          const SizedBox(width: 36), // balances back button
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAvatar(AppColorScheme scheme) {
-    return Center(
-      child: Column(
-        children: [
-          SizedBox(
-            width: 88,
-            height: 88,
-            child: Stack(
-              children: [
-                // Glass circle with animated primary glow + border
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(44),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 400),
-                      curve: Curves.easeInOut,
-                      width: 88,
-                      height: 88,
-                      decoration: BoxDecoration(
-                        color: scheme.glassBase,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: scheme.primary.withValues(alpha: 0.50),
-                          width: 2.0,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: scheme.primary.withValues(alpha: 0.20),
-                            blurRadius: 12,
-                            spreadRadius: 0,
-                          ),
-                        ],
-                      ),
-                      child: Center(
-                        child: Icon(
-                          Icons.face_retouching_natural,
-                          size: 40,
-                          color: scheme.primary.withValues(alpha: 0.75),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                // + button — bottom-right
-                Positioned(
-                  right: 0,
-                  bottom: 0,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 400),
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: scheme.primary,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: scheme.background,
-                        width: 2,
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.add_rounded,
-                      color: scheme.onPrimary,
-                      size: 14,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Add photo',
-            style: TextStyle(
-              fontSize: 12,
-              color: scheme.textMuted,
-              fontWeight: FontWeight.w400,
+          Icon(Icons.error_outline, size: 18, color: color),
+          const SizedBox(width: AppSpacing.space2),
+          Expanded(
+            child: Text(
+              text,
+              style: AppTypography.typeCaption.copyWith(color: color),
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildDobField(AppColorScheme scheme) {
-    return GestureDetector(
-      onTap: _selectDate,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-          child: Container(
-            height: 56,
-            decoration: BoxDecoration(
-              color: scheme.glassBase,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: scheme.glassBorder, width: 1.5),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.calendar_month_outlined,
-                  color: scheme.textMuted,
-                  size: 20,
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  _selectedDate != null
-                      ? _formatDate(_selectedDate!)
-                      : 'Select date of birth',
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: _selectedDate != null
-                        ? scheme.textPrimary
-                        : scheme.textMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAgeChip(AppColorScheme scheme) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      decoration: BoxDecoration(
-        color: scheme.primary,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        'Age group: ${_ageGroup!.replaceAll(' years', '')}',
-        style: TextStyle(
-          fontSize: 12,
-          color: scheme.onPrimary,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGenderCards(AppColorScheme scheme) {
-    return Row(
-      children: [
-        Expanded(child: _genderCard('Boy', Icons.face, scheme)),
-        const SizedBox(width: 12),
-        Expanded(child: _genderCard('Girl', Icons.face_3, scheme)),
-      ],
-    );
-  }
-
-  Widget _genderCard(String gender, IconData icon, AppColorScheme scheme) {
-    final isSelected = _selectedGender == gender;
-    return GestureDetector(
-      // The theme never follows gender (Frontend Spec v3 §3.6).
-      onTap: () => setState(() => _selectedGender = gender),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeInOut,
-        height: 80,
-        decoration: BoxDecoration(
-          color: isSelected
-              ? scheme.primary
-              : scheme.glassBase,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? scheme.primary : scheme.glassBorder,
-            width: 1.5,
-          ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: scheme.primary.withValues(alpha: 0.35),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : null,
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 28,
-              color: isSelected ? scheme.onPrimary : scheme.textSecondary,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              gender,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: isSelected ? scheme.onPrimary : scheme.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRelationshipRow(AppColorScheme scheme) {
-    return GestureDetector(
-      onTap: () => _showRelationshipSheet(context, scheme),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-          child: Container(
-            height: 56,
-            decoration: BoxDecoration(
-              color: scheme.glassBase,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: scheme.glassBorder, width: 1.5),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.person_outline_rounded,
-                  color: scheme.textMuted,
-                  size: 20,
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  _relationship,
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: scheme.textPrimary,
-                  ),
-                ),
-                const Spacer(),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: scheme.textMuted,
-                  size: 20,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _loadingButton(AppColorScheme scheme) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 400),
-      height: 56,
-      decoration: BoxDecoration(
-        color: scheme.primary,
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-            color: scheme.primary.withValues(alpha: 0.35),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Center(
-        child: SizedBox(
-          width: 24,
-          height: 24,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            valueColor: AlwaysStoppedAnimation<Color>(scheme.onPrimary),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _label(String text, AppColorScheme scheme) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: scheme.textSecondary,
       ),
     );
   }

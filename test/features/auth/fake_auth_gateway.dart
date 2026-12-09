@@ -15,6 +15,10 @@ class FakeAuthGateway implements AuthGateway {
   SignUpOutcome signUpOutcome = SignUpOutcome.needsVerification;
   AuthFailure? signUpFailure;
   AuthFailure? signInFailure;
+
+  /// Leave a sign-in hanging (to test the in-flight guard).
+  Completer<void>? pendingSignIn;
+  String? lastSignInEmail;
   AuthFailure? resendFailure;
 
   int googleCalls = 0;
@@ -64,6 +68,8 @@ class FakeAuthGateway implements AuthGateway {
   @override
   Future<void> signIn({required String email, required String password}) async {
     signInCalls++;
+    lastSignInEmail = email;
+    if (pendingSignIn != null) return pendingSignIn!.future;
     if (signInFailure != null) throw signInFailure!;
   }
 
@@ -74,6 +80,46 @@ class FakeAuthGateway implements AuthGateway {
     if (googleFailure != null) throw googleFailure!;
     return googleOutcome;
   }
+
+  int resetEmailCalls = 0;
+  String? lastResetEmail;
+  AuthFailure? resetEmailFailure;
+
+  final List<Uri> openedResetLinks = [];
+  AuthFailure? resetLinkFailure;
+
+  int updatePasswordCalls = 0;
+  String? lastNewPassword;
+  AuthFailure? updatePasswordFailure;
+
+  int cancelResetCalls = 0;
+
+  @override
+  Future<void> sendPasswordReset({required String email}) async {
+    resetEmailCalls++;
+    lastResetEmail = email;
+    if (resetEmailFailure != null) throw resetEmailFailure!;
+  }
+
+  @override
+  Future<void> openResetLink(Uri link) async {
+    openedResetLinks.add(link);
+    if (resetLinkFailure != null) throw resetLinkFailure!;
+  }
+
+  @override
+  Future<void> updatePassword({required String password}) async {
+    updatePasswordCalls++;
+    lastNewPassword = password;
+    if (updatePasswordFailure != null) throw updatePasswordFailure!;
+  }
+
+  @override
+  Future<void> cancelPasswordReset() async => cancelResetCalls++;
+
+  int signOutCalls = 0;
+  @override
+  Future<void> signOut() async => signOutCalls++;
 
   @override
   Future<ProviderOutcome> signInWithApple() async {
