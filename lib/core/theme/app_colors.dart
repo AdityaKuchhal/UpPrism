@@ -168,7 +168,10 @@ class AppColors {
     primaryStrong: Color(0xFF255780),
     onPrimary:     Color(0xFFFFFFFF),
     primaryTint:   Color(0xFFE7EEF5),
-    secondary:     Color(0xFF66A6B8),
+    // FT-069: secondary and text-secondary darkened from the spec's
+    // #66A6B8 / #607585, which the spec's own contrast table flags (icons
+    // 2.72:1, text on surface-soft 4.26:1).
+    secondary:     Color(0xFF579DB1),
     accent:        Color(0xFF8FC7D8),
     background:    Color(0xFFF6FAFD),
     surface:       Color(0xFFFFFFFF),
@@ -177,7 +180,7 @@ class AppColors {
     border:        Color(0xFFD8E6EE),
     borderStrong:  Color(0xFF89979F),
     textPrimary:   Color(0xFF183247),
-    textSecondary: Color(0xFF607585),
+    textSecondary: Color(0xFF5C7080),
     disabledFill:  _disabledFillLight,
     disabledText:  _disabledTextLight,
     family:        ThemeFamily.ocean,
@@ -208,7 +211,9 @@ class AppColors {
 
   // ─── Blossom Light (optional look) ─────────────────────────────────────
   static const blossomLight = AppColorScheme(
-    primary:       Color(0xFFA95F86),
+    // FT-069: darkened from the spec's #A95F86, which the spec's contrast
+    // table flags (white labels 4.49:1, text on background 4.27:1).
+    primary:       Color(0xFFA65981),
     primaryStrong: Color(0xFF85476A),
     onPrimary:     Color(0xFFFFFFFF),
     primaryTint:   Color(0xFFF5ECF0),

@@ -127,4 +127,32 @@ void main() {
     await container.read(themeNotifierProvider.notifier).setThemeMode(AppThemeMode.light);
     expect(container.read(activeColorSchemeProvider).isDark, isFalse);
   });
+
+  test('the saved mode is applied on the first frame when prefs are preloaded',
+      () async {
+    SharedPreferences.setMockInitialValues({'theme_mode': 'dark'});
+    final prefs = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [startupPreferencesProvider.overrideWithValue(prefs)],
+    );
+    addTearDown(container.dispose);
+
+    // No await between creating the provider and reading it.
+    expect(container.read(themeNotifierProvider).themeMode, AppThemeMode.dark);
+    expect(container.read(activeColorSchemeProvider).isDark, isTrue);
+  });
+
+  test('the choice survives a restart', () async {
+    final first = ProviderContainer();
+    await Future<void>.delayed(Duration.zero);
+    await first.read(themeNotifierProvider.notifier).setThemeMode(AppThemeMode.light);
+    first.dispose();
+
+    final prefs = await SharedPreferences.getInstance();
+    final second = ProviderContainer(
+      overrides: [startupPreferencesProvider.overrideWithValue(prefs)],
+    );
+    addTearDown(second.dispose);
+    expect(second.read(themeNotifierProvider).themeMode, AppThemeMode.light);
+  });
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
@@ -71,9 +72,14 @@ void main() async {
   // Initialize API client (loads stored auth token)
   await ApiClient.initialize();
 
+  // Read before runApp so the saved Light/Dark/System choice is on the
+  // first frame.
+  final prefs = await SharedPreferences.getInstance();
+
   runApp(
-    const ProviderScope(
-      child: UpPrismApp(),
+    ProviderScope(
+      overrides: [startupPreferencesProvider.overrideWithValue(prefs)],
+      child: const UpPrismApp(),
     ),
   );
 }

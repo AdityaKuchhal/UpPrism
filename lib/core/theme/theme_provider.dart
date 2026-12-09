@@ -71,7 +71,9 @@ class ThemeState {
 // ─── Notifier ─────────────────────────────────────────────────────────────────
 
 class ThemeNotifier extends StateNotifier<ThemeState> with WidgetsBindingObserver {
-  ThemeNotifier()
+  /// With [prefs] (main() reads them before runApp) the saved mode and
+  /// looks apply on the first frame. Without, they load asynchronously.
+  ThemeNotifier({SharedPreferences? prefs})
       : super(ThemeState(
           // Routed through WidgetsBinding, not the bare dart:ui
           // PlatformDispatcher.instance singleton — the latter isn't the
@@ -82,7 +84,11 @@ class ThemeNotifier extends StateNotifier<ThemeState> with WidgetsBindingObserve
           systemBrightness: WidgetsBinding.instance.platformDispatcher.platformBrightness,
         )) {
     WidgetsBinding.instance.addObserver(this);
-    _load();
+    if (prefs != null) {
+      _apply(prefs);
+    } else {
+      _load();
+    }
   }
 
   @override
@@ -102,7 +108,10 @@ class ThemeNotifier extends StateNotifier<ThemeState> with WidgetsBindingObserve
     final prefs = await SharedPreferences.getInstance();
     // The provider can be disposed while prefs load (tests, hot restart).
     if (!mounted) return;
+    _apply(prefs);
+  }
 
+  void _apply(SharedPreferences prefs) {
     final overrides = <String, ThemeFamily>{};
     final rawOverrides = prefs.getString(_kFamilyOverrides);
     if (rawOverrides != null) {
@@ -155,8 +164,13 @@ class ThemeNotifier extends StateNotifier<ThemeState> with WidgetsBindingObserve
 /// Holds the current [ThemeState]. keepAlive so it survives route changes.
 final themeNotifierProvider =
     StateNotifierProvider<ThemeNotifier, ThemeState>(
-  (ref) => ThemeNotifier(),
+  (ref) => ThemeNotifier(prefs: ref.watch(startupPreferencesProvider)),
 );
+
+/// SharedPreferences read in main() before runApp, so the saved appearance
+/// is on the first frame instead of switching after it. Null in tests and
+/// anywhere it isn't overridden.
+final startupPreferencesProvider = Provider<SharedPreferences?>((_) => null);
 
 /// Derives the active [AppColorScheme]. Widgets read this to get colors;
 /// they don't touch [ThemeState] directly.
