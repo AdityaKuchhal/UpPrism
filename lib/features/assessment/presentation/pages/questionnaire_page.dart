@@ -1563,29 +1563,27 @@ class _QuestionnaireComplete extends ConsumerWidget {
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.space5,
-              AppSpacing.space6,
-              AppSpacing.space5,
               AppSpacing.space4,
+              AppSpacing.space5,
+              AppSpacing.space3,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ExcludeSemantics(
-                  child: Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: scheme.primary,
-                    ),
-                    child: Icon(
-                      Icons.check_rounded,
-                      size: 36,
-                      color: scheme.onPrimary,
+                  child: SizedBox(
+                    width: 52,
+                    height: 52,
+                    child: RaisedSurface(
+                      child: Icon(
+                        Icons.check_rounded,
+                        size: 28,
+                        color: scheme.onPrimary,
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(height: AppSpacing.space5),
+                const SizedBox(height: AppSpacing.space4),
                 // Shrink rather than break "Questionnaire" at large text.
                 Semantics(
                   header: true,
@@ -1610,7 +1608,7 @@ class _QuestionnaireComplete extends ConsumerWidget {
                     color: scheme.textSecondary,
                   ),
                 ),
-                const SizedBox(height: AppSpacing.space5),
+                const SizedBox(height: AppSpacing.space4),
                 Container(
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
@@ -1626,7 +1624,7 @@ class _QuestionnaireComplete extends ConsumerWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: AppSpacing.space4),
+                const SizedBox(height: AppSpacing.space3),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1708,7 +1706,7 @@ class _DomainReviewRow extends ConsumerWidget {
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: const BoxConstraints(minHeight: 44),
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.space4,
