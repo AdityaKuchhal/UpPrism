@@ -67,8 +67,9 @@ class AssessmentIntroSheet extends ConsumerWidget {
     this.gender,
   });
 
-  static const areas = 'Attention & Play, Cognitive, Daily Living, Fine Motor, '
-      'Gross Motor, Sensory, Social & Emotional, Communication';
+  // Questionnaire order (FT-024).
+  static const areas = 'Fine Motor, Gross Motor, Daily Living, Sensory, '
+      'Attention & Play, Cognitive, Social & Emotional, Communication';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
