@@ -17,6 +17,7 @@ import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/buttons/app_icon_button.dart';
 import '../../../../core/widgets/chips/app_chip.dart';
 import '../../../../core/widgets/inputs/app_text_field.dart';
+import '../../../assessment/presentation/widgets/assessment_intro_sheet.dart';
 import '../../../auth/data/auth_gateway.dart';
 import '../../../auth/presentation/widgets/auth_layout.dart';
 import '../../../auth/presentation/widgets/auth_step_scaffold.dart';
@@ -143,6 +144,27 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
     if (mounted) context.go(AppRoutes.signIn);
   }
 
+  /// "Before you start" over the saved profile (FT-021). Not now leaves
+  /// the same way Back does; signing in again lands on the check-in.
+  Future<void> _offerIntro(NewChild child) async {
+    final choice = await showAssessmentIntroSheet(
+      context,
+      childName: child.preferredName,
+      gender: child.gender,
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case AssessmentIntroChoice.start:
+        await AssessmentIntroSeen.set(child.id);
+        if (mounted) context.go(AppRoutes.onboardingAssessment);
+      case AssessmentIntroChoice.notNow:
+        await ref.read(authGatewayProvider).signOut();
+        if (mounted) context.go(AppRoutes.signIn);
+      case null:
+        break;
+    }
+  }
+
   Future<void> _continue() async {
     if (_saving) return;
     setState(() {
@@ -188,6 +210,7 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
       }
       return;
     }
+    var saved = false;
     try {
       final id = await ref.read(childRepositoryProvider).create(child);
       final now = DateTime.now();
@@ -207,7 +230,7 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
           );
       ref.read(onboardingCompleteCacheProvider.notifier).invalidate(userId);
       ref.read(analyticsServiceProvider).capture(const ChildProfileCreated());
-      if (mounted) context.go(AppRoutes.onboardingAssessment);
+      saved = true;
     } catch (e) {
       // Ids only in logs; never the child's name or date of birth.
       debugPrint('Saving child profile failed: ${e.runtimeType}');
@@ -215,6 +238,7 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+    if (saved && mounted) await _offerIntro(child);
   }
 
   @override

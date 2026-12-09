@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:upprism/core/monitoring/analytics_service.dart';
 import 'package:upprism/core/router/app_routes.dart';
+import 'package:upprism/features/assessment/presentation/widgets/assessment_intro_sheet.dart';
 import 'package:upprism/features/auth/data/auth_gateway.dart';
 import 'package:upprism/features/onboarding/data/child_repository.dart';
 import 'package:upprism/features/onboarding/domain/models/child_model.dart';
@@ -136,6 +138,8 @@ Future<void> _fill(
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   group('ChildAge', () {
     final today = DateTime(2026, 12, 6);
 
@@ -230,6 +234,7 @@ void main() {
       expect(saved.gender, isNull);
       expect(saved.relationship, CaregiverRelationship.mother);
       expect(saved.preferredName, 'Maya');
+      await _tap(tester, find.text('Start questionnaire'));
       expect(find.text('CHECK-IN INTRO'), findsOneWidget);
     });
 
@@ -247,6 +252,7 @@ void main() {
       final saved = host.children.created.single;
       expect(saved.gender, ChildGender.preferNotToSay);
       expect(host.container.read(childNotifierProvider)?.id, saved.id);
+      await _tap(tester, find.text('Start questionnaire'));
       expect(find.text('CHECK-IN INTRO'), findsOneWidget);
     });
 
@@ -293,6 +299,7 @@ void main() {
       await _tap(tester, find.text('Continue'));
       expect(host.children.created, hasLength(2));
       expect(host.children.created[0].id, host.children.created[1].id);
+      await _tap(tester, find.text('Start questionnaire'));
       expect(find.text('CHECK-IN INTRO'), findsOneWidget);
     });
 
@@ -428,6 +435,65 @@ void main() {
       expect(host.gateway.signOutCalls, 0);
       expect(host.children.updated, isEmpty);
       expect(find.text('PROFILE'), findsOneWidget);
+    });
+  });
+
+  group('before you start (FT-021)', () {
+    Future<_Host> saveNewChild(WidgetTester tester) async {
+      final host = _Host();
+      await tester.pumpWidget(host.build());
+      await tester.pumpAndSettle();
+      await _fill(tester, host, dob: _yearsMonthsAgo(2, 3));
+      await _tap(tester, find.text('Girl'));
+      await _tap(tester, find.text('Continue'));
+      return host;
+    }
+
+    testWidgets('opens over the saved profile and explains the check-in', (
+      tester,
+    ) async {
+      await saveNewChild(tester);
+
+      expect(find.text('Before you start'), findsOneWidget);
+      expect(
+        find.text('Here\'s what to expect in Maya\'s questionnaire.'),
+        findsOneWidget,
+      );
+      for (final t in ['Not yet', 'Sometimes', 'Consistently']) {
+        expect(find.text(t), findsOneWidget);
+      }
+      expect(find.text('Most days, on her own'), findsOneWidget);
+      expect(find.textContaining('isn\'t a diagnosis'), findsOneWidget);
+      expect(
+        find.textContaining('take it again any time from Progress'),
+        findsOneWidget,
+      );
+      for (final word in ['daily', 'weekly', 'every day', 'schedule']) {
+        expect(find.textContaining(word), findsNothing);
+      }
+      expect(find.text('CHECK-IN INTRO'), findsNothing);
+    });
+
+    testWidgets('Start goes to the check-in and is remembered', (
+      tester,
+    ) async {
+      final host = await saveNewChild(tester);
+      await _tap(tester, find.text('Start questionnaire'));
+
+      expect(find.text('CHECK-IN INTRO'), findsOneWidget);
+      final id = host.children.created.single.id;
+      expect(await AssessmentIntroSeen.get(id), isTrue);
+    });
+
+    testWidgets('Not now signs out and keeps the child', (tester) async {
+      final host = await saveNewChild(tester);
+      await _tap(tester, find.text('Not now'));
+
+      expect(host.gateway.signOutCalls, 1);
+      expect(host.children.created, hasLength(1));
+      expect(find.text('SIGN IN'), findsOneWidget);
+      final id = host.children.created.single.id;
+      expect(await AssessmentIntroSeen.get(id), isFalse);
     });
   });
 }
