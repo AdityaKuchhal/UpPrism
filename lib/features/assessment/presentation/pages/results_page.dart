@@ -18,6 +18,8 @@ import '../../../../core/widgets/feedback/app_skeleton.dart';
 import '../../../auth/presentation/widgets/auth_layout.dart';
 import '../../data/assessment_repository.dart';
 import '../../domain/results_sections.dart';
+import '../widgets/stage_dots.dart';
+import 'domain_detail_page.dart';
 
 /// The three focus areas chosen on the results screen, kept until FT-034
 /// saves them.
@@ -73,6 +75,25 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
       _sections = _sections!.swap(slot, code);
       _hoverSlot = null;
     });
+  }
+
+  /// Domain detail over the results; back returns to them as they were.
+  void _open(DomainResult result) {
+    final results = _results;
+    final sections = _sections;
+    if (results == null || sections == null) return;
+    final slot = sections.focus.indexWhere(
+      (r) => r.domainCode == result.domainCode,
+    );
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DomainDetailPage(
+          results: results,
+          result: result,
+          focusArea: slot < 0 ? null : slot + 1,
+        ),
+      ),
+    );
   }
 
   void _buildPlan() {
@@ -139,8 +160,8 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
                                 'We suggest starting with the '
                                 '${sections.focus.length} domains below.'
                                 '${sections.stillBuilding.isEmpty ? '' : ' To '
-                                    'change one, drag a domain from Still '
-                                    'building onto it.'}',
+                                          'change one, drag a domain from Still '
+                                          'building onto it.'}',
                                 style: AppTypography.typeBody.copyWith(
                                   color: scheme.textSecondary,
                                 ),
@@ -160,6 +181,7 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
                                 onHover: (slot) =>
                                     setState(() => _hoverSlot = slot),
                                 onSwap: _swap,
+                                onOpen: _open,
                               ),
                               if (sections.stillBuilding.isNotEmpty) ...[
                                 const SizedBox(height: AppSpacing.space5),
@@ -170,6 +192,7 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
                                   focus: sections.focus,
                                   draggable: true,
                                   onSwap: _swap,
+                                  onOpen: _open,
                                   onDragEnd: () =>
                                       setState(() => _hoverSlot = null),
                                 ),
@@ -182,6 +205,7 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
                                   results: sections.strengths,
                                   focus: sections.focus,
                                   draggable: false,
+                                  onOpen: _open,
                                 ),
                               ],
                             ],
@@ -289,12 +313,14 @@ class _FocusCard extends ConsumerWidget {
   final int? hoverSlot;
   final ValueChanged<int?> onHover;
   final void Function(int slot, String code) onSwap;
+  final ValueChanged<DomainResult> onOpen;
 
   const _FocusCard({
     required this.sections,
     required this.hoverSlot,
     required this.onHover,
     required this.onSwap,
+    required this.onOpen,
   });
 
   @override
@@ -328,6 +354,7 @@ class _FocusCard extends ConsumerWidget {
               onRaised: true,
               leading: _SlotNumber(number: i + 1),
               semanticsPrefix: 'Focus area ${i + 1}',
+              onOpen: () => onOpen(result),
             ),
           ),
         ),
@@ -354,11 +381,13 @@ class _PlainCard extends ConsumerWidget {
   final bool draggable;
   final void Function(int slot, String code)? onSwap;
   final VoidCallback? onDragEnd;
+  final ValueChanged<DomainResult> onOpen;
 
   const _PlainCard({
     required this.results,
     required this.focus,
     required this.draggable,
+    required this.onOpen,
     this.onSwap,
     this.onDragEnd,
   });
@@ -380,6 +409,7 @@ class _PlainCard extends ConsumerWidget {
         onRaised: false,
         faded: faded,
         showHandle: draggable,
+        onOpen: () => onOpen(result),
         leading: Container(
           width: 3,
           height: 28,
@@ -448,6 +478,9 @@ class _ResultRow extends ConsumerWidget {
   final String? semanticsPrefix;
   final Map<CustomSemanticsAction, VoidCallback>? swapActions;
 
+  /// Opens domain detail (FT-032).
+  final VoidCallback? onOpen;
+
   const _ResultRow({
     required this.result,
     required this.onRaised,
@@ -456,6 +489,7 @@ class _ResultRow extends ConsumerWidget {
     this.showHandle = true,
     this.semanticsPrefix,
     this.swapActions,
+    this.onOpen,
   });
 
   @override
@@ -478,58 +512,65 @@ class _ResultRow extends ConsumerWidget {
 
     return Semantics(
       label: label,
+      hint: onOpen == null ? null : 'Opens details',
+      button: onOpen != null,
+      onTap: onOpen,
       excludeSemantics: true,
       customSemanticsActions: swapActions,
-      child: Opacity(
-        opacity: fade,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.space4,
-              vertical: AppSpacing.space3,
-            ),
-            child: Row(
-              children: [
-                leading,
-                const SizedBox(width: AppSpacing.space3),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        style: AppTypography.typeCardTitle.copyWith(
-                          color: base,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onOpen,
+        child: Opacity(
+          opacity: fade,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.space4,
+                vertical: AppSpacing.space3,
+              ),
+              child: Row(
+                children: [
+                  leading,
+                  const SizedBox(width: AppSpacing.space3),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style: AppTypography.typeCardTitle.copyWith(
+                            color: base,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _shortSummary(result.displayLevel),
-                        style: AppTypography.typeLabel.copyWith(color: soft),
-                      ),
-                      // At large text sizes the stage moves under the name
-                      // so the name keeps the row's width.
-                      if (stacked) ...[
-                        const SizedBox(height: AppSpacing.space1),
-                        _Stage(
-                          level: result.displayLevel,
-                          color: stage,
-                          inline: true,
+                        const SizedBox(height: 2),
+                        Text(
+                          _shortSummary(result.displayLevel),
+                          style: AppTypography.typeLabel.copyWith(color: soft),
                         ),
+                        // At large text sizes the stage moves under the name
+                        // so the name keeps the row's width.
+                        if (stacked) ...[
+                          const SizedBox(height: AppSpacing.space1),
+                          _Stage(
+                            level: result.displayLevel,
+                            color: stage,
+                            inline: true,
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                if (!stacked) ...[
-                  const SizedBox(width: AppSpacing.space2),
-                  _Stage(level: result.displayLevel, color: stage),
+                  if (!stacked) ...[
+                    const SizedBox(width: AppSpacing.space2),
+                    _Stage(level: result.displayLevel, color: stage),
+                  ],
+                  if (showHandle) ...[
+                    const SizedBox(width: AppSpacing.space2),
+                    Icon(Icons.drag_indicator_rounded, size: 22, color: soft),
+                  ],
                 ],
-                if (showHandle) ...[
-                  const SizedBox(width: AppSpacing.space2),
-                  Icon(Icons.drag_indicator_rounded, size: 22, color: soft),
-                ],
-              ],
+              ),
             ),
           ),
         ),
@@ -559,27 +600,7 @@ class _Stage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final filled = switch (level) {
-      'Consistent' => 3,
-      'Building' => 2,
-      _ => 1,
-    };
-    final dots = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var i = 0; i < 3; i++)
-          Container(
-            width: 8,
-            height: 8,
-            margin: EdgeInsets.only(left: i == 0 ? 0 : 3),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: i < filled ? color : null,
-              border: i < filled ? null : Border.all(color: color, width: 1.1),
-            ),
-          ),
-      ],
-    );
+    final dots = StageDots(filled: StageDots.forLevel(level), color: color);
     final word = Text(
       level,
       style: AppTypography.typeLabel.copyWith(

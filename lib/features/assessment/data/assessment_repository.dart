@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/supabase_service.dart';
+import '../../onboarding/data/child_repository.dart';
 
 /// The in-progress check-in for a child, bound to the question bank and
 /// scoring versions it started on (FT-023).
@@ -92,26 +93,30 @@ class DomainResult {
   });
 
   factory DomainResult.fromRow(Map<String, dynamic> row) => DomainResult(
-        domainCode: row['domain_code'] as String,
-        rawScore: (row['raw_score'] as num).toDouble(),
-        maxScore: (row['max_score'] as num).toDouble(),
-        percentage: (row['percentage'] as num).toDouble(),
-        displayLevel: row['display_level'] as String,
-        explanation: row['explanation'] as String,
-      );
+    domainCode: row['domain_code'] as String,
+    rawScore: (row['raw_score'] as num).toDouble(),
+    maxScore: (row['max_score'] as num).toDouble(),
+    percentage: (row['percentage'] as num).toDouble(),
+    displayLevel: row['display_level'] as String,
+    explanation: row['explanation'] as String,
+  );
 }
 
 /// The latest scored check-in for the parent's child, for the results
 /// screen (FT-031).
 class AssessmentResults {
   final String assessmentId;
+  final String childId;
   final String? childName;
+  final ChildGender? childGender;
   final DateTime submittedAt;
   final List<DomainResult> domains;
 
   const AssessmentResults({
     required this.assessmentId,
+    required this.childId,
     required this.childName,
+    this.childGender,
     required this.submittedAt,
     required this.domains,
   });
@@ -157,11 +162,15 @@ class SupabaseAssessmentRepository implements AssessmentRepository {
 
   @override
   Future<StartedAssessment> start(String childId) async {
-    final rows = await SupabaseService.client
-        .rpc('start_assessment', params: {'p_child_id': childId});
+    final rows = await SupabaseService.client.rpc(
+      'start_assessment',
+      params: {'p_child_id': childId},
+    );
     final list = rows as List;
     if (list.isEmpty) throw const FormatException('Start returned nothing');
-    return StartedAssessment.fromRow(Map<String, dynamic>.from(list.first as Map));
+    return StartedAssessment.fromRow(
+      Map<String, dynamic>.from(list.first as Map),
+    );
   }
 
   /// supabase/migrations/20261213000000_save_assessment_response.sql
@@ -237,7 +246,7 @@ class SupabaseAssessmentRepository implements AssessmentRepository {
     if (userId == null) return null;
     final link = await client
         .from('child_caregivers')
-        .select('child_id, children(preferred_name)')
+        .select('child_id, children(preferred_name, gender)')
         .eq('user_id', userId)
         .eq('is_active', true)
         .limit(1)
@@ -255,16 +264,21 @@ class SupabaseAssessmentRepository implements AssessmentRepository {
     final id = assessment['id'] as String;
     final rows = await client
         .from('domain_results')
-        .select('domain_code, raw_score, max_score, percentage, '
-            'display_level, explanation')
+        .select(
+          'domain_code, raw_score, max_score, percentage, '
+          'display_level, explanation',
+        )
         .eq('assessment_id', id);
     final child = link['children'] as Map<String, dynamic>?;
     return AssessmentResults(
       assessmentId: id,
+      childId: link['child_id'] as String,
       childName: child?['preferred_name'] as String?,
+      childGender: ChildGender.fromValue(child?['gender'] as String?),
       submittedAt: DateTime.parse(assessment['submitted_at'] as String),
       domains: [
-        for (final r in rows) DomainResult.fromRow(Map<String, dynamic>.from(r)),
+        for (final r in rows)
+          DomainResult.fromRow(Map<String, dynamic>.from(r)),
       ],
     );
   }
