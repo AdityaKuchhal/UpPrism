@@ -97,6 +97,12 @@ final _domains = [
 ];
 
 class _FakeAssessments implements AssessmentRepository {
+  @override
+  Future<List<String>> savePriorities({
+    required String assessmentId,
+    required List<String> domains,
+  }) async => domains;
+
   Map<String, int> answers = {'c1': 0, 'c1b': 1, 'c2': 2, 's1': 2};
   bool answersFail = false;
   final asked = <String>[];

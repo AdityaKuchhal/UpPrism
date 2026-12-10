@@ -47,6 +47,12 @@ class _FakeChildren implements ChildRepository {
 }
 
 class _FakeAssessments implements AssessmentRepository {
+  @override
+  Future<List<String>> savePriorities({
+    required String assessmentId,
+    required List<String> domains,
+  }) async => domains;
+
   final List<String> started = [];
 
   @override
@@ -104,7 +110,8 @@ class _Host {
       routes: [
         GoRoute(
           path: AppRoutes.onboardingChildProfile,
-          builder: (_, _) => ChildProfilePage(pickDate: (_, _) async => nextDob),
+          builder: (_, _) =>
+              ChildProfilePage(pickDate: (_, _) async => nextDob),
         ),
         GoRoute(
           path: AppRoutes.editChild,
@@ -200,7 +207,10 @@ void main() {
 
     test('singular units', () {
       expect(ChildAge.of(DateTime(2025, 12, 6), today)!.label, '1 year');
-      expect(ChildAge.of(DateTime(2025, 11, 6), today)!.label, '1 year, 1 month');
+      expect(
+        ChildAge.of(DateTime(2025, 11, 6), today)!.label,
+        '1 year, 1 month',
+      );
       expect(ChildAge.of(DateTime(2026, 7, 6), today)!.label, '5 months');
     });
 
@@ -289,7 +299,12 @@ void main() {
       await tester.pumpWidget(host.build());
       await tester.pumpAndSettle();
 
-      await _fill(tester, host, dob: _yearsMonthsAgo(4, 2), relationship: 'Father');
+      await _fill(
+        tester,
+        host,
+        dob: _yearsMonthsAgo(4, 2),
+        relationship: 'Father',
+      );
       await _tap(tester, find.text('Prefer not to say'));
       await _tap(tester, find.text('Continue'));
 
@@ -401,8 +416,13 @@ void main() {
       await tester.pumpWidget(host.build());
       await tester.pumpAndSettle();
 
-      await _fill(tester, host, name: 'Mia', dob: _yearsMonthsAgo(3, 1),
-          relationship: 'Guardian');
+      await _fill(
+        tester,
+        host,
+        name: 'Mia',
+        dob: _yearsMonthsAgo(3, 1),
+        relationship: 'Guardian',
+      );
       await _tap(tester, find.text('Save changes'));
 
       final saved = host.children.updated.single;
@@ -413,8 +433,10 @@ void main() {
       expect(host.children.created, isEmpty);
 
       final active = host.container.read(childNotifierProvider)!;
-      expect((active.id, active.name, active.relationship),
-          ('child-1', 'Mia', 'guardian'));
+      expect(
+        (active.id, active.name, active.relationship),
+        ('child-1', 'Mia', 'guardian'),
+      );
       expect(active.dateOfBirth, saved.dateOfBirth);
       expect(find.text('PROFILE'), findsOneWidget);
     });
@@ -424,8 +446,13 @@ void main() {
       await tester.pumpWidget(host.build());
       await tester.pumpAndSettle();
 
-      await _fill(tester, host, name: null, dob: _yearsMonthsAgo(6, 1),
-          relationship: null);
+      await _fill(
+        tester,
+        host,
+        name: null,
+        dob: _yearsMonthsAgo(6, 1),
+        relationship: null,
+      );
       await _tap(tester, find.text('Save changes'));
 
       expect(
@@ -467,9 +494,7 @@ void main() {
       expect(host.children.updated, isEmpty);
     });
 
-    testWidgets('Back returns to Profile and stays signed in', (
-      tester,
-    ) async {
+    testWidgets('Back returns to Profile and stays signed in', (tester) async {
       final host = _Host()..editing = maya();
       await tester.pumpWidget(host.build());
       await tester.pumpAndSettle();
@@ -518,9 +543,7 @@ void main() {
       expect(find.text('CHECK-IN INTRO'), findsNothing);
     });
 
-    testWidgets('Start goes to the check-in and is remembered', (
-      tester,
-    ) async {
+    testWidgets('Start goes to the check-in and is remembered', (tester) async {
       final host = await saveNewChild(tester);
       await _tap(tester, find.text('Start questionnaire'));
 

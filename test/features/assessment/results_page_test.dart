@@ -62,6 +62,19 @@ List<String> _codes(List<DomainResult> rs) => [
 
 class _FakeResults implements AssessmentRepository {
   List<DomainResult>? domains;
+  final saves = <(String, List<String>)>[];
+  bool saveFails = false;
+
+  @override
+  Future<List<String>> savePriorities({
+    required String assessmentId,
+    required List<String> domains,
+  }) async {
+    saves.add((assessmentId, domains));
+    if (saveFails) throw Exception('offline');
+    return domains;
+  }
+
   bool fails = false;
   int loads = 0;
 
@@ -238,16 +251,48 @@ void main() {
       },
     );
 
-    testWidgets('Build the plan keeps the three focus areas', (tester) async {
+    testWidgets('Build the plan saves the three focus areas, then home', (
+      tester,
+    ) async {
       final container = await open(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Build the plan'));
       await tester.pumpAndSettle();
+      expect(repo.saves, hasLength(1));
+      expect(repo.saves.single.$1, 'a-1');
+      expect(repo.saves.single.$2, [
+        'communication',
+        'cognitive',
+        'daily_living',
+      ]);
       expect(container.read(chosenFocusAreasProvider), [
         'communication',
         'cognitive',
         'daily_living',
       ]);
+      expect(find.text('Home'), findsOneWidget);
+    });
+
+    testWidgets('a failed save stays on the results and can be retried', (
+      tester,
+    ) async {
+      repo.saveFails = true;
+      final container = await open(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Build the plan'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining("Couldn't save your focus areas"),
+        findsOneWidget,
+      );
+      expect(find.text('Home'), findsNothing);
+      expect(container.read(chosenFocusAreasProvider), isNull);
+
+      repo.saveFails = false;
+      await tester.tap(find.text('Build the plan'));
+      await tester.pumpAndSettle();
+      expect(repo.saves, hasLength(2));
+      expect(find.text('Home'), findsOneWidget);
     });
   });
 }
