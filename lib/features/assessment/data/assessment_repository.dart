@@ -83,6 +83,13 @@ class DomainResult {
   final String displayLevel;
   final String explanation;
 
+  /// Where suggest_priorities (FT-033) placed it: focus, still_building or
+  /// strengths. Null on results that didn't come from it.
+  final String? section;
+
+  /// 1 to 3 for a suggested focus area, otherwise null.
+  final int? focusRank;
+
   const DomainResult({
     required this.domainCode,
     required this.rawScore,
@@ -90,6 +97,8 @@ class DomainResult {
     required this.percentage,
     required this.displayLevel,
     required this.explanation,
+    this.section,
+    this.focusRank,
   });
 
   factory DomainResult.fromRow(Map<String, dynamic> row) => DomainResult(
@@ -99,6 +108,8 @@ class DomainResult {
     percentage: (row['percentage'] as num).toDouble(),
     displayLevel: row['display_level'] as String,
     explanation: row['explanation'] as String,
+    section: row['section'] as String?,
+    focusRank: (row['focus_rank'] as num?)?.toInt(),
   );
 }
 
@@ -262,13 +273,11 @@ class SupabaseAssessmentRepository implements AssessmentRepository {
         .maybeSingle();
     if (assessment == null) return null;
     final id = assessment['id'] as String;
-    final rows = await client
-        .from('domain_results')
-        .select(
-          'domain_code, raw_score, max_score, percentage, '
-          'display_level, explanation',
-        )
-        .eq('assessment_id', id);
+    // Results with the server's suggested sections (FT-033).
+    final rows = await client.rpc(
+      'suggest_priorities',
+      params: {'p_assessment_id': id},
+    );
     final child = link['children'] as Map<String, dynamic>?;
     return AssessmentResults(
       assessmentId: id,
@@ -277,8 +286,8 @@ class SupabaseAssessmentRepository implements AssessmentRepository {
       childGender: ChildGender.fromValue(child?['gender'] as String?),
       submittedAt: DateTime.parse(assessment['submitted_at'] as String),
       domains: [
-        for (final r in rows)
-          DomainResult.fromRow(Map<String, dynamic>.from(r)),
+        for (final r in rows as List)
+          DomainResult.fromRow(Map<String, dynamic>.from(r as Map)),
       ],
     );
   }
