@@ -82,10 +82,55 @@ class Activity {
   }
 }
 
+/// One of the day's picks, chosen by the server's rules (FT-036). The first
+/// (slot 1) is today's pick; the rest are "also for today".
+class RecommendedActivity {
+  final String recommendationId;
+  final String activityId;
+  final String activityKey;
+  final String title;
+  final String domainCode;
+
+  /// priority_domain (one of the three focus areas) or low_score (filling in
+  /// when the focus areas have nothing for this age).
+  final String reasonCode;
+  final int slot;
+  final int durationMinutes;
+
+  const RecommendedActivity({
+    required this.recommendationId,
+    required this.activityId,
+    required this.activityKey,
+    required this.title,
+    required this.domainCode,
+    required this.reasonCode,
+    required this.slot,
+    required this.durationMinutes,
+  });
+
+  bool get isTodaysPick => slot == 1;
+
+  factory RecommendedActivity.fromRow(Map<String, dynamic> row) =>
+      RecommendedActivity(
+        recommendationId: row['recommendation_id'] as String,
+        activityId: row['activity_id'] as String,
+        activityKey: row['activity_key'] as String,
+        title: row['title'] as String,
+        domainCode: row['domain_code'] as String,
+        reasonCode: row['reason_code'] as String,
+        slot: row['slot'] as int,
+        durationMinutes: row['duration_minutes'] as int,
+      );
+}
+
 abstract class ActivityRepository {
   /// Every published activity, by area, then youngest age, then title.
   /// Drafts and retired versions never come back (RLS, FT-005).
   Future<List<Activity>> published();
+
+  /// The child's picks for [day] (today by default), in slot order. Made
+  /// once per day on the server; asking again returns the same ones.
+  Future<List<RecommendedActivity>> todaysPlan(String childId, {DateTime? day});
 }
 
 class SupabaseActivityRepository implements ActivityRepository {
@@ -101,6 +146,28 @@ class SupabaseActivityRepository implements ActivityRepository {
         .order('age_min_months')
         .order('title');
     return [for (final r in rows) Activity.fromRow(r)];
+  }
+
+  @override
+  Future<List<RecommendedActivity>> todaysPlan(
+    String childId, {
+    DateTime? day,
+  }) async {
+    final d = day ?? DateTime.now();
+    final rows = await SupabaseService.client.rpc(
+      'recommend_activities',
+      params: {
+        'p_child_id': childId,
+        'p_for_date':
+            '${d.year.toString().padLeft(4, '0')}-'
+            '${d.month.toString().padLeft(2, '0')}-'
+            '${d.day.toString().padLeft(2, '0')}',
+      },
+    );
+    return [
+      for (final r in rows as List)
+        RecommendedActivity.fromRow(Map<String, dynamic>.from(r as Map)),
+    ]..sort((a, b) => a.slot.compareTo(b.slot));
   }
 }
 

@@ -29,6 +29,12 @@ class _FakeActivities implements ActivityRepository {
   int loads = 0;
 
   @override
+  Future<List<RecommendedActivity>> todaysPlan(
+    String childId, {
+    DateTime? day,
+  }) async => const [];
+
+  @override
   Future<List<Activity>> published() async {
     loads++;
     return [Activity.fromRow(_row())];
@@ -93,5 +99,21 @@ void main() {
     expect(list.single.title, 'Colour sort');
     await container.read(publishedActivitiesProvider.future);
     expect(fake.loads, 1);
+  });
+
+  test('a day\'s pick reads from the server row', () {
+    final r = RecommendedActivity.fromRow({
+      'recommendation_id': 'r-1',
+      'activity_id': 'a-1',
+      'activity_key': 'ball_roll_turns_0001',
+      'title': 'Ball Roll Turns',
+      'domain_code': 'attention_play',
+      'reason_code': 'priority_domain',
+      'slot': 1,
+      'duration_minutes': 5,
+    });
+    expect(r.isTodaysPick, isTrue);
+    expect(r.domainCode, 'attention_play');
+    expect(r.durationMinutes, 5);
   });
 }
