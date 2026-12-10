@@ -7,6 +7,7 @@ const VALID_ENV = {
   SUPABASE_URL: 'https://example.supabase.co',
   SUPABASE_SERVICE_KEY: 'service-key',
   ANTHROPIC_API_KEY: 'anthropic-key',
+  ANTHROPIC_MODEL: 'test-model',
 };
 
 describe('parseEnv', () => {
@@ -25,7 +26,7 @@ describe('parseEnv', () => {
     expect(result.CORS_ALLOWED_ORIGINS).toBe('');
   });
 
-  it.each(['NODE_ENV', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'ANTHROPIC_API_KEY'])(
+  it.each(['NODE_ENV', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL'])(
     'throws EnvValidationError naming %s when it is missing',
     (missingKey) => {
       const broken = { ...VALID_ENV };
