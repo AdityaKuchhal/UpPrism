@@ -1,9 +1,13 @@
 // FT-025: answer selection and saving as the parent taps.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:upprism/core/router/app_routes.dart';
 import 'package:upprism/features/assessment/data/assessment_repository.dart';
 import 'package:upprism/features/assessment/data/eligible_questions.dart';
 import 'package:upprism/features/assessment/data/questionnaire_draft_store.dart';
@@ -54,6 +58,9 @@ class _FakeAssessments implements AssessmentRepository {
   final submitted = <String>[];
   bool submitFails = false;
 
+  /// Holds submit open until completed, to see the preparing screen.
+  Completer<void>? submitGate;
+
   @override
   Future<SubmittedAssessment> submit({
     required String assessmentId,
@@ -61,6 +68,7 @@ class _FakeAssessments implements AssessmentRepository {
     required String scoringVersionId,
     required Map<String, int> answers,
   }) async {
+    await submitGate?.future;
     if (submitFails) throw Exception('rejected');
     final sorted = answers.entries.map((e) => '${e.key}=${e.value}').toList()
       ..sort();
@@ -76,15 +84,51 @@ class _FakeAssessments implements AssessmentRepository {
   }
 
   final scored = <String>[];
+  bool scoreFails = false;
 
   @override
   Future<List<DomainResult>> score(String assessmentId) async {
     scored.add(assessmentId);
+    if (scoreFails) throw Exception('offline');
     return [];
   }
 
+  /// The eight results with the server's suggestion (FT-033).
+  int resultsRead = 0;
+
   @override
-  Future<AssessmentResults?> latestResults() async => null;
+  Future<AssessmentResults?> latestResults() async {
+    resultsRead++;
+    const codes = [
+      'fine_motor',
+      'gross_motor',
+      'daily_living',
+      'sensory',
+      'attention_play',
+      'cognitive',
+      'social_emotional',
+      'communication',
+    ];
+    return AssessmentResults(
+      assessmentId: 'draft-1',
+      childId: 'child-1',
+      childName: 'Maya',
+      submittedAt: DateTime(2026),
+      domains: [
+        for (var i = 0; i < codes.length; i++)
+          DomainResult(
+            domainCode: codes[i],
+            rawScore: i.toDouble(),
+            maxScore: 10,
+            percentage: i * 10,
+            displayLevel: 'Building',
+            explanation: '',
+            section: i < 3 ? 'focus' : 'still_building',
+            focusRank: i < 3 ? i + 1 : null,
+          ),
+      ],
+    );
+  }
 }
 
 class _FakeBank implements QuestionBankRepository {
@@ -174,7 +218,17 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: QuestionnairePage()),
+        child: MaterialApp.router(
+          routerConfig: GoRouter(
+            routes: [
+              GoRoute(path: '/', builder: (_, _) => const QuestionnairePage()),
+              GoRoute(
+                path: AppRoutes.onboardingPriorities,
+                builder: (_, _) => const Text('Results screen'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -473,30 +527,76 @@ void main() {
       expect(find.text('Question 1 of 2'), findsOneWidget);
     });
 
-    testWidgets('See results submits the saved answers and versions', (
-      tester,
-    ) async {
+    testWidgets('See results sends, scores, checks the suggestion, opens '
+        'the results', (tester) async {
       await open(tester, server: {'id-fm1': 2, 'id-fm2': 1});
+      final gate = assessments.submitGate = Completer<void>();
       await tester.tap(find.text("See Maya's results"));
       await tester.pump();
+      await tester.pump();
+      expect(find.text("Getting Maya's results ready"), findsOneWidget);
+      expect(find.text("Saving Maya's answers"), findsOneWidget);
+      // Tapping around while it runs starts nothing new.
+      await tester.pump();
+      gate.complete();
+      await tester.pumpAndSettle();
       expect(assessments.submitted, [
         'draft-1 v2 scoring-v1 id-fm1=2,id-fm2=1',
       ]);
-      await tester.pumpAndSettle();
-      // Scored before leaving, so the guard lets the parent through.
       expect(assessments.scored, ['draft-1']);
+      expect(assessments.resultsRead, 1);
+      expect(find.text('Results screen'), findsOneWidget);
     });
 
-    testWidgets('a refused submit keeps the parent here to try again', (
+    testWidgets('a failed step can be retried from where it stopped, once', (
+      tester,
+    ) async {
+      await open(tester, server: {'id-fm1': 2, 'id-fm2': 1});
+      assessments.scoreFails = true;
+      await tester.tap(find.text("See Maya's results"));
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't get the results ready"), findsOneWidget);
+      expect(find.textContaining("Maya's answers are saved"), findsOneWidget);
+      expect(find.text("Couldn't finish this step"), findsOneWidget);
+      // Answers are locked: no way back into the questionnaire.
+      expect(find.text('Questionnaire complete'), findsNothing);
+
+      assessments.scoreFails = false;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      // Not sent twice: retry starts at scoring.
+      expect(assessments.submitted, hasLength(1));
+      expect(assessments.scored, ['draft-1', 'draft-1']);
+      expect(find.text('Results screen'), findsOneWidget);
+    });
+
+    testWidgets('a refused submit stays on the step with Try again', (
       tester,
     ) async {
       await open(tester, server: {'id-fm1': 2, 'id-fm2': 1});
       assessments.submitFails = true;
       await tester.tap(find.text("See Maya's results"));
       await tester.pumpAndSettle();
-      expect(find.textContaining("couldn't send your answers"), findsOneWidget);
-      expect(find.text('Questionnaire complete'), findsOneWidget);
-      expect(find.text("See Maya's results"), findsOneWidget);
+      expect(find.text("Couldn't get the results ready"), findsOneWidget);
+      expect(assessments.scored, isEmpty);
+      expect(find.text('Try again'), findsOneWidget);
+    });
+
+    testWidgets('no diagnostic wording while preparing', (tester) async {
+      await open(tester, server: {'id-fm1': 2, 'id-fm2': 1});
+      final gate = assessments.submitGate = Completer<void>();
+      await tester.tap(find.text("See Maya's results"));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Scoring each area'), findsOneWidget);
+      for (final word in ['detect', 'disorder', 'diagnos', 'pattern']) {
+        expect(
+          find.textContaining(RegExp(word, caseSensitive: false)),
+          findsNothing,
+        );
+      }
+      gate.complete();
+      await tester.pumpAndSettle();
     });
   });
 }

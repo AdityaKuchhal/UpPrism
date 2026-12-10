@@ -21,10 +21,10 @@ import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../data/assessment_repository.dart';
 import '../../data/questionnaire_draft_store.dart';
 import '../../data/eligible_questions.dart';
-import '../../domain/models/comm_slot_state.dart';
-import '../../domain/models/question_model.dart';
 import '../../domain/questionnaire_flow.dart';
+import '../../domain/results_sections.dart';
 import '../providers/questionnaire_provider.dart';
+import '../widgets/preparing_results.dart';
 import '../widgets/assessment_intro_sheet.dart';
 import '../widgets/communication_alert.dart';
 
@@ -53,6 +53,11 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
   bool _flushing = false;
   _SaveState _saveState = _SaveState.none;
   bool _finishing = false;
+
+  /// After See results (FT-039): the step being prepared, or null before.
+  /// Once set the answers are locked and the questionnaire is gone.
+  PrepStep? _prep;
+  bool _prepFailed = false;
 
   /// Coming back to a check-in with answers already in: Welcome back
   /// (FT-067) before the question. Continue drops it.
@@ -378,118 +383,65 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
       }
       return;
     }
-    setState(() => _finishing = true);
-    // The server checks the check-in is complete and locks it (FT-029).
+    await _prepare();
+  }
+
+  /// Sends, scores and gets the suggestion (FT-039), then opens the
+  /// results. Runs once at a time; Try again picks up from the failed step.
+  /// Every step is safe to repeat on the server.
+  Future<void> _prepare() async {
+    if (_finishing) return;
+    final flow = _flow!;
     final started = ref.read(activeAssessmentProvider);
     final assessmentId = _assessmentId;
+    final repo = ref.read(assessmentRepositoryProvider);
+    setState(() {
+      _finishing = true;
+      _prepFailed = false;
+      _prep ??= PrepStep.send;
+    });
     try {
-      if (started == null || assessmentId == null) {
-        throw StateError('No check-in to submit');
+      if (_prep == PrepStep.send) {
+        if (started == null || assessmentId == null) {
+          throw StateError('No check-in to submit');
+        }
+        // The server checks the check-in is complete and locks it (FT-029).
+        await repo.submit(
+          assessmentId: assessmentId,
+          questionBankVersionId: flow.set.bankVersionId,
+          scoringVersionId: started.scoringVersionId,
+          answers: flow.answers,
+        );
+        if (!mounted) return;
+        setState(() => _prep = PrepStep.score);
       }
-      await ref
-          .read(assessmentRepositoryProvider)
-          .submit(
-            assessmentId: assessmentId,
-            questionBankVersionId: flow.set.bankVersionId,
-            scoringVersionId: started.scoringVersionId,
-            answers: flow.answers,
-          );
-      // Score before moving on (FT-030): scoring sets completed_at, and the
-      // onboarding guard keeps the parent here until it's set. Both calls
-      // are safe to repeat if the parent taps again after a failure.
-      await ref.read(assessmentRepositoryProvider).score(assessmentId);
+      if (_prep == PrepStep.score) {
+        // Scoring sets completed_at, which the onboarding guard waits for.
+        await repo.score(assessmentId!);
+        if (!mounted) return;
+        setState(() => _prep = PrepStep.suggest);
+      }
+      // The results screen needs all eight results and the server's three
+      // suggested focus areas (FT-033); check they're there before going.
+      final results = await repo.latestResults();
+      if (results == null || results.domains.length != 8) {
+        throw StateError('Results are not ready');
+      }
+      ResultsSections.suggested(results.domains);
       final userId = ref.read(authGatewayProvider).currentUserId;
       if (userId != null) {
         ref.read(onboardingCompleteCacheProvider.notifier).invalidate(userId);
       }
-    } catch (e) {
-      debugPrint('Submitting the questionnaire failed: $e');
       if (!mounted) return;
-      setState(() => _finishing = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'We couldn\'t send your answers. Check your connection and try '
-            'again.',
-          ),
-        ),
-      );
-      return;
-    }
-    if (!mounted) return;
-    final notifier = ref.read(questionnaireNotifierProvider.notifier)
-      ..resetQuestionnaire();
-    final child = ref.read(childNotifierProvider);
-    final ageGroup = child == null
-        ? '1-2'
-        : (child.ageGroup.isNotEmpty
-              ? child.ageGroup
-              : child.ageGroupFromBirthDate);
-    final labels = [for (final o in flow.set.answerOptions) o.label];
-
-    // Hand the answers to the existing results step, keyed by question
-    // key as before.
-    final regular = <QuestionModel>[];
-    final comm = <CommSlotState>[];
-    for (final slot in flow.set.slots) {
-      final domain = QuestionnaireFlow.domains
-          .firstWhere((d) => d.code == slot.domainCode)
-          .name;
-      if (slot.domainCode == 'communication') {
-        var state = CommSlotState.initial(
-          slotIndex: comm.length,
-          chain: [
-            for (final s in slot.steps)
-              CommQuestionNode(
-                id: s.key,
-                text: _fill(
-                  s.prompt,
-                  child?.name,
-                  ChildGender.fromValue(child?.gender),
-                ),
-              ),
-          ],
-        );
-        for (var i = 0; i < slot.steps.length; i++) {
-          final score = flow.answers[slot.steps[i].id];
-          if (score != null) state = state.withScore(i, score);
-        }
-        comm.add(state);
-      } else {
-        final q = slot.primary;
-        regular.add(
-          QuestionModel(
-            id: q.key,
-            domain: domain,
-            ageGroup: ageGroup,
-            questionNumber: q.sortOrder,
-            questionText: _fill(
-              q.prompt,
-              child?.name,
-              ChildGender.fromValue(child?.gender),
-            ),
-            options: labels,
-          ),
-        );
-        notifier.answerQuestion(q.key, flow.answers[q.id]!);
-      }
-    }
-    notifier.syncCommSlots(comm);
-    try {
-      await notifier.completeAssessment(
-        regularQuestions: regular,
-        commSlots: comm,
-      );
-      if (mounted) context.go(AppRoutes.onboardingPriorities);
+      ref.read(questionnaireNotifierProvider.notifier).resetQuestionnaire();
+      context.go(AppRoutes.onboardingPriorities);
     } catch (e) {
-      debugPrint('Finishing the questionnaire failed: $e');
+      debugPrint('Preparing the results failed at $_prep: $e');
       if (!mounted) return;
-      setState(() => _finishing = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Something went wrong on our side. Please try again.'),
-        ),
-      );
+      setState(() {
+        _finishing = false;
+        _prepFailed = true;
+      });
     }
   }
 
@@ -502,7 +454,18 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
       backgroundColor: scheme.background,
       body: AuthBackground(
         child: SafeArea(
-          child: flow != null && _welcome
+          child: _prep != null
+              ? PopScope(
+                  // Answers are locked; there's nothing to go back to.
+                  canPop: false,
+                  child: PreparingResults(
+                    childName: child?.name,
+                    step: _prep!,
+                    failed: _prepFailed,
+                    onRetry: _prepare,
+                  ),
+                )
+              : flow != null && _welcome
               ? _WelcomeBack(
                   flow: flow,
                   parentName: ref
