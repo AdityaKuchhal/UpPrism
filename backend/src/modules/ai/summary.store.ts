@@ -86,6 +86,18 @@ export const supabaseSummaryStore: SummaryStore = {
     return { assessmentId: assessment.data.id as string, facts };
   },
 
+  async recentRuns(assessmentId, sinceIso) {
+    const { data, error } = await supabaseAdmin
+      .from('ai_analysis_runs')
+      .select('status, created_at')
+      .eq('assessment_id', assessmentId)
+      .eq('purpose', 'assessment_summary')
+      .gte('created_at', sinceIso)
+      .order('created_at', { ascending: false });
+    fail(error);
+    return (data ?? []) as { status: string; created_at: string }[];
+  },
+
   async latestCompletedRun(assessmentId, promptVersion, model) {
     const { data, error } = await supabaseAdmin
       .from('ai_analysis_runs')

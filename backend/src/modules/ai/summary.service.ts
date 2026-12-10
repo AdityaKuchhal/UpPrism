@@ -17,6 +17,11 @@ export interface SummaryStore {
   canAccess(userId: string, childId: string): Promise<boolean>;
   /** Latest scored check-in with focus areas chosen, or null. */
   loadFacts(childId: string): Promise<{ assessmentId: string; facts: SummaryFacts } | null>;
+  /** Runs for this check-in since a time, newest first (status and start only). */
+  recentRuns(
+    assessmentId: string,
+    sinceIso: string,
+  ): Promise<{ status: string; created_at: string }[]>;
   latestCompletedRun(
     assessmentId: string,
     promptVersion: string,
@@ -31,7 +36,11 @@ export interface SummaryStore {
   }): Promise<string>;
   finishRun(
     id: string,
-    result: { status: 'completed' | 'blocked' | 'failed'; output?: SummaryOutput; errorCode?: string },
+    result: {
+      status: 'completed' | 'blocked' | 'failed';
+      output?: SummaryOutput;
+      errorCode?: string;
+    },
   ): Promise<void>;
 }
 
@@ -39,7 +48,23 @@ export interface SummaryResponse extends SummaryOutput {
   source: 'ai' | 'fallback';
   disclaimer: string;
   run_id: string | null;
+  /** True when asking again later may get the written summary. */
+  retryable: boolean;
+  /** Seconds the app should wait before asking again; null when retryable is false. */
+  retry_after_seconds: number | null;
 }
+
+/** One provider call per check-in per minute, at most five failed tries a day (FT-038). */
+export const RETRY_COOLDOWN_SECONDS = 60;
+export const MAX_FAILED_TRIES_PER_DAY = 5;
+
+const TRANSIENT = new Set([
+  'timeout',
+  'rate_limited',
+  'overloaded',
+  'invalid_output',
+  'provider_error',
+]);
 
 type Generate = typeof generateStructured;
 
@@ -47,15 +72,20 @@ type Generate = typeof generateStructured;
  * The parent summary for a child's latest check-in (FT-037). The model only
  * writes wording about results and activities already decided; its output
  * is schema-checked and safety-checked before it's saved or returned.
- * Blocked output gets the pre-written explanation; a provider failure is a
- * retryable 503 and never blocks the results themselves.
+ * Blocked output or a provider failure gets the pre-written explanation
+ * (FT-038), so the parent never sees a blank; failures say whether and when
+ * to try again. Nothing here touches recommendations, so a retry can't
+ * create duplicate activity rows.
  */
 export async function getSummary(
   userId: string,
   childId: string,
   store: SummaryStore,
   generate: Generate = generateStructured,
-  config = { model: env.ANTHROPIC_MODEL, promptVersion: env.ANTHROPIC_PROMPT_VERSION },
+  config = {
+    model: env.ANTHROPIC_MODEL,
+    promptVersion: env.ANTHROPIC_PROMPT_VERSION,
+  },
 ): Promise<SummaryResponse> {
   if (!(await store.canAccess(userId, childId))) {
     throw new ApiError(404, 'CHILD_NOT_FOUND', "We couldn't find that child.");
@@ -76,7 +106,26 @@ export async function getSummary(
     config.model,
   );
   if (saved && checkSummary(input, saved.output).ok) {
-    return { ...saved.output, source: 'ai', disclaimer: DISCLAIMER, run_id: saved.id };
+    return { ...saved.output, ...aiMeta(saved.id) };
+  }
+
+  // Rate-limit tries: a run started in the last minute (in flight or failed)
+  // means no new provider call, so repeated taps can't stack up calls or rows.
+  const now = Date.now();
+  const recent = await store.recentRuns(
+    loaded.assessmentId,
+    new Date(now - 24 * 3600 * 1000).toISOString(),
+  );
+  const failedToday = recent.filter((r) => r.status === 'failed' || r.status === 'blocked').length;
+  if (failedToday >= MAX_FAILED_TRIES_PER_DAY) {
+    return fallback(input, false);
+  }
+  const last = recent[0];
+  if (last && last.status !== 'completed') {
+    const waited = (now - Date.parse(last.created_at)) / 1000;
+    if (waited < RETRY_COOLDOWN_SECONDS) {
+      return fallback(input, true, Math.ceil(RETRY_COOLDOWN_SECONDS - waited));
+    }
   }
 
   const runId = await store.startRun({
@@ -96,25 +145,48 @@ export async function getSummary(
     output = result.output;
   } catch (err) {
     const kind = err instanceof AiFailure ? err.kind : 'provider_error';
-    // Kind only: no prompt, output or child details in the logs.
+    // Kind and run only: no prompt, output, provider message or child details.
     logger.warn({ runId, kind }, 'ai summary failed');
     await store.finishRun(runId, { status: 'failed', errorCode: kind });
-    throw new ApiError(
-      503,
-      'AI_UNAVAILABLE',
-      "The written summary isn't available right now. Your results are saved; try again in a moment.",
-    );
+    // The parent still gets the pre-written wording for the activities they
+    // already have; the app shows it with a calm "try again" option.
+    const canRetry = TRANSIENT.has(kind) && failedToday + 1 < MAX_FAILED_TRIES_PER_DAY;
+    return fallback(input, canRetry, canRetry ? RETRY_COOLDOWN_SECONDS : undefined);
   }
 
   const verdict = checkSummary(input, output);
   if (!verdict.ok) {
     logger.warn({ runId, reason: verdict.reason }, 'ai summary blocked');
-    await store.finishRun(runId, { status: 'blocked', errorCode: verdict.reason });
-    return { ...fallbackSummary(input), source: 'fallback', disclaimer: DISCLAIMER, run_id: null };
+    await store.finishRun(runId, {
+      status: 'blocked',
+      errorCode: verdict.reason,
+    });
+    return fallback(input, false);
   }
 
   await store.finishRun(runId, { status: 'completed', output });
-  return { ...output, source: 'ai', disclaimer: DISCLAIMER, run_id: runId };
+  return { ...output, ...aiMeta(runId) };
+}
+
+function aiMeta(runId: string) {
+  return {
+    source: 'ai' as const,
+    disclaimer: DISCLAIMER,
+    run_id: runId,
+    retryable: false,
+    retry_after_seconds: null,
+  };
+}
+
+function fallback(input: SummaryInput, retryable: boolean, after?: number): SummaryResponse {
+  return {
+    ...fallbackSummary(input),
+    source: 'fallback',
+    disclaimer: DISCLAIMER,
+    run_id: null,
+    retryable,
+    retry_after_seconds: retryable ? (after ?? RETRY_COOLDOWN_SECONDS) : null,
+  };
 }
 
 /** The pre-written explanation shown when the model's output is blocked. */
