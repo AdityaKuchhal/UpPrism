@@ -47,17 +47,24 @@ class AppBottomNav extends ConsumerWidget {
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 60,
+        // 60pt at the default text size; grows instead of clipping when
+        // large accessibility text makes the items taller.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               for (var i = 0; i < items.length; i++)
-                _NavItem(
-                  item: items[i],
-                  selected: i == currentIndex,
-                  scheme: scheme,
-                  onTap: () => onTap(i),
+                // Loose Flexible keeps the natural spaceEvenly layout at the
+                // default size but caps each item at an equal share of the
+                // width, so all four tabs stay on screen at large text.
+                Flexible(
+                  child: _NavItem(
+                    item: items[i],
+                    selected: i == currentIndex,
+                    scheme: scheme,
+                    onTap: () => onTap(i),
+                  ),
                 ),
             ],
           ),
@@ -93,10 +100,16 @@ class _NavItem extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            // Full bar height at the default size, as before; taller items
+            // at large text grow the bar instead.
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 60),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space2),
               child: Center(
+                // Size to the content, not the (now unbounded) bar height or
+                // the item's full width share.
+                widthFactor: 1,
+                heightFactor: 1,
                 // Active item: raised teal pill with icon and label; inactive
                 // labels stay visible (Frontend Spec v3 §5.4).
                 child: selected
@@ -118,6 +131,8 @@ class _NavItem extends StatelessWidget {
   }
 }
 
+const _maxLabelScale = 1.3;
+
 class _NavItemContent extends StatelessWidget {
   final AppBottomNavItem item;
   final bool selected;
@@ -137,9 +152,17 @@ class _NavItemContent extends StatelessWidget {
       children: [
         Icon(selected ? item.activeIcon : item.icon, color: color, size: 22),
         const SizedBox(height: 2),
-        Text(
-          item.label,
-          style: AppTypography.typeMicro.copyWith(color: color),
+        // Tab labels scale with system text up to 1.3x, then shrink to fit
+        // their tab if still too wide — keeps all four tabs on one row.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            item.label,
+            maxLines: 1,
+            softWrap: false,
+            textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: _maxLabelScale),
+            style: AppTypography.typeMicro.copyWith(color: color),
+          ),
         ),
       ],
     );
