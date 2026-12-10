@@ -24,6 +24,12 @@ class _Saved {
 }
 
 class _FakeAssessments implements AssessmentRepository {
+  @override
+  Future<List<String>> savePriorities({
+    required String assessmentId,
+    required List<String> domains,
+  }) async => domains;
+
   final saved = <_Saved>[];
   Map<String, int> server = {};
   bool offline = false;
@@ -58,8 +64,10 @@ class _FakeAssessments implements AssessmentRepository {
     if (submitFails) throw Exception('rejected');
     final sorted = answers.entries.map((e) => '${e.key}=${e.value}').toList()
       ..sort();
-    submitted.add('$assessmentId $questionBankVersionId $scoringVersionId '
-        '${sorted.join(',')}');
+    submitted.add(
+      '$assessmentId $questionBankVersionId $scoringVersionId '
+      '${sorted.join(',')}',
+    );
     return SubmittedAssessment(
       id: assessmentId,
       status: 'submitted',
@@ -74,6 +82,7 @@ class _FakeAssessments implements AssessmentRepository {
     scored.add(assessmentId);
     return [];
   }
+
   @override
   Future<AssessmentResults?> latestResults() async => null;
 }
@@ -86,29 +95,32 @@ class _FakeBank implements QuestionBankRepository {
   Future<EligibleQuestionSet> eligibleQuestions(
     String childId, {
     String? assessmentId,
-  }) async => EligibleQuestionSet.fromRows(rows ?? [
-    for (final (i, key) in ['fm1', 'fm2'].indexed)
-      {
-        'question_bank_version_id': 'v2',
-        'age_months': 30,
-        'question_id': 'id-$key',
-        'question_key': key,
-        'domain_code': 'fine_motor',
-        'domain_position': 1,
-        'slot_key': 'fm.$i',
-        'fallback_level': 0,
-        'sort_order': i + 1,
-        'prompt': 'Does {name} stack blocks $i?',
-        'helper_text': 'Like a small tower.',
-        'fallback_question_id': null,
-        'fallback_trigger_score': null,
-        'answer_options': [
-          {'score': 0, 'label': 'Not yet'},
-          {'score': 1, 'label': 'Sometimes'},
-          {'score': 2, 'label': 'Consistently'},
+  }) async => EligibleQuestionSet.fromRows(
+    rows ??
+        [
+          for (final (i, key) in ['fm1', 'fm2'].indexed)
+            {
+              'question_bank_version_id': 'v2',
+              'age_months': 30,
+              'question_id': 'id-$key',
+              'question_key': key,
+              'domain_code': 'fine_motor',
+              'domain_position': 1,
+              'slot_key': 'fm.$i',
+              'fallback_level': 0,
+              'sort_order': i + 1,
+              'prompt': 'Does {name} stack blocks $i?',
+              'helper_text': 'Like a small tower.',
+              'fallback_question_id': null,
+              'fallback_trigger_score': null,
+              'answer_options': [
+                {'score': 0, 'label': 'Not yet'},
+                {'score': 1, 'label': 'Sometimes'},
+                {'score': 2, 'label': 'Consistently'},
+              ],
+            },
         ],
-      },
-  ]);
+  );
 }
 
 void main() {
@@ -127,24 +139,31 @@ void main() {
     assessments = _FakeAssessments()
       ..server = server
       ..offline = offline;
-    final container = ProviderContainer(overrides: [
-      assessmentRepositoryProvider.overrideWithValue(assessments),
-      questionBankRepositoryProvider.overrideWithValue(_FakeBank(rows)),
-      authGatewayProvider
-          .overrideWithValue(FakeAuthGateway()..firstName = parentName),
-    ]);
+    final container = ProviderContainer(
+      overrides: [
+        assessmentRepositoryProvider.overrideWithValue(assessments),
+        questionBankRepositoryProvider.overrideWithValue(_FakeBank(rows)),
+        authGatewayProvider.overrideWithValue(
+          FakeAuthGateway()..firstName = parentName,
+        ),
+      ],
+    );
     addTearDown(container.dispose);
     final now = DateTime.now();
-    container.read(childNotifierProvider.notifier).setChild(ChildModel(
-      id: 'child-1',
-      parentId: 'parent-1',
-      name: 'Maya',
-      dateOfBirth: DateTime(now.year - 2, now.month - 6, 1),
-      gender: 'girl',
-      ageGroup: '2-3',
-      createdAt: now,
-      updatedAt: now,
-    ));
+    container
+        .read(childNotifierProvider.notifier)
+        .setChild(
+          ChildModel(
+            id: 'child-1',
+            parentId: 'parent-1',
+            name: 'Maya',
+            dateOfBirth: DateTime(now.year - 2, now.month - 6, 1),
+            gender: 'girl',
+            ageGroup: '2-3',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
     container.read(activeAssessmentProvider.notifier).state = StartedAssessment(
       id: 'draft-1',
       questionBankVersionId: 'v2',
@@ -152,10 +171,12 @@ void main() {
       childAgeMonths: 30,
       startedAt: now,
     );
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: const MaterialApp(home: QuestionnairePage()),
-    ));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: QuestionnairePage()),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -195,8 +216,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Question 2 of 2'), findsOneWidget);
   });
-  testWidgets('resumes at the first question the server has no answer for',
-      (tester) async {
+  testWidgets('resumes at the first question the server has no answer for', (
+    tester,
+  ) async {
     await open(tester, server: {'id-fm1': 2});
     await tester.tap(find.text('Continue questionnaire'));
     await tester.pumpAndSettle();
@@ -210,8 +232,9 @@ void main() {
     expect(selected.single.properties.label, startsWith('Consistently'));
   });
 
-  testWidgets('Saved only after the server confirms; Retry when it fails',
-      (tester) async {
+  testWidgets('Saved only after the server confirms; Retry when it fails', (
+    tester,
+  ) async {
     await open(tester, offline: true);
     expect(find.text('Saved'), findsNothing);
 
@@ -282,7 +305,10 @@ void main() {
     await tester.tap(find.text('Next domain'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Communication works a little differently'), findsOneWidget);
+    expect(
+      find.text('Communication works a little differently'),
+      findsOneWidget,
+    );
     expect(find.textContaining('find where Maya is'), findsOneWidget);
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
@@ -292,8 +318,9 @@ void main() {
     expect(find.text("You haven't heard this yet"), findsOneWidget);
   });
 
-  testWidgets('a simpler step keeps the earlier answer locked below',
-      (tester) async {
+  testWidgets('a simpler step keeps the earlier answer locked below', (
+    tester,
+  ) async {
     await open(tester, rows: chain, server: {'id-share': 2});
     await tester.tap(find.text('Continue questionnaire'));
     await tester.pumpAndSettle();
@@ -318,31 +345,30 @@ void main() {
   });
 
   group('Welcome back (FT-067)', () {
-    testWidgets('greets a returning parent with progress and the next question',
-        (tester) async {
-      await open(tester, server: {'id-fm1': 2});
-      expect(find.text('Welcome back, Priya'), findsOneWidget);
-      expect(
-        find.text("Maya's questionnaire is saved right where you left it."),
-        findsOneWidget,
-      );
-      expect(find.text('1 of 2 answered'), findsOneWidget);
-      expect(find.textContaining('Next up · '), findsOneWidget);
-      expect(find.textContaining('Her plan and dashboard'), findsOneWidget);
+    testWidgets(
+      'greets a returning parent with progress and the next question',
+      (tester) async {
+        await open(tester, server: {'id-fm1': 2});
+        expect(find.text('Welcome back, Priya'), findsOneWidget);
+        expect(
+          find.text("Maya's questionnaire is saved right where you left it."),
+          findsOneWidget,
+        );
+        expect(find.text('1 of 2 answered'), findsOneWidget);
+        expect(find.textContaining('Next up · '), findsOneWidget);
+        expect(find.textContaining('Her plan and dashboard'), findsOneWidget);
 
-      await tester.tap(find.text('Continue questionnaire'));
-      await tester.pumpAndSettle();
-      expect(find.text('Welcome back, Priya'), findsNothing);
-      expect(find.text('Question 2 of 2'), findsOneWidget);
-    });
+        await tester.tap(find.text('Continue questionnaire'));
+        await tester.pumpAndSettle();
+        expect(find.text('Welcome back, Priya'), findsNothing);
+        expect(find.text('Question 2 of 2'), findsOneWidget);
+      },
+    );
 
-    testWidgets('a simpler step answered still counts one question',
-        (tester) async {
-      await open(
-        tester,
-        rows: chain,
-        server: {'id-share': 2, 'id-phrases': 0},
-      );
+    testWidgets('a simpler step answered still counts one question', (
+      tester,
+    ) async {
+      await open(tester, rows: chain, server: {'id-share': 2, 'id-phrases': 0});
       expect(find.text('1 of 2 answered'), findsOneWidget);
       expect(find.text('Does Maya words?'), findsOneWidget);
     });
@@ -371,15 +397,18 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('the last answer opens it with each domain counted',
-        (tester) async {
+    testWidgets('the last answer opens it with each domain counted', (
+      tester,
+    ) async {
       await open(tester);
       await answerAll(tester);
 
       expect(find.text('Questionnaire complete'), findsOneWidget);
       expect(
-        find.text('Thank you. You answered all 2 questions about Maya '
-            'across the 1 domain.'),
+        find.text(
+          'Thank you. You answered all 2 questions about Maya '
+          'across the 1 domain.',
+        ),
         findsOneWidget,
       );
       expect(find.text('Fine Motor'), findsOneWidget);
@@ -389,8 +418,9 @@ void main() {
       expect(find.text('Review answers'), findsOneWidget);
     });
 
-    testWidgets('a domain opens at its first question and leads back',
-        (tester) async {
+    testWidgets('a domain opens at its first question and leads back', (
+      tester,
+    ) async {
       await open(tester);
       await answerAll(tester);
 
@@ -406,17 +436,17 @@ void main() {
       await tester.tap(find.text('Back to summary'));
       await tester.pumpAndSettle();
       expect(find.text('Questionnaire complete'), findsOneWidget);
-      expect(assessments.saved.map((s) => '$s'),
-          ['id-fm1=2', 'id-fm2=1', 'id-fm1=0']);
+      expect(assessments.saved.map((s) => '$s'), [
+        'id-fm1=2',
+        'id-fm2=1',
+        'id-fm1=0',
+      ]);
     });
 
-    testWidgets('changing an answer to Not yet asks the simpler step first',
-        (tester) async {
-      await open(
-        tester,
-        rows: chain,
-        server: {'id-share': 2, 'id-phrases': 2},
-      );
+    testWidgets('changing an answer to Not yet asks the simpler step first', (
+      tester,
+    ) async {
+      await open(tester, rows: chain, server: {'id-share': 2, 'id-phrases': 2});
       expect(find.text('Questionnaire complete'), findsOneWidget);
       await tester.tap(find.text('Communication'));
       await tester.pumpAndSettle();
@@ -426,12 +456,15 @@ void main() {
       await tester.tap(find.text('Next question'));
       await tester.pumpAndSettle();
       expect(find.text('Does Maya words?'), findsOneWidget);
-      expect(find.text('Communication works a little differently'),
-          findsNothing);
+      expect(
+        find.text('Communication works a little differently'),
+        findsNothing,
+      );
     });
 
-    testWidgets('opening a finished check-in shows it, not Welcome back',
-        (tester) async {
+    testWidgets('opening a finished check-in shows it, not Welcome back', (
+      tester,
+    ) async {
       await open(tester, server: {'id-fm1': 2, 'id-fm2': 2});
       expect(find.textContaining('Welcome back'), findsNothing);
       expect(find.text('Questionnaire complete'), findsOneWidget);
@@ -439,21 +472,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Question 1 of 2'), findsOneWidget);
     });
-  
-    testWidgets('See results submits the saved answers and versions',
-        (tester) async {
+
+    testWidgets('See results submits the saved answers and versions', (
+      tester,
+    ) async {
       await open(tester, server: {'id-fm1': 2, 'id-fm2': 1});
       await tester.tap(find.text("See Maya's results"));
       await tester.pump();
-      expect(assessments.submitted,
-          ['draft-1 v2 scoring-v1 id-fm1=2,id-fm2=1']);
+      expect(assessments.submitted, [
+        'draft-1 v2 scoring-v1 id-fm1=2,id-fm2=1',
+      ]);
       await tester.pumpAndSettle();
       // Scored before leaving, so the guard lets the parent through.
       expect(assessments.scored, ['draft-1']);
     });
 
-    testWidgets('a refused submit keeps the parent here to try again',
-        (tester) async {
+    testWidgets('a refused submit keeps the parent here to try again', (
+      tester,
+    ) async {
       await open(tester, server: {'id-fm1': 2, 'id-fm2': 1});
       assessments.submitFails = true;
       await tester.tap(find.text("See Maya's results"));

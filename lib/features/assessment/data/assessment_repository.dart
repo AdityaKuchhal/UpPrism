@@ -165,6 +165,14 @@ abstract class AssessmentRepository {
   /// The stored results of the child's latest scored check-in, or null
   /// when there isn't one. Only reads, so retrying never resubmits.
   Future<AssessmentResults?> latestResults();
+
+  /// Saves [domains] as the child's three focus areas, ranked in that order
+  /// (FT-034). Saving the same three again changes nothing. Returns the
+  /// saved domain codes by rank.
+  Future<List<String>> savePriorities({
+    required String assessmentId,
+    required List<String> domains,
+  });
 }
 
 /// supabase/migrations/20261211000000_start_assessment.sql
@@ -290,6 +298,18 @@ class SupabaseAssessmentRepository implements AssessmentRepository {
           DomainResult.fromRow(Map<String, dynamic>.from(r as Map)),
       ],
     );
+  }
+
+  @override
+  Future<List<String>> savePriorities({
+    required String assessmentId,
+    required List<String> domains,
+  }) async {
+    final rows = await SupabaseService.client.rpc(
+      'save_priorities',
+      params: {'p_assessment_id': assessmentId, 'p_domains': domains},
+    );
+    return [for (final r in rows as List) (r as Map)['domain_code'] as String];
   }
 }
 

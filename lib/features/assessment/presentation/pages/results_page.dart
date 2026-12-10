@@ -18,11 +18,11 @@ import '../../../../core/widgets/feedback/app_skeleton.dart';
 import '../../../auth/presentation/widgets/auth_layout.dart';
 import '../../data/assessment_repository.dart';
 import '../../domain/results_sections.dart';
+import '../providers/priority_selection_provider.dart';
 import '../widgets/stage_dots.dart';
 import 'domain_detail_page.dart';
 
-/// The three focus areas chosen on the results screen, kept until FT-034
-/// saves them.
+/// The three focus areas saved from the results screen (FT-034), by rank.
 final chosenFocusAreasProvider = StateProvider<List<String>?>((ref) => null);
 
 /// Results and focus areas in one screen (FT-031): the three suggested
@@ -40,6 +40,8 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
   AssessmentResults? _results;
   ResultsSections? _sections;
   bool _failed = false;
+  bool _saving = false;
+  bool _saveFailed = false;
 
   /// Focus slot a dragged domain is over, for the drop outline.
   int? _hoverSlot;
@@ -96,13 +98,35 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
     );
   }
 
-  void _buildPlan() {
+  /// Saves the three focus areas on the server (FT-034), then opens home.
+  /// The onboarding guard checks the saved rows, so home stays shut until
+  /// the save went through.
+  Future<void> _buildPlan() async {
     final sections = _sections;
-    if (sections == null || !sections.canBuildPlan) return;
-    ref.read(chosenFocusAreasProvider.notifier).state = [
-      for (final r in sections.focus) r.domainCode,
-    ];
-    context.go(AppRoutes.home);
+    final results = _results;
+    if (sections == null || results == null || !sections.canBuildPlan) return;
+    if (_saving) return;
+    final domains = [for (final r in sections.focus) r.domainCode];
+    setState(() {
+      _saving = true;
+      _saveFailed = false;
+    });
+    try {
+      final saved = await ref
+          .read(assessmentRepositoryProvider)
+          .savePriorities(assessmentId: results.assessmentId, domains: domains);
+      if (!mounted) return;
+      ref.read(chosenFocusAreasProvider.notifier).state = saved;
+      ref.read(prioritySelectionNotifierProvider.notifier).setPriorities(saved);
+      context.go(AppRoutes.home);
+    } catch (e) {
+      debugPrint('Saving the focus areas failed: $e');
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _saveFailed = true;
+      });
+    }
   }
 
   @override
@@ -213,6 +237,31 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
                         ),
                       ),
                     ),
+                    if (_saveFailed)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.space5,
+                          AppSpacing.space2,
+                          AppSpacing.space5,
+                          0,
+                        ),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            "Couldn't save your focus areas. Check your "
+                            'connection and try again.',
+                            textAlign: TextAlign.center,
+                            style: AppTypography.typeCaption.copyWith(
+                              color: AppColors.statusFor(
+                                AppColors.error,
+                                isDark:
+                                    Theme.of(context).brightness ==
+                                    Brightness.dark,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
                         AppSpacing.space5,
@@ -223,6 +272,7 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
                       child: AppButton.primary(
                         label: 'Build the plan',
                         trailingIcon: Icons.arrow_forward_rounded,
+                        isLoading: _saving,
                         onPressed: sections != null && sections.canBuildPlan
                             ? _buildPlan
                             : null,
