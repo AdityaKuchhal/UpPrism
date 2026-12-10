@@ -68,24 +68,32 @@ final _questions = EligibleQuestionSet.fromRows([
   _q('s1', 'sensory', 2, 'sen_a', 'Does {name} cope with loud noises?'),
 ]);
 
-DomainResult _r(String code, double pct, String level) => DomainResult(
+DomainResult _r(
+  String code,
+  double pct,
+  String level, [
+  String section = 'still_building',
+  int? rank,
+]) => DomainResult(
   domainCode: code,
   rawScore: pct / 10,
   maxScore: 10,
   percentage: pct,
   displayLevel: level,
   explanation: '$code summary.',
+  section: section,
+  focusRank: rank,
 );
 
 final _domains = [
-  _r('communication', 20, 'Emerging'),
-  _r('cognitive', 30, 'Emerging'),
-  _r('daily_living', 35, 'Emerging'),
+  _r('communication', 20, 'Emerging', 'focus', 1),
+  _r('cognitive', 30, 'Emerging', 'focus', 2),
+  _r('daily_living', 35, 'Emerging', 'focus', 3),
   _r('fine_motor', 60, 'Building'),
   _r('attention_play', 65, 'Building'),
-  _r('gross_motor', 80, 'Consistent'),
-  _r('social_emotional', 90, 'Consistent'),
-  _r('sensory', 100, 'Consistent'),
+  _r('gross_motor', 80, 'Consistent', 'strengths'),
+  _r('social_emotional', 90, 'Consistent', 'strengths'),
+  _r('sensory', 100, 'Consistent', 'strengths'),
 ];
 
 class _FakeAssessments implements AssessmentRepository {

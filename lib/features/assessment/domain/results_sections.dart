@@ -4,13 +4,11 @@ import 'questionnaire_flow.dart';
 /// The results screen's three sections (FT-031): Domains to focus on,
 /// Still building and Strengths.
 ///
-/// Sections follow the stage scoring gave each domain (scoring v2):
-/// Emerging (0-40%) is a focus area, Building (41-70%) is still building
-/// and Consistent (71-100%) is a strength. Focus holds exactly [focusSize]:
-/// the weakest Emerging domains, filled up with the next weakest when
-/// fewer than three are Emerging. Emerging domains past the third go to
-/// Still building. A parent can swap a focus area only with a
-/// still-building domain; strengths are locked.
+/// The server decides the suggestion (suggest_priorities, FT-033): the three
+/// lowest domains are focus, ranked; the rest are still building unless
+/// Consistent, which are strengths. Ties go by questionnaire order. This
+/// only lays out what it returned. A parent can swap a focus area only with
+/// a still-building domain; strengths are locked.
 class ResultsSections {
   static const focusSize = 3;
 
@@ -20,17 +18,23 @@ class ResultsSections {
 
   const ResultsSections._(this.focus, this.stillBuilding, this.strengths);
 
+  /// Throws a [StateError] when [results] don't carry the server's
+  /// suggestion, so the screen shows its retry instead of guessing.
   factory ResultsSections.suggested(List<DomainResult> results) {
-    final sorted = [...results]..sort(_weakestFirst);
-    // Weakest first, so the first three are the weakest Emerging domains,
-    // or all of them plus the closest weakest when fewer than three.
-    final focus = sorted.take(focusSize).toList();
-    final rest = [for (final r in sorted) if (!focus.contains(r)) r];
-    return ResultsSections._(
-      focus,
-      [for (final r in rest) if (r.displayLevel != 'Consistent') r],
-      [for (final r in rest) if (r.displayLevel == 'Consistent') r],
-    );
+    List<DomainResult> inSection(String section) => [
+      for (final r in results)
+        if (r.section == section) r,
+    ]..sort(_weakestFirst);
+    final focus = inSection('focus')
+      ..sort((a, b) => (a.focusRank ?? 0).compareTo(b.focusRank ?? 0));
+    final stillBuilding = inSection('still_building');
+    final strengths = inSection('strengths');
+    if (focus.length != focusSize ||
+        focus.length + stillBuilding.length + strengths.length !=
+            results.length) {
+      throw StateError('Results have no suggested priorities');
+    }
+    return ResultsSections._(focus, stillBuilding, strengths);
   }
 
   bool get canBuildPlan => focus.length == focusSize;
@@ -40,7 +44,9 @@ class ResultsSections {
   /// Consistent domain only fills focus when nothing is still building,
   /// so it can't be swapped out.)
   ResultsSections swap(int slot, String domainCode) {
-    final incoming = stillBuilding.indexWhere((r) => r.domainCode == domainCode);
+    final incoming = stillBuilding.indexWhere(
+      (r) => r.domainCode == domainCode,
+    );
     if (slot < 0 || slot >= focus.length || incoming < 0) return this;
     final outgoing = focus[slot];
     final focusNext = [...focus]..[slot] = stillBuilding[incoming];
@@ -51,8 +57,8 @@ class ResultsSections {
     return ResultsSections._(focusNext, buildingNext, strengths);
   }
 
-  /// Lowest percentage first; ties keep questionnaire order, so the same
-  /// results always give the same suggestion.
+  /// Lowest percentage first, ties in questionnaire order: the order the
+  /// server uses, kept when a swap sends a domain back.
   static int _weakestFirst(DomainResult a, DomainResult b) {
     final byScore = a.percentage.compareTo(b.percentage);
     if (byScore != 0) return byScore;
