@@ -3,18 +3,28 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { AiFailure, generateStructured, type ParseClient } from '../../src/lib/ai-client.js';
 import { ApiError } from '../../src/lib/api-error.js';
-import { ageBand, buildSummaryInput, type SummaryFacts } from '../../src/modules/ai/summary.input.js';
-import { checkSummary } from '../../src/modules/ai/summary.safety.js';
 import {
-  summaryOutputSchema,
-  type SummaryOutput,
-} from '../../src/modules/ai/summary.schema.js';
-import { getSummary, type SummaryStore } from '../../src/modules/ai/summary.service.js';
+  ageBand,
+  buildSummaryInput,
+  type SummaryFacts,
+} from '../../src/modules/ai/summary.input.js';
+import { checkSummary } from '../../src/modules/ai/summary.safety.js';
+import { summaryOutputSchema, type SummaryOutput } from '../../src/modules/ai/summary.schema.js';
+import {
+  getSummary,
+  MAX_FAILED_TRIES_PER_DAY,
+  RETRY_COOLDOWN_SECONDS,
+  type SummaryStore,
+} from '../../src/modules/ai/summary.service.js';
 
 const facts: SummaryFacts = {
   ageMonths: 30,
   domainResults: [
-    { domain_code: 'communication', percentage: 20.4, display_level: 'Emerging' },
+    {
+      domain_code: 'communication',
+      percentage: 20.4,
+      display_level: 'Emerging',
+    },
     { domain_code: 'cognitive', percentage: 35, display_level: 'Emerging' },
     { domain_code: 'fine_motor', percentage: 50, display_level: 'Building' },
     { domain_code: 'sensory', percentage: 90, display_level: 'Consistent' },
@@ -40,14 +50,34 @@ const facts: SummaryFacts = {
 const input = buildSummaryInput(facts);
 
 const good: SummaryOutput = {
-  summary: 'You shared a lot about everyday play. Your focus areas are communication, cognitive and fine motor.',
-  strengths: [{ domain_code: 'sensory', text: 'You see your child enjoy messy play often.' }],
-  focus_areas: [
-    { domain_code: 'communication', text: 'Naming things together during the day helps.' },
-    { domain_code: 'cognitive', text: 'Sorting games fit easily into tidy-up time.' },
-    { domain_code: 'fine_motor', text: 'Playdough and crayons build hand strength.' },
+  summary:
+    'You shared a lot about everyday play. Your focus areas are communication, cognitive and fine motor.',
+  strengths: [
+    {
+      domain_code: 'sensory',
+      text: 'You see your child enjoy messy play often.',
+    },
   ],
-  activity_rationales: [{ activity_id: 'a-1', text: 'Sorting by colour practises noticing what matches.' }],
+  focus_areas: [
+    {
+      domain_code: 'communication',
+      text: 'Naming things together during the day helps.',
+    },
+    {
+      domain_code: 'cognitive',
+      text: 'Sorting games fit easily into tidy-up time.',
+    },
+    {
+      domain_code: 'fine_motor',
+      text: 'Playdough and crayons build hand strength.',
+    },
+  ],
+  activity_rationales: [
+    {
+      activity_id: 'a-1',
+      text: 'Sorting by colour practises noticing what matches.',
+    },
+  ],
 };
 
 describe('what is sent to the provider', () => {
@@ -61,7 +91,11 @@ describe('what is sent to the provider', () => {
   });
 
   it('orders focus areas by rank and places the rest', () => {
-    expect(input.focus_areas.map((f) => f.domain)).toEqual(['communication', 'cognitive', 'fine_motor']);
+    expect(input.focus_areas.map((f) => f.domain)).toEqual([
+      'communication',
+      'cognitive',
+      'fine_motor',
+    ]);
     expect(input.domains.find((d) => d.domain === 'sensory')?.section).toBe('strengths');
     expect(input.domains.find((d) => d.domain === 'gross_motor')?.section).toBe('still_building');
     expect(input.domains[0].percent).toBe(20);
@@ -88,11 +122,19 @@ describe('safety check', () => {
     'Your child is behind other children.',
     'There may be a sensory processing disorder.',
   ])('blocks "%s"', (bad) => {
-    expect(checkSummary(input, { ...good, summary: bad })).toEqual({ ok: false, reason: 'blocked_wording' });
+    expect(checkSummary(input, { ...good, summary: bad })).toEqual({
+      ok: false,
+      reason: 'blocked_wording',
+    });
   });
 
   it('blocks output about things it was not given', () => {
-    expect(checkSummary(input, { ...good, focus_areas: good.focus_areas.slice(0, 2) }).ok).toBe(false);
+    expect(
+      checkSummary(input, {
+        ...good,
+        focus_areas: good.focus_areas.slice(0, 2),
+      }).ok,
+    ).toBe(false);
     expect(
       checkSummary(input, {
         ...good,
@@ -141,24 +183,36 @@ describe('provider-neutral client', () => {
 
   it('maps provider errors to one failure type', async () => {
     const timeout = new Anthropic.APIConnectionTimeoutError();
-    await expect(generateStructured(req, { client: fakeClient(timeout), model: 'm' })).rejects.toMatchObject({
+    await expect(
+      generateStructured(req, { client: fakeClient(timeout), model: 'm' }),
+    ).rejects.toMatchObject({
       kind: 'timeout',
     });
-    const billing = Object.assign(new Error('credit balance is too low'), { status: 400 });
-    await expect(generateStructured(req, { client: fakeClient(billing), model: 'm' })).rejects.toMatchObject({
+    const billing = Object.assign(new Error('credit balance is too low'), {
+      status: 400,
+    });
+    await expect(
+      generateStructured(req, { client: fakeClient(billing), model: 'm' }),
+    ).rejects.toMatchObject({
       kind: 'provider_error',
     });
     const limited = new Anthropic.RateLimitError(429, undefined, 'slow down', new Headers());
-    await expect(generateStructured(req, { client: fakeClient(limited), model: 'm' })).rejects.toBeInstanceOf(
-      AiFailure,
-    );
+    await expect(
+      generateStructured(req, { client: fakeClient(limited), model: 'm' }),
+    ).rejects.toBeInstanceOf(AiFailure);
   });
 });
 
 function fakeStore(overrides: Partial<SummaryStore> = {}) {
-  const runs: { id: string; status: string; errorCode?: string; output?: SummaryOutput }[] = [];
+  const runs: {
+    id: string;
+    status: string;
+    errorCode?: string;
+    output?: SummaryOutput;
+  }[] = [];
   const store: SummaryStore = {
     canAccess: async () => true,
+    recentRuns: async () => [],
     loadFacts: async () => ({ assessmentId: 'as-1', facts }),
     latestCompletedRun: async () => null,
     startRun: async () => {
@@ -179,7 +233,9 @@ const config = { model: 'm-1', promptVersion: 'assessment-summary-v1' };
 describe('getSummary', () => {
   it('saves a completed run and returns the wording with our disclaimer', async () => {
     const { store, runs } = fakeStore();
-    const generate = vi.fn().mockResolvedValue({ output: good, provider: 'anthropic', model: 'm-1' });
+    const generate = vi
+      .fn()
+      .mockResolvedValue({ output: good, provider: 'anthropic', model: 'm-1' });
     const res = await getSummary('u', 'c', store, generate, config);
     expect(res.source).toBe('ai');
     expect(res.disclaimer).toMatch(/isn't a diagnosis/);
@@ -187,7 +243,9 @@ describe('getSummary', () => {
   });
 
   it('reuses a saved run for the same check-in and activities', async () => {
-    const { store, runs } = fakeStore({ latestCompletedRun: async () => ({ id: 'old', output: good }) });
+    const { store, runs } = fakeStore({
+      latestCompletedRun: async () => ({ id: 'old', output: good }),
+    });
     const generate = vi.fn();
     const res = await getSummary('u', 'c', store, generate, config);
     expect(res.run_id).toBe('old');
@@ -203,21 +261,114 @@ describe('getSummary', () => {
       model: 'm-1',
     });
     const res = await getSummary('u', 'c', store, generate, config);
-    expect(res.source).toBe('fallback');
+    expect(res).toMatchObject({ source: 'fallback', retryable: false });
     expect(res.summary).toContain('Communication, Cognitive and Fine Motor');
     expect(res.activity_rationales.map((r) => r.activity_id)).toEqual(['a-1']);
-    expect(runs[0]).toMatchObject({ status: 'blocked', errorCode: 'blocked_wording' });
+    expect(runs[0]).toMatchObject({
+      status: 'blocked',
+      errorCode: 'blocked_wording',
+    });
     expect(runs[0].output).toBeUndefined();
   });
 
-  it('a provider failure is recorded and comes back as retryable', async () => {
-    const { store, runs } = fakeStore();
-    const generate = vi.fn().mockRejectedValue(new AiFailure('overloaded', 'x'));
-    await expect(getSummary('u', 'c', store, generate, config)).rejects.toMatchObject({
-      statusCode: 503,
-      code: 'AI_UNAVAILABLE',
+  it.each(['timeout', 'rate_limited', 'overloaded', 'invalid_output', 'provider_error'] as const)(
+    'a %s failure is recorded and the parent gets calm wording with a retry',
+    async (kind) => {
+      const { store, runs } = fakeStore();
+      const generate = vi.fn().mockRejectedValue(new AiFailure(kind, 'x'));
+      const res = await getSummary('u', 'c', store, generate, config);
+      expect(res).toMatchObject({
+        source: 'fallback',
+        retryable: true,
+        retry_after_seconds: RETRY_COOLDOWN_SECONDS,
+      });
+      expect(res.activity_rationales.map((r) => r.activity_id)).toEqual(['a-1']);
+      expect(runs[0]).toMatchObject({ status: 'failed', errorCode: kind });
+    },
+  );
+
+  it('a refusal or blocked wording is not offered as retryable', async () => {
+    const refused = await getSummary(
+      'u',
+      'c',
+      fakeStore().store,
+      vi.fn().mockRejectedValue(new AiFailure('refused', 'x')),
+      config,
+    );
+    expect(refused).toMatchObject({
+      source: 'fallback',
+      retryable: false,
+      retry_after_seconds: null,
     });
-    expect(runs[0]).toMatchObject({ status: 'failed', errorCode: 'overloaded' });
+  });
+
+  it('a retry inside the cooldown makes no provider call and no new run', async () => {
+    const started = new Date(Date.now() - 20_000).toISOString();
+    const { store, runs } = fakeStore({
+      recentRuns: async () => [{ status: 'failed', created_at: started }],
+    });
+    const generate = vi.fn();
+    const res = await getSummary('u', 'c', store, generate, config);
+    expect(generate).not.toHaveBeenCalled();
+    expect(runs).toHaveLength(0);
+    expect(res.retryable).toBe(true);
+    expect(res.retry_after_seconds).toBeGreaterThan(0);
+    expect(res.retry_after_seconds).toBeLessThanOrEqual(RETRY_COOLDOWN_SECONDS - 19);
+  });
+
+  it('a call already in flight is not started twice', async () => {
+    const started = new Date(Date.now() - 2_000).toISOString();
+    const { store, runs } = fakeStore({
+      recentRuns: async () => [{ status: 'queued', created_at: started }],
+    });
+    const generate = vi.fn();
+    await getSummary('u', 'c', store, generate, config);
+    expect(generate).not.toHaveBeenCalled();
+    expect(runs).toHaveLength(0);
+  });
+
+  it('after the cooldown it tries again', async () => {
+    const old = new Date(Date.now() - (RETRY_COOLDOWN_SECONDS + 5) * 1000).toISOString();
+    const { store, runs } = fakeStore({
+      recentRuns: async () => [{ status: 'failed', created_at: old }],
+    });
+    const generate = vi
+      .fn()
+      .mockResolvedValue({ output: good, provider: 'anthropic', model: 'm-1' });
+    const res = await getSummary('u', 'c', store, generate, config);
+    expect(res.source).toBe('ai');
+    expect(runs).toHaveLength(1);
+  });
+
+  it('stops calling the provider after the daily limit', async () => {
+    const old = new Date(Date.now() - 3600_000).toISOString();
+    const failed = Array.from({ length: MAX_FAILED_TRIES_PER_DAY }, () => ({
+      status: 'failed',
+      created_at: old,
+    }));
+    const { store, runs } = fakeStore({ recentRuns: async () => failed });
+    const generate = vi.fn();
+    const res = await getSummary('u', 'c', store, generate, config);
+    expect(generate).not.toHaveBeenCalled();
+    expect(runs).toHaveLength(0);
+    expect(res).toMatchObject({ source: 'fallback', retryable: false });
+  });
+
+  it('the last allowed failure is not offered as retryable', async () => {
+    const old = new Date(Date.now() - 3600_000).toISOString();
+    const failed = Array.from({ length: MAX_FAILED_TRIES_PER_DAY - 1 }, () => ({
+      status: 'failed',
+      created_at: old,
+    }));
+    const { store } = fakeStore({ recentRuns: async () => failed });
+    const res = await getSummary(
+      'u',
+      'c',
+      store,
+      vi.fn().mockRejectedValue(new AiFailure('timeout', 'x')),
+      config,
+    );
+    expect(res.retryable).toBe(false);
   });
 
   it('refuses other families and unfinished check-ins without calling the provider', async () => {
