@@ -108,9 +108,14 @@ function toFailure(err: unknown): AiFailure {
   if (err instanceof Anthropic.APIError && (err.status === 529 || err.status === 503)) {
     return new AiFailure('overloaded', 'provider overloaded');
   }
-  // Parse errors from the SDK's schema helper land here too.
-  if (err instanceof Anthropic.APIError || err instanceof Anthropic.AnthropicError) {
+  // Any other HTTP error from the provider (400 billing, 401, 5xx). Checked
+  // by status too, so a second copy of the SDK can't turn it into a parse error.
+  const status = (err as { status?: unknown } | null)?.status;
+  if (err instanceof Anthropic.APIError || typeof status === 'number') {
+    if (status === 429) return new AiFailure('rate_limited', 'provider rate limited');
+    if (status === 529 || status === 503) return new AiFailure('overloaded', 'provider overloaded');
     return new AiFailure('provider_error', 'provider request failed');
   }
+  // Parse errors from the SDK's schema helper land here.
   return new AiFailure('invalid_output', 'could not read provider output');
 }

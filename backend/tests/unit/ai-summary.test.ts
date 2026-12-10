@@ -144,6 +144,10 @@ describe('provider-neutral client', () => {
     await expect(generateStructured(req, { client: fakeClient(timeout), model: 'm' })).rejects.toMatchObject({
       kind: 'timeout',
     });
+    const billing = Object.assign(new Error('credit balance is too low'), { status: 400 });
+    await expect(generateStructured(req, { client: fakeClient(billing), model: 'm' })).rejects.toMatchObject({
+      kind: 'provider_error',
+    });
     const limited = new Anthropic.RateLimitError(429, undefined, 'slow down', new Headers());
     await expect(generateStructured(req, { client: fakeClient(limited), model: 'm' })).rejects.toBeInstanceOf(
       AiFailure,
