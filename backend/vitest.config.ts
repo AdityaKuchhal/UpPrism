@@ -13,6 +13,7 @@ export default defineConfig({
       SUPABASE_URL: 'https://example.supabase.co',
       SUPABASE_SERVICE_KEY: 'test-service-key',
       ANTHROPIC_API_KEY: 'test-anthropic-key',
+      ANTHROPIC_MODEL: 'test-model',
       CORS_ALLOWED_ORIGINS: '',
     },
   },

@@ -24,6 +24,9 @@ export const envSchema = z.object({
   SUPABASE_SERVICE_KEY: z.string().min(1, 'SUPABASE_SERVICE_KEY is required'),
 
   ANTHROPIC_API_KEY: z.string().min(1, 'ANTHROPIC_API_KEY is required'),
+  // FT-037: configured per environment, never hardcoded (TRD 3.4).
+  ANTHROPIC_MODEL: z.string().min(1, 'ANTHROPIC_MODEL is required'),
+  ANTHROPIC_PROMPT_VERSION: z.string().min(1).default('assessment-summary-v1'),
 
   // Optional/should-have, with sensible defaults — see ticket's env
   // validation section.
