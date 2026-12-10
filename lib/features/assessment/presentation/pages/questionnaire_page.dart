@@ -235,9 +235,11 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
     }
     await _save();
     if (!mounted) return;
-    setState(() => _saveState = failed
-        ? _SaveState.failed
-        : (_pending.isEmpty ? _SaveState.saved : _SaveState.saving));
+    setState(
+      () => _saveState = failed
+          ? _SaveState.failed
+          : (_pending.isEmpty ? _SaveState.saved : _SaveState.saving),
+    );
     // Answers given during a successful run go out now.
     if (!failed && _pending.isNotEmpty) _flush();
   }
@@ -365,12 +367,14 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
     await _flush();
     if (_pending.isNotEmpty) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text(
-            'Some answers aren\'t saved yet. Check your connection and '
-            'try again.',
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Some answers aren\'t saved yet. Check your connection and '
+              'try again.',
+            ),
           ),
-        ));
+        );
       }
       return;
     }
@@ -382,7 +386,9 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
       if (started == null || assessmentId == null) {
         throw StateError('No check-in to submit');
       }
-      await ref.read(assessmentRepositoryProvider).submit(
+      await ref
+          .read(assessmentRepositoryProvider)
+          .submit(
             assessmentId: assessmentId,
             questionBankVersionId: flow.set.bankVersionId,
             scoringVersionId: started.scoringVersionId,
@@ -400,12 +406,14 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
       debugPrint('Submitting the questionnaire failed: $e');
       if (!mounted) return;
       setState(() => _finishing = false);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text(
-          'We couldn\'t send your answers. Check your connection and try '
-          'again.',
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'We couldn\'t send your answers. Check your connection and try '
+            'again.',
+          ),
         ),
-      ));
+      );
       return;
     }
     if (!mounted) return;
@@ -414,7 +422,9 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
     final child = ref.read(childNotifierProvider);
     final ageGroup = child == null
         ? '1-2'
-        : (child.ageGroup.isNotEmpty ? child.ageGroup : child.ageGroupFromBirthDate);
+        : (child.ageGroup.isNotEmpty
+              ? child.ageGroup
+              : child.ageGroupFromBirthDate);
     final labels = [for (final o in flow.set.answerOptions) o.label];
 
     // Hand the answers to the existing results step, keyed by question
@@ -429,9 +439,14 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
         var state = CommSlotState.initial(
           slotIndex: comm.length,
           chain: [
-            for (final s in slot.steps) CommQuestionNode(
+            for (final s in slot.steps)
+              CommQuestionNode(
                 id: s.key,
-                text: _fill(s.prompt, child?.name, ChildGender.fromValue(child?.gender)),
+                text: _fill(
+                  s.prompt,
+                  child?.name,
+                  ChildGender.fromValue(child?.gender),
+                ),
               ),
           ],
         );
@@ -442,15 +457,20 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
         comm.add(state);
       } else {
         final q = slot.primary;
-        regular.add(QuestionModel(
-          id: q.key,
-          domain: domain,
-          ageGroup: ageGroup,
-          questionNumber: q.sortOrder,
-          questionText:
-              _fill(q.prompt, child?.name, ChildGender.fromValue(child?.gender)),
-          options: labels,
-        ));
+        regular.add(
+          QuestionModel(
+            id: q.key,
+            domain: domain,
+            ageGroup: ageGroup,
+            questionNumber: q.sortOrder,
+            questionText: _fill(
+              q.prompt,
+              child?.name,
+              ChildGender.fromValue(child?.gender),
+            ),
+            options: labels,
+          ),
+        );
         notifier.answerQuestion(q.key, flow.answers[q.id]!);
       }
     }
@@ -482,45 +502,47 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
       backgroundColor: scheme.background,
       body: AuthBackground(
         child: SafeArea(
-        child: flow != null && _welcome
-            ? _WelcomeBack(
-                flow: flow,
-                parentName: ref.read(authGatewayProvider).currentUserFirstName,
-                childName: child?.name,
-                gender: ChildGender.fromValue(child?.gender),
-                onContinue: () => setState(() => _welcome = false),
-                onNotNow: _close,
-              )
-            : flow != null && _complete
-            ? _QuestionnaireComplete(
-                flow: flow,
-                childName: child?.name,
-                finishing: _finishing,
-                onReview: _review,
-                onSeeResults: _finish,
-              )
-            : flow != null
-            ? _QuestionScreen(
-                flow: flow,
-                childName: child?.name,
-                childAge: child == null
-                    ? null
-                    : ChildAge.of(child.dateOfBirth, DateTime.now()),
-                gender: ChildGender.fromValue(child?.gender),
-                finishing: _finishing,
-                reviewing: _reviewing,
-                onClose: _close,
-                onAnswer: _answer,
-                onBack: _back,
-                onNext: _next,
-                nudge: _nudge,
-                onBlockedNext: _blockedNext,
-                saveState: _saveState,
-                onRetrySave: _flush,
-              )
-            : _failed
-                ? _LoadFailed(onRetry: _load, onClose: _signOut)
-                : const Center(child: CircularProgressIndicator()),
+          child: flow != null && _welcome
+              ? _WelcomeBack(
+                  flow: flow,
+                  parentName: ref
+                      .read(authGatewayProvider)
+                      .currentUserFirstName,
+                  childName: child?.name,
+                  gender: ChildGender.fromValue(child?.gender),
+                  onContinue: () => setState(() => _welcome = false),
+                  onNotNow: _close,
+                )
+              : flow != null && _complete
+              ? _QuestionnaireComplete(
+                  flow: flow,
+                  childName: child?.name,
+                  finishing: _finishing,
+                  onReview: _review,
+                  onSeeResults: _finish,
+                )
+              : flow != null
+              ? _QuestionScreen(
+                  flow: flow,
+                  childName: child?.name,
+                  childAge: child == null
+                      ? null
+                      : ChildAge.of(child.dateOfBirth, DateTime.now()),
+                  gender: ChildGender.fromValue(child?.gender),
+                  finishing: _finishing,
+                  reviewing: _reviewing,
+                  onClose: _close,
+                  onAnswer: _answer,
+                  onBack: _back,
+                  onNext: _next,
+                  nudge: _nudge,
+                  onBlockedNext: _blockedNext,
+                  saveState: _saveState,
+                  onRetrySave: _flush,
+                )
+              : _failed
+              ? _LoadFailed(onRetry: _load, onClose: _signOut)
+              : const Center(child: CircularProgressIndicator()),
         ),
       ),
     );
@@ -549,7 +571,11 @@ class _LoadFailed extends ConsumerWidget {
           const SizedBox(height: AppSpacing.space4),
           AppButton.primary(label: 'Try again', onPressed: onRetry),
           const SizedBox(height: AppSpacing.space2),
-          AppButton.tertiary(label: 'Sign out', expand: true, onPressed: onClose),
+          AppButton.tertiary(
+            label: 'Sign out',
+            expand: true,
+            onPressed: onClose,
+          ),
         ],
       ),
     );
@@ -597,14 +623,16 @@ class _QuestionScreen extends ConsumerWidget {
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     final progressLine = Text.rich(
-      TextSpan(children: [
-        TextSpan(text: 'Question ${flow.questionNumber} of ${flow.total}'),
-        if (flow.isSimplerStep)
-          TextSpan(
-            text: ' · simpler step',
-            style: TextStyle(color: scheme.primary),
-          ),
-      ]),
+      TextSpan(
+        children: [
+          TextSpan(text: 'Question ${flow.questionNumber} of ${flow.total}'),
+          if (flow.isSimplerStep)
+            TextSpan(
+              text: ' · simpler step',
+              style: TextStyle(color: scheme.primary),
+            ),
+        ],
+      ),
       style: caption,
     );
     final minutes = flow.minutesLeft;
@@ -613,8 +641,8 @@ class _QuestionScreen extends ConsumerWidget {
         : flow.isLastQuestion
         ? 'Finish'
         : flow.isLastInDomain
-            ? 'Next domain'
-            : 'Next question';
+        ? 'Next domain'
+        : 'Next question';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -743,9 +771,11 @@ class _QuestionScreen extends ConsumerWidget {
                     decoration: BoxDecoration(
                       border: Border(
                         left: BorderSide(
-                          color: AppColors.domainColorFor(
+                          color:
+                              AppColors.domainColorFor(
                                 flow.domain.name,
-                                isDark: Theme.of(context).brightness ==
+                                isDark:
+                                    Theme.of(context).brightness ==
                                     Brightness.dark,
                               ) ??
                               scheme.primary,
@@ -826,8 +856,11 @@ class _QuestionScreen extends ConsumerWidget {
               liveRegion: true,
               child: Row(
                 children: [
-                  Icon(Icons.info_outline_rounded,
-                      size: 20, color: scheme.primary),
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 20,
+                    color: scheme.primary,
+                  ),
                   const SizedBox(width: AppSpacing.space2),
                   Expanded(
                     child: Text(
@@ -952,9 +985,10 @@ class _QuestionScreen extends ConsumerWidget {
       _ => 'their',
     };
     return switch (score) {
-      0 => flow.domain.code == 'communication'
-          ? "You haven't heard this yet"
-          : "You haven't seen this yet",
+      0 =>
+        flow.domain.code == 'communication'
+            ? "You haven't heard this yet"
+            : "You haven't seen this yet",
       1 => 'Now and then, or with a little help',
       _ => 'Most days, on $pronoun own',
     };
@@ -1160,20 +1194,7 @@ class _AgeLine extends ConsumerWidget {
 
 /// The bank's prompt or helper note with the child's name and pronouns.
 String _fill(String text, String? name, ChildGender? gender) =>
-    fillQuestionText(
-      text,
-      name: (name == null || name.trim().isEmpty) ? 'your child' : name.trim(),
-      their: switch (gender) {
-        ChildGender.girl => 'her',
-        ChildGender.boy => 'his',
-        _ => 'their',
-      },
-      them: switch (gender) {
-        ChildGender.girl => 'her',
-        ChildGender.boy => 'him',
-        _ => 'them',
-      },
-    );
+    fillForChild(text, name, gender);
 
 enum _SaveState { none, saving, saved, failed }
 
@@ -1193,50 +1214,54 @@ class _SaveLabel extends ConsumerWidget {
       color: scheme.textSecondary,
     );
     Widget label(IconData icon, String text, Color color) => FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 18, color: color),
-              const SizedBox(width: 4),
-              Text(text, style: style.copyWith(color: color)),
-            ],
-          ),
-        );
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 4),
+          Text(text, style: style.copyWith(color: color)),
+        ],
+      ),
+    );
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 200),
       child: switch (state) {
         _SaveState.saved => Semantics(
-            key: const ValueKey('saved'),
-            liveRegion: true,
-            label: 'Answers saved',
-            excludeSemantics: true,
-            child: label(Icons.cloud_done_outlined, 'Saved', scheme.textSecondary),
+          key: const ValueKey('saved'),
+          liveRegion: true,
+          label: 'Answers saved',
+          excludeSemantics: true,
+          child: label(
+            Icons.cloud_done_outlined,
+            'Saved',
+            scheme.textSecondary,
           ),
+        ),
         _SaveState.failed => Semantics(
-            key: const ValueKey('failed'),
-            liveRegion: true,
-            button: true,
-            label: 'Not saved. Tap to try again',
-            excludeSemantics: true,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onRetry,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: Center(
-                  child: label(
-                    Icons.cloud_off_outlined,
-                    'Retry',
-                    AppColors.statusFor(
-                      AppColors.error,
-                      isDark: Theme.of(context).brightness == Brightness.dark,
-                    ),
+          key: const ValueKey('failed'),
+          liveRegion: true,
+          button: true,
+          label: 'Not saved. Tap to try again',
+          excludeSemantics: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onRetry,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Center(
+                child: label(
+                  Icons.cloud_off_outlined,
+                  'Retry',
+                  AppColors.statusFor(
+                    AppColors.error,
+                    isDark: Theme.of(context).brightness == Brightness.dark,
                   ),
                 ),
               ),
             ),
           ),
+        ),
         _ => const SizedBox.shrink(key: ValueKey('none')),
       },
     );
@@ -1292,8 +1317,11 @@ class _EarlierStep extends ConsumerWidget {
           padding: const EdgeInsets.all(AppSpacing.space4),
           child: Row(
             children: [
-              Icon(Icons.lock_outline_rounded,
-                  size: 20, color: scheme.textSecondary),
+              Icon(
+                Icons.lock_outline_rounded,
+                size: 20,
+                color: scheme.textSecondary,
+              ),
               const SizedBox(width: AppSpacing.space3),
               Expanded(
                 child: stacked
@@ -1332,10 +1360,12 @@ class _DashedBorder extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
     final path = Path()
-      ..addRRect(RRect.fromRectAndRadius(
-        Offset.zero & size,
-        const Radius.circular(AppRadius.lg + 4),
-      ));
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Offset.zero & size,
+          const Radius.circular(AppRadius.lg + 4),
+        ),
+      );
     for (final metric in path.computeMetrics()) {
       for (var d = 0.0; d < metric.length; d += 9) {
         canvas.drawPath(metric.extractPath(d, d + 5), paint);
@@ -1449,8 +1479,11 @@ class _WelcomeBack extends ConsumerWidget {
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.schedule_rounded,
-                                      size: 16, color: scheme.textSecondary),
+                                  Icon(
+                                    Icons.schedule_rounded,
+                                    size: 16,
+                                    color: scheme.textSecondary,
+                                  ),
                                   const SizedBox(width: AppSpacing.space1),
                                   Text(
                                     'About $minutes min left',
@@ -1543,10 +1576,12 @@ class _Seedling extends ConsumerWidget {
         height: 160,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: RadialGradient(colors: [
-            scheme.primary.withValues(alpha: 0.16),
-            scheme.primary.withValues(alpha: 0),
-          ]),
+          gradient: RadialGradient(
+            colors: [
+              scheme.primary.withValues(alpha: 0.16),
+              scheme.primary.withValues(alpha: 0),
+            ],
+          ),
         ),
         child: Icon(Icons.spa_rounded, size: 88, color: scheme.primary),
       ),
@@ -1583,12 +1618,14 @@ class _QuestionnaireComplete extends ConsumerWidget {
     for (var i = 0; i < counts.length; i++) {
       if (counts[i].total == 0) continue;
       if (rows.isNotEmpty) rows.add(Divider(height: 1, color: scheme.border));
-      rows.add(_DomainReviewRow(
-        name: QuestionnaireFlow.domains[i].name,
-        done: counts[i].done,
-        total: counts[i].total,
-        onTap: finishing ? null : () => onReview(i),
-      ));
+      rows.add(
+        _DomainReviewRow(
+          name: QuestionnaireFlow.domains[i].name,
+          done: counts[i].done,
+          total: counts[i].total,
+          onTap: finishing ? null : () => onReview(i),
+        ),
+      );
     }
 
     return Column(

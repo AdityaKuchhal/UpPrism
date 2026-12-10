@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/supabase_service.dart';
+import '../../onboarding/data/child_repository.dart';
 
 /// One of the three answers, scored 0 to 2.
 class AnswerOption {
@@ -28,6 +29,24 @@ String fillQuestionText(
     .replaceAll('{their}', their)
     .replaceAll('{them}', them)
     .replaceAll('{name}', name);
+
+/// [fillQuestionText] for a child: their preferred name (or "your child")
+/// and the pronouns that go with [gender].
+String fillForChild(String text, String? name, ChildGender? gender) =>
+    fillQuestionText(
+      text,
+      name: (name == null || name.trim().isEmpty) ? 'your child' : name.trim(),
+      their: switch (gender) {
+        ChildGender.girl => 'her',
+        ChildGender.boy => 'his',
+        _ => 'their',
+      },
+      them: switch (gender) {
+        ChildGender.girl => 'her',
+        ChildGender.boy => 'him',
+        _ => 'them',
+      },
+    );
 
 /// A question from the versioned bank (FT-022).
 class BankQuestion {
@@ -63,18 +82,18 @@ class BankQuestion {
   });
 
   factory BankQuestion.fromRow(Map<String, dynamic> row) => BankQuestion(
-        id: row['question_id'] as String,
-        key: row['question_key'] as String,
-        domainCode: row['domain_code'] as String,
-        domainPosition: row['domain_position'] as int,
-        slotKey: row['slot_key'] as String,
-        fallbackLevel: row['fallback_level'] as int,
-        sortOrder: row['sort_order'] as int,
-        prompt: row['prompt'] as String,
-        helperText: row['helper_text'] as String?,
-        fallbackQuestionId: row['fallback_question_id'] as String?,
-        fallbackTriggerScore: row['fallback_trigger_score'] as int?,
-      );
+    id: row['question_id'] as String,
+    key: row['question_key'] as String,
+    domainCode: row['domain_code'] as String,
+    domainPosition: row['domain_position'] as int,
+    slotKey: row['slot_key'] as String,
+    fallbackLevel: row['fallback_level'] as int,
+    sortOrder: row['sort_order'] as int,
+    prompt: row['prompt'] as String,
+    helperText: row['helper_text'] as String?,
+    fallbackQuestionId: row['fallback_question_id'] as String?,
+    fallbackTriggerScore: row['fallback_trigger_score'] as int?,
+  );
 }
 
 /// A scoring slot: the primary question and its simpler fallback steps, in
