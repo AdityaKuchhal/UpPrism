@@ -345,108 +345,111 @@ class _AuthPageState extends ConsumerState<AuthPage> {
         child: SafeArea(
           child: Stack(
             children: [
-              SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.space5,
-                  AppSpacing.space2,
-                  AppSpacing.space5,
-                  AppSpacing.space3,
-                ),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Center(child: BrandLockup.compact()),
-                        const SizedBox(height: AppSpacing.space4),
-                        AuthCard(
-                          padding: const EdgeInsets.all(AppSpacing.space4),
-                          child: AutofillGroup(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _AuthTabs(
-                                  isSignUp: _isSignUp,
-                                  onChanged: _setTab,
-                                ),
-                                const SizedBox(height: AppSpacing.space3),
-                                _TabSwitch(
-                                  isSignUp: _isSignUp,
-                                  slide: true,
-                                  child: Column(
-                                    key: ValueKey(_isSignUp),
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: _isSignUp
-                                        ? _signUpFields()
-                                        : _signInFields(),
+              LayoutBuilder(
+                builder: (context, viewport) => SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.space5,
+                    AppSpacing.space2,
+                    AppSpacing.space5,
+                    AppSpacing.space3,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      // Centred in the screen when it fits, so the space is
+                      // split above and below instead of pooling at the bottom.
+                      constraints: BoxConstraints(
+                        maxWidth: 480,
+                        minHeight:
+                            (viewport.maxHeight -
+                                    AppSpacing.space2 -
+                                    AppSpacing.space3)
+                                .clamp(0, double.infinity),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Center(child: BrandLockup.compact()),
+                          const SizedBox(height: AppSpacing.space4),
+                          AuthCard(
+                            padding: const EdgeInsets.all(AppSpacing.space4),
+                            child: AutofillGroup(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _AuthTabs(
+                                    isSignUp: _isSignUp,
+                                    onChanged: _setTab,
                                   ),
-                                ),
-                                _formMessage(scheme),
-                                AppButton.primary(
-                                  label: _isSignUp
-                                      ? 'Create account'
-                                      : 'Sign in',
-                                  isLoading: _busy,
-                                  onPressed: _busy
-                                      ? null
-                                      : _isSignUp
-                                      ? _createAccount
-                                      : (_signInLocked ? null : _signIn),
-                                ),
-                                const SizedBox(height: AppSpacing.space3),
-                                const _OrDivider(),
-                                const SizedBox(height: AppSpacing.space3),
-                                AppButton.secondary(
-                                  label: 'Continue with Google',
-                                  onPressed: _busy ? null : _googleSignIn,
-                                ),
-                                // Apple sign-in is iOS only for launch.
-                                if (defaultTargetPlatform ==
-                                    TargetPlatform.iOS) ...[
                                   const SizedBox(height: AppSpacing.space3),
-                                  _AppleButton(
-                                    onPressed: _busy ? null : _appleSignIn,
+                                  _TabSwitch(
+                                    isSignUp: _isSignUp,
+                                    slide: true,
+                                    child: Column(
+                                      key: ValueKey(_isSignUp),
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: _isSignUp
+                                          ? _signUpFields()
+                                          : _signInFields(),
+                                    ),
+                                  ),
+                                  _formMessage(scheme),
+                                  AppButton.primary(
+                                    label: _isSignUp
+                                        ? 'Create account'
+                                        : 'Sign in',
+                                    isLoading: _busy,
+                                    onPressed: _busy
+                                        ? null
+                                        : _isSignUp
+                                        ? _createAccount
+                                        : (_signInLocked ? null : _signIn),
+                                  ),
+                                  const SizedBox(height: AppSpacing.space3),
+                                  const _OrDivider(),
+                                  const SizedBox(height: AppSpacing.space3),
+                                  AppButton.secondary(
+                                    label: 'Continue with Google',
+                                    onPressed: _busy ? null : _googleSignIn,
+                                  ),
+                                  // Apple sign-in is iOS only for launch.
+                                  if (defaultTargetPlatform ==
+                                      TargetPlatform.iOS) ...[
+                                    const SizedBox(height: AppSpacing.space3),
+                                    _AppleButton(
+                                      onPressed: _busy ? null : _appleSignIn,
+                                    ),
+                                  ],
+                                  _TabSwitch(
+                                    isSignUp: _isSignUp,
+                                    child: _isSignUp
+                                        ? const SizedBox(
+                                            key: ValueKey(true),
+                                            width: double.infinity,
+                                          )
+                                        : Padding(
+                                            key: const ValueKey(false),
+                                            padding: const EdgeInsets.only(
+                                              top: AppSpacing.space1,
+                                            ),
+                                            child: _switchToSignUp(scheme),
+                                          ),
                                   ),
                                 ],
-                                _TabSwitch(
-                                  isSignUp: _isSignUp,
-                                  child: _isSignUp
-                                      ? const SizedBox(
-                                          key: ValueKey(true),
-                                          width: double.infinity,
-                                        )
-                                      : Padding(
-                                          key: const ValueKey(false),
-                                          padding: const EdgeInsets.only(
-                                            top: AppSpacing.space1,
-                                          ),
-                                          child: _switchToSignUp(scheme),
-                                        ),
-                                ),
-                              ],
+                              ),
                             ),
                           ),
-                        ),
-                        _TabSwitch(
-                          isSignUp: _isSignUp,
-                          child: _isSignUp
-                              ? const Padding(
-                                  key: ValueKey(true),
-                                  padding: EdgeInsets.only(
-                                    top: AppSpacing.space3,
-                                  ),
-                                  child: _LegalLine(),
-                                )
-                              : const SizedBox(
-                                  key: ValueKey(false),
-                                  width: double.infinity,
-                                ),
-                        ),
-                      ],
+                          // Both tabs: signing in with Google or Apple can
+                          // create an account too.
+                          const Padding(
+                            padding: EdgeInsets.only(top: AppSpacing.space3),
+                            child: _LegalLine(),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

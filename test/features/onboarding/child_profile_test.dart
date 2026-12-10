@@ -555,16 +555,31 @@ void main() {
       expect(host.container.read(activeAssessmentProvider)?.id, 'draft-1');
     });
 
-    testWidgets('Not now signs out and keeps the child', (tester) async {
+    testWidgets('Not now stays on the profile, signed in, child kept', (
+      tester,
+    ) async {
       final host = await saveNewChild(tester);
       await _tap(tester, find.text('Not now'));
 
-      expect(host.gateway.signOutCalls, 1);
+      expect(host.gateway.signOutCalls, 0);
       expect(host.children.created, hasLength(1));
-      expect(find.text('SIGN IN'), findsOneWidget);
+      expect(find.text('SIGN IN'), findsNothing);
+      expect(find.text('Start questionnaire'), findsNothing);
       final id = host.children.created.single.id;
       expect(await AssessmentIntroSeen.get(id), isFalse);
       expect(host.assessments.started, isEmpty);
+    });
+
+    testWidgets('Continue again after Not now updates, not a second child', (
+      tester,
+    ) async {
+      final host = await saveNewChild(tester);
+      await _tap(tester, find.text('Not now'));
+      await _tap(tester, find.text('Continue'));
+
+      expect(host.children.created, hasLength(1));
+      expect(host.children.updated, hasLength(1));
+      expect(find.text('Start questionnaire'), findsOneWidget);
     });
   });
 }

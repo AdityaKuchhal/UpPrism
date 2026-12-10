@@ -14,11 +14,11 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/cards/raised_surface.dart';
-import '../../../../core/widgets/feedback/app_skeleton.dart';
 import '../../../auth/presentation/widgets/auth_layout.dart';
 import '../../data/assessment_repository.dart';
 import '../../domain/results_sections.dart';
 import '../providers/priority_selection_provider.dart';
+import '../widgets/preparing_results.dart';
 import '../widgets/stage_dots.dart';
 import 'domain_detail_page.dart';
 
@@ -178,7 +178,10 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
                             ),
                             const SizedBox(height: AppSpacing.space2),
                             if (sections == null)
-                              _Calculating(name: hasName ? "$name's" : 'the')
+                              CalculatingResults(
+                                status:
+                                    'Working out ${hasName ? "$name's" : 'the'} results',
+                              )
                             else ...[
                               Text(
                                 'We suggest starting with the '
@@ -782,96 +785,6 @@ class _DashPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashPainter old) => old.color != color;
-}
-
-/// Shimmer rows while the results load: three, two and two rows, as in
-/// the deck.
-class _Calculating extends ConsumerWidget {
-  final String name;
-
-  const _Calculating({required this.name});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = ref.watch(activeColorSchemeProvider);
-    Widget card(int count) => Container(
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: scheme.border),
-      ),
-      child: Column(
-        children: [
-          for (var i = 0; i < count; i++)
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.space4),
-              child: Row(
-                children: [
-                  const AppSkeleton(
-                    width: 28,
-                    height: 28,
-                    borderRadius: BorderRadius.all(Radius.circular(14)),
-                  ),
-                  const SizedBox(width: AppSpacing.space3),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AppSkeleton(width: 120, height: 12),
-                        SizedBox(height: 8),
-                        AppSkeleton(width: 160, height: 10),
-                      ],
-                    ),
-                  ),
-                  const AppSkeleton(width: 52, height: 18),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-    return Semantics(
-      liveRegion: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: scheme.primary,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.space2),
-              Expanded(
-                child: Text(
-                  'Working out $name results',
-                  style: AppTypography.typeBody.copyWith(
-                    color: scheme.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.space4),
-          const AppSkeleton(width: 140, height: 14),
-          const SizedBox(height: AppSpacing.space2),
-          card(3),
-          const SizedBox(height: AppSpacing.space5),
-          const AppSkeleton(width: 100, height: 14),
-          const SizedBox(height: AppSpacing.space2),
-          card(2),
-          const SizedBox(height: AppSpacing.space5),
-          const AppSkeleton(width: 80, height: 14),
-          const SizedBox(height: AppSpacing.space2),
-          card(2),
-        ],
-      ),
-    );
-  }
 }
 
 class _ResultsError extends ConsumerWidget {

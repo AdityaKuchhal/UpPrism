@@ -286,6 +286,22 @@ void main() {
     expect(selected.single.properties.label, startsWith('Consistently'));
   });
 
+  testWidgets('pause covers the question until Resume', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Sometimes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.pause_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Taking a break'), findsOneWidget);
+    expect(find.textContaining('Pick up at question 1'), findsOneWidget);
+    expect(find.text('Leave for now'), findsOneWidget);
+
+    await tester.tap(find.text('Resume'));
+    await tester.pumpAndSettle();
+    expect(find.text('Taking a break'), findsNothing);
+    expect(find.text('Question 1 of 2'), findsOneWidget);
+  });
+
   testWidgets('Saved only after the server confirms; Retry when it fails', (
     tester,
   ) async {
@@ -497,6 +513,39 @@ void main() {
       ]);
     });
 
+    testWidgets('review carries on through the later domains', (tester) async {
+      await open(tester, rows: chain, server: {'id-share': 2, 'id-phrases': 2});
+      await tester.tap(find.text('Review answers'));
+      await tester.pumpAndSettle();
+      expect(find.text('Social & Emotional'), findsOneWidget);
+      // Not back to the summary after the first domain.
+      expect(find.text('Back to summary'), findsNothing);
+      await tester.tap(find.text('Next domain'));
+      await tester.pumpAndSettle();
+      expect(find.text('Does Maya phrases?'), findsOneWidget);
+      expect(find.text('Back to summary'), findsOneWidget);
+
+      // Close mid-review goes back to the summary too.
+      await tester.tap(find.bySemanticsLabel('Back to summary').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Questionnaire complete'), findsOneWidget);
+    });
+
+    testWidgets('simpler steps count in the summary', (tester) async {
+      await open(
+        tester,
+        rows: chain,
+        server: {'id-share': 2, 'id-phrases': 0, 'id-words': 1},
+      );
+      expect(find.text('Questionnaire complete'), findsOneWidget);
+      expect(
+        find.textContaining('You answered all 3 questions'),
+        findsOneWidget,
+      );
+      expect(find.text('2 of 2'), findsOneWidget); // Communication
+      expect(find.text('1 of 1'), findsOneWidget); // Social & Emotional
+    });
+
     testWidgets('changing an answer to Not yet asks the simpler step first', (
       tester,
     ) async {
@@ -534,7 +583,8 @@ void main() {
       await tester.tap(find.text("See Maya's results"));
       await tester.pump();
       await tester.pump();
-      expect(find.text("Getting Maya's results ready"), findsOneWidget);
+      // The results layout with shimmer rows while it works (deck).
+      expect(find.text("Maya's results"), findsOneWidget);
       expect(find.text("Saving Maya's answers"), findsOneWidget);
       // Tapping around while it runs starts nothing new.
       await tester.pump();
@@ -588,8 +638,14 @@ void main() {
       await tester.tap(find.text("See Maya's results"));
       await tester.pump();
       await tester.pump();
-      expect(find.text('Scoring each area'), findsOneWidget);
-      for (final word in ['detect', 'disorder', 'diagnos', 'pattern']) {
+      expect(find.text("Saving Maya's answers"), findsOneWidget);
+      // "not a diagnosis" is the disclaimer, so allowed.
+      for (final word in [
+        'detect',
+        'disorder',
+        r'(?<!not a )diagnos',
+        'pattern',
+      ]) {
         expect(
           find.textContaining(RegExp(word, caseSensitive: false)),
           findsNothing,

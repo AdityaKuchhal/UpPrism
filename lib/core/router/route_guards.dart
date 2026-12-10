@@ -51,8 +51,9 @@ class ConsentStepCheck extends OnboardingStepCheck {
     // Every required acknowledgement, for the current wording. A new
     // ConsentDocument.version sends everyone back here once.
     try {
-      final accepted =
-          await ref.read(consentRepositoryProvider).acceptedTypes(userId);
+      final accepted = await ref
+          .read(consentRepositoryProvider)
+          .acceptedTypes(userId);
       return accepted.containsAll(ConsentDocument.required);
     } catch (_) {
       // Fail closed, like the other steps.
@@ -249,8 +250,8 @@ void clearOnboardingCacheOnSignOut(Ref ref, AppAuthState authState) {
 
 final onboardingCompleteCacheProvider =
     NotifierProvider<OnboardingCompleteCache, Set<String>>(
-  OnboardingCompleteCache.new,
-);
+      OnboardingCompleteCache.new,
+    );
 
 /// Wraps [resolveOnboardingRedirect] with the cache above: once [userId]
 /// has resolved fully complete this session, later calls return `null`
@@ -349,16 +350,30 @@ Future<String?> evaluateRedirectFor(
   // welcome/forgot-password) or /splash — route them into the app instead
   // of showing them the auth form again.
   if (AppRoutes.authOnly.contains(location) || location == AppRoutes.splash) {
-    final firstUnmet = await resolveOnboardingRedirectCached(ref, userId, steps: steps);
+    final firstUnmet = await resolveOnboardingRedirectCached(
+      ref,
+      userId,
+      steps: steps,
+    );
     return firstUnmet ?? AppRoutes.home;
   }
 
   // ── 2. Onboarding-step resolver ──────────────────────────────────────
-  final firstUnmet = await resolveOnboardingRedirectCached(ref, userId, steps: steps);
+  final firstUnmet = await resolveOnboardingRedirectCached(
+    ref,
+    userId,
+    steps: steps,
+  );
 
   if (firstUnmet != null) {
     // Already exactly on the step they need — render it.
     if (location == firstUnmet) return null;
+    // The child's profile stays open from the check-in ("Not now" on
+    // Before you start), so the parent can step back and fix details.
+    if (firstUnmet == AppRoutes.onboardingAssessment &&
+        location == AppRoutes.onboardingChildProfile) {
+      return null;
+    }
     // Anything else — an earlier (already-completed) onboarding route hit
     // via back navigation, a later onboarding route they haven't reached
     // yet, or any authenticated+onboarded route — forward to the actual
