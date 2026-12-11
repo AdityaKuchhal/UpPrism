@@ -682,21 +682,27 @@ class _ActivityGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, c) {
-        final width = (c.maxWidth - AppSpacing.space3) / 2;
-        return Wrap(
-          spacing: AppSpacing.space3,
-          runSpacing: AppSpacing.space3,
-          children: [
-            for (final a in activities)
-              SizedBox(
-                width: width,
-                child: _ActivityCard(activity: a),
-              ),
-          ],
-        );
-      },
+    // Two per row; both cards in a row take the taller one's height.
+    return Column(
+      children: [
+        for (var i = 0; i < activities.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.space3),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _ActivityCard(activity: activities[i])),
+                const SizedBox(width: AppSpacing.space3),
+                Expanded(
+                  child: i + 1 < activities.length
+                      ? _ActivityCard(activity: activities[i + 1])
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -756,6 +762,9 @@ class _ActivityCard extends ConsumerWidget {
                   activity.title,
                   style: AppTypography.typeCardTitle.copyWith(color: text),
                 ),
+                // Keeps the duration row on the bottom edge when the
+                // card is stretched to match its neighbour.
+                const Spacer(),
                 const SizedBox(height: AppSpacing.space3),
                 Divider(
                   height: 1,
