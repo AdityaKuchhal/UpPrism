@@ -43,6 +43,15 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   bool _loadingChild = false;
   bool _childFailed = false;
 
+  /// True once the page is scrolled; shows the status-bar fade.
+  final _scrolled = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _scrolled.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -89,9 +98,54 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           ? SafeArea(child: _HomeError(onRetry: refresh))
           : const SafeArea(child: _HomeLoading());
     }
+    final top = MediaQuery.paddingOf(context).top;
     return Scaffold(
       backgroundColor: scheme.background,
-      body: AuthBackground(child: body),
+      body: AuthBackground(
+        child: Stack(
+          children: [
+            NotificationListener<ScrollNotification>(
+              onNotification: (n) {
+                if (n.depth == 0) _scrolled.value = n.metrics.pixels > 4;
+                return false;
+              },
+              child: body,
+            ),
+            // Fade under the status bar once scrolled, so content passing
+            // under it doesn't clash with the clock and battery.
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: top + AppSpacing.space4,
+              child: IgnorePointer(
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _scrolled,
+                  builder: (context, scrolled, child) => AnimatedOpacity(
+                    opacity: scrolled ? 1 : 0,
+                    duration: const Duration(milliseconds: 150),
+                    child: child,
+                  ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0, 0.7, 1],
+                        colors: [
+                          scheme.background,
+                          scheme.background.withValues(alpha: 0.85),
+                          scheme.background.withValues(alpha: 0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

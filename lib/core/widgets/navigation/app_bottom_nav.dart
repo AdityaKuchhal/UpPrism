@@ -90,6 +90,34 @@ class AppBottomNav extends ConsumerWidget {
     // Floating glass bar over the content (the shell sets extendBody):
     // 12 from the sides, 14 above the safe area, 8 padding round four
     // equal slots. Pages pad their scroll content by 112 to clear it.
+    // A fade behind the bar so content scrolling past it, and through the
+    // gap below it, softens into the background instead of cutting off.
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0, 0.6, 1],
+                  colors: [
+                    scheme.background.withValues(alpha: 0),
+                    scheme.background.withValues(alpha: 0.85),
+                    scheme.background,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        _bar(context, scheme),
+      ],
+    );
+  }
+
+  Widget _bar(BuildContext context, AppColorScheme scheme) {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         12,
