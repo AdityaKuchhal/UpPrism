@@ -71,7 +71,18 @@ class AppRoutes {
 
   static String activityCompletion(String activityId) =>
       '/activity/$activityId/completion';
+
+  /// Guided session (FT-044); [startedAt] drives the timer.
+  static String activitySession(
+    String activityId,
+    String sessionId,
+    DateTime startedAt,
+  ) =>
+      '/activity/$activityId/session/$sessionId'
+      '?started=${Uri.encodeQueryComponent(startedAt.toUtc().toIso8601String())}';
   static const activityPattern = '/activity/:activityId';
+  static const activitySessionPattern =
+      '/activity/:activityId/session/:sessionId';
   static const activityCompletionPattern = '/activity/:activityId/completion';
 
   static const notFound = '/not-found';

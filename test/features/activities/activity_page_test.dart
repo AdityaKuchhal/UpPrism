@@ -116,9 +116,11 @@ void main() {
                   ),
                 ),
                 GoRoute(
-                  path: '/activity/:activityId/completion',
-                  builder: (_, s) =>
-                      Text('Started ${s.pathParameters['activityId']}'),
+                  path: '/activity/:activityId/session/:sessionId',
+                  builder: (_, s) => Text(
+                    'Started ${s.pathParameters['activityId']} '
+                    '${s.pathParameters['sessionId']}',
+                  ),
                 ),
               ],
             ),
@@ -185,7 +187,7 @@ void main() {
     await tester.tap(find.text('Start activity'));
     await tester.pumpAndSettle();
     expect(repo.starts, ['c-1 a-1 r-9']);
-    expect(find.text('Started a-1'), findsOneWidget);
+    expect(find.text('Started a-1 s-1'), findsOneWidget);
   });
 
   testWidgets('a failed start says so and stays on the activity', (
@@ -197,7 +199,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("Couldn't start. Try again."), findsOneWidget);
     expect(find.text('Story time together'), findsOneWidget);
-    expect(find.text('Started a-1'), findsNothing);
+    expect(find.textContaining('Started a-1'), findsNothing);
   });
 
   testWidgets('an activity unpublished since opening shows the safe state', (
