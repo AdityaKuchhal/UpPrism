@@ -41,7 +41,13 @@ void main() {
   group('EligibleQuestionSet', () {
     test('orders by domain, slot and level whatever order rows arrive', () {
       final set = EligibleQuestionSet.fromRows([
-        _row('c1b', domain: 'communication', position: 8, slot: 'c.1', level: 1),
+        _row(
+          'c1b',
+          domain: 'communication',
+          position: 8,
+          slot: 'c.1',
+          level: 1,
+        ),
         _row('fm2', domain: 'fine_motor', position: 1, slot: 'fm.2', order: 2),
         _row(
           'c1a',
@@ -80,7 +86,13 @@ void main() {
       expect(
         () => EligibleQuestionSet.fromRows([
           _row('a', domain: 'fine_motor', position: 1, slot: 'a'),
-          _row('b', domain: 'fine_motor', position: 1, slot: 'b', version: 'v2'),
+          _row(
+            'b',
+            domain: 'fine_motor',
+            position: 1,
+            slot: 'b',
+            version: 'v2',
+          ),
         ]),
         throwsFormatException,
       );
@@ -89,7 +101,13 @@ void main() {
     test('rejects a fallback to a missing question', () {
       expect(
         () => EligibleQuestionSet.fromRows([
-          _row('a', domain: 'communication', position: 8, slot: 's', fallback: 'gone'),
+          _row(
+            'a',
+            domain: 'communication',
+            position: 8,
+            slot: 's',
+            fallback: 'gone',
+          ),
         ]),
         throwsFormatException,
       );
@@ -98,7 +116,13 @@ void main() {
     test('rejects a fallback into another slot', () {
       expect(
         () => EligibleQuestionSet.fromRows([
-          _row('a', domain: 'communication', position: 8, slot: 's1', fallback: 'b'),
+          _row(
+            'a',
+            domain: 'communication',
+            position: 8,
+            slot: 's1',
+            fallback: 'b',
+          ),
           _row('b', domain: 'communication', position: 8, slot: 's2', level: 1),
         ]),
         throwsFormatException,
@@ -108,7 +132,13 @@ void main() {
     test('rejects a loop', () {
       expect(
         () => EligibleQuestionSet.fromRows([
-          _row('a', domain: 'communication', position: 8, slot: 's', fallback: 'b'),
+          _row(
+            'a',
+            domain: 'communication',
+            position: 8,
+            slot: 's',
+            fallback: 'b',
+          ),
           _row(
             'b',
             domain: 'communication',
@@ -134,9 +164,8 @@ void main() {
   });
 
   group('bank v1 seed', () {
-    final sql = File(
-      'supabase/migrations/20261210000000_question_bank_v1.sql',
-    ).readAsStringSync();
+    final sql = File('supabase/migrations/20261210000000_question_bank_v1.sql')
+        .readAsStringSync();
     String quoted(String s) => "'${s.replaceAll("'", "''")}'";
 
     test('has every on-device question, prompt and fallback', () {
@@ -179,16 +208,15 @@ void main() {
     });
   });
   group('bank v2 wording', () {
-    final v1 = File(
-      'supabase/migrations/20261210000000_question_bank_v1.sql',
-    ).readAsStringSync();
+    final v1 = File('supabase/migrations/20261210000000_question_bank_v1.sql')
+        .readAsStringSync();
     final v2 = File(
       'supabase/migrations/20261212000000_question_bank_v2_wording.sql',
     ).readAsStringSync();
-    final v1Keys = RegExp(r"^    \('([a-z0-9_]+)', '[a-z_]+', ", multiLine: true)
-        .allMatches(v1)
-        .map((m) => m[1]!)
-        .toSet();
+    final v1Keys = RegExp(
+      r"^    \('([a-z0-9_]+)', '[a-z_]+', ",
+      multiLine: true,
+    ).allMatches(v1).map((m) => m[1]!).toSet();
     final v2Rows = RegExp(
       r"^    \('([a-z0-9_]+)', '((?:[^']|'')*)', '((?:[^']|'')*)'\)",
       multiLine: true,
@@ -206,8 +234,11 @@ void main() {
       for (final m in v2Rows) {
         final prompt = m[2]!;
         final helper = m[3]!;
-        expect(prompt, matches(RegExp(r'^(Does|Is) \{name\} .+\?$')),
-            reason: m[1]);
+        expect(
+          prompt,
+          matches(RegExp(r'^(Does|Is) \{name\} .+\?$')),
+          reason: m[1],
+        );
         expect(helper, isNotEmpty, reason: m[1]);
         for (final t in token.allMatches('$prompt $helper')) {
           expect(['name', 'their', 'them'], contains(t[1]), reason: m[1]);

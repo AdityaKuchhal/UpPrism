@@ -14,7 +14,9 @@ void main() {
     final now = DateTime.now();
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    container.read(childNotifierProvider.notifier).setChild(
+    container
+        .read(childNotifierProvider.notifier)
+        .setChild(
           ChildModel(
             id: 'child-1',
             parentId: 'user-1',

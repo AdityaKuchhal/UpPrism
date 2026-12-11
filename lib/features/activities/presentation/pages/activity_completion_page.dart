@@ -7,11 +7,8 @@ import '../../../../core/theme/app_colors.dart';
 
 class ActivityCompletionPage extends StatelessWidget {
   final String activityId;
-  
-  const ActivityCompletionPage({
-    super.key,
-    required this.activityId,
-  });
+
+  const ActivityCompletionPage({super.key, required this.activityId});
 
   @override
   Widget build(BuildContext context) {
@@ -44,9 +41,9 @@ class ActivityCompletionPage extends StatelessWidget {
                   color: AppColors.white,
                 ),
               ),
-              
+
               const SizedBox(height: 32),
-              
+
               // Completion Message
               Text(
                 'Activity Completed!',
@@ -56,29 +53,25 @@ class ActivityCompletionPage extends StatelessWidget {
                 ),
                 textAlign: TextAlign.center,
               ),
-              
+
               const SizedBox(height: 16),
-              
+
               Text(
                 'Great job! You\'ve completed the Fine Motor Skills practice activity.',
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: AppColors.textSecondary,
-                  height: 1.4,
-                ),
+                style: Theme.of(context).textTheme.bodyLarge
+                    ?.copyWith(color: AppColors.textSecondary, height: 1.4),
                 textAlign: TextAlign.center,
               ),
-              
+
               const SizedBox(height: 48),
-              
+
               // Stats Card
               Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
                   color: AppColors.white,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: AppColors.border,
-                  ),
+                  border: Border.all(color: AppColors.border),
                   boxShadow: [
                     BoxShadow(
                       color: AppColors.shadow,
@@ -118,9 +111,9 @@ class ActivityCompletionPage extends StatelessWidget {
                   ],
                 ),
               ),
-              
+
               const SizedBox(height: 32),
-              
+
               // Encouragement Message
               Container(
                 padding: const EdgeInsets.all(20),
@@ -133,11 +126,7 @@ class ActivityCompletionPage extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.celebration,
-                      color: AppColors.primary,
-                      size: 24,
-                    ),
+                    Icon(Icons.celebration, color: AppColors.primary, size: 24),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
@@ -151,9 +140,9 @@ class ActivityCompletionPage extends StatelessWidget {
                   ],
                 ),
               ),
-              
+
               const SizedBox(height: 48),
-              
+
               // Action Buttons
               Row(
                 children: [
@@ -207,25 +196,18 @@ class ActivityCompletionPage extends StatelessWidget {
   ) {
     return Column(
       children: [
-        Icon(
-          icon,
-          color: color,
-          size: 24,
-        ),
+        Icon(icon, color: color, size: 24),
         const SizedBox(height: 8),
         Text(
           value,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            color: color,
-            fontWeight: FontWeight.bold,
-          ),
+          style: Theme.of(context).textTheme.titleLarge
+              ?.copyWith(color: color, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 4),
         Text(
           label,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: AppColors.textSecondary,
-          ),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: AppColors.textSecondary),
         ),
       ],
     );

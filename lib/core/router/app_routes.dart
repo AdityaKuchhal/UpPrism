@@ -55,8 +55,11 @@ class AppRoutes {
   static const profile = '/profile';
   static const editChild = '/child/edit';
 
-  static String activity(String activityId) => '/activity/$activityId';
-  static String activityCompletion(String activityId) => '/activity/$activityId/completion';
+  /// [todaysPick] labels the detail screen "Today's pick".
+  static String activity(String activityId, {bool todaysPick = false}) =>
+      '/activity/$activityId${todaysPick ? '?from=pick' : ''}';
+  static String activityCompletion(String activityId) =>
+      '/activity/$activityId/completion';
   static const activityPattern = '/activity/:activityId';
   static const activityCompletionPattern = '/activity/:activityId/completion';
 

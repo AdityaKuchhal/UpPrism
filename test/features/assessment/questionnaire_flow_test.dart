@@ -184,11 +184,12 @@ void main() {
   });
 
   test('a position from another bank version starts over', () {
-    final json = (QuestionnaireFlow(_bank())
-          ..answer(2)
-          ..next())
-        .toJson()
-      ..['bank'] = 'v0';
+    final json =
+        (QuestionnaireFlow(_bank())
+              ..answer(2)
+              ..next())
+            .toJson()
+          ..['bank'] = 'v0';
     final restored = QuestionnaireFlow.fromJson(_bank(), json);
     expect(restored.questionNumber, 1);
     expect(restored.answers, isEmpty);
@@ -205,10 +206,10 @@ void main() {
   });
   group('resume (FT-026)', () {
     test('without a device copy, opens at the first unanswered question', () {
-      final r = QuestionnaireFlow.resume(_bank(), server: {
-        'id-fine_motor1': 2,
-        'id-fine_motor2': 1,
-      });
+      final r = QuestionnaireFlow.resume(
+        _bank(),
+        server: {'id-fine_motor1': 2, 'id-fine_motor2': 1},
+      );
       expect(r.flow.questionNumber, 3);
       expect(r.flow.answers, {'id-fine_motor1': 2, 'id-fine_motor2': 1});
       expect(r.pending, isEmpty);
@@ -265,10 +266,10 @@ void main() {
     });
 
     test('a simpler step the earlier answer no longer leads to is dropped', () {
-      final r = QuestionnaireFlow.resume(_bank(), server: {
-        'id-c1a': 2,
-        'id-c1b': 0,
-      });
+      final r = QuestionnaireFlow.resume(
+        _bank(),
+        server: {'id-c1a': 2, 'id-c1b': 0},
+      );
       expect(r.flow.answers, {'id-c1a': 2});
     });
   });

@@ -1,0 +1,199 @@
+// FT-042: activity detail.
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+
+import 'package:upprism/features/activities/data/activity_repository.dart';
+import 'package:upprism/features/activities/presentation/pages/activity_page.dart';
+
+const _story = Activity(
+  id: 'a-1',
+  key: 'story_time_0001',
+  version: 1,
+  title: 'Story time together',
+  domainCode: 'communication',
+  targetSkill: 'Names familiar pictures',
+  ageMinMonths: 24,
+  ageMaxMonths: 35,
+  difficulty: 'easy',
+  durationMinutes: 10,
+  materials: ['A picture book', 'A comfy spot'],
+  steps: ['Get comfy together', 'Point and name', 'Let them turn the page'],
+  benefits: 'Helps with communication: hearing a word, then saying it.',
+  safetyNotes: 'Stop if they lose interest; try again later.',
+);
+
+class _Repo implements ActivityRepository {
+  Activity? reply = _story;
+  bool fails = false;
+  int reads = 0;
+
+  @override
+  Future<Activity?> byId(String id) async {
+    reads++;
+    if (fails) throw Exception('offline');
+    return reply;
+  }
+
+  @override
+  Future<List<Activity>> published() async => const [];
+
+  @override
+  Future<List<RecommendedActivity>> todaysPlan(
+    String childId, {
+    DateTime? day,
+  }) async => const [];
+}
+
+void main() {
+  late _Repo repo;
+  setUp(() => repo = _Repo());
+
+  Future<void> open(
+    WidgetTester tester, {
+    String location = '/activity/a-1',
+    double textScale = 1,
+  }) async {
+    tester.view.physicalSize = const Size(1179, 2556);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [activityRepositoryProvider.overrideWithValue(repo)],
+        child: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+          child: MaterialApp.router(
+            routerConfig: GoRouter(
+              initialLocation: location,
+              routes: [
+                GoRoute(path: '/home', builder: (_, __) => const Text('Home')),
+                GoRoute(
+                  path: '/activity/:activityId',
+                  builder: (_, s) => ActivityPage(
+                    activityId: s.pathParameters['activityId']!,
+                    todaysPick: s.uri.queryParameters['from'] == 'pick',
+                  ),
+                ),
+                GoRoute(
+                  path: '/activity/:activityId/completion',
+                  builder: (_, s) =>
+                      Text('Started ${s.pathParameters['activityId']}'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('shows the activity, its area, time, ages and why it helps', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(find.text('Story time together'), findsOneWidget);
+    expect(find.text('Names familiar pictures'), findsOneWidget);
+    expect(find.text('Communication'), findsOneWidget);
+    expect(find.text('10 min'), findsOneWidget);
+    expect(find.text('Ages 2–3'), findsOneWidget);
+    expect(find.text('Why this helps'), findsOneWidget);
+    expect(find.textContaining('hearing a word'), findsOneWidget);
+    expect(find.text('Activity'), findsOneWidget);
+  });
+
+  testWidgets('materials, then steps in order, then the safety note', (
+    tester,
+  ) async {
+    await open(tester);
+    final what = tester.getTopLeft(find.text('What you need')).dy;
+    final book = tester.getTopLeft(find.text('A picture book')).dy;
+    final how = tester.getTopLeft(find.text('How to do it')).dy;
+    final ys = [
+      for (final s in _story.steps) tester.getTopLeft(find.text(s)).dy,
+    ];
+    final note = tester.getTopLeft(find.textContaining('Stop if')).dy;
+    expect(what < book && book < how, isTrue);
+    expect(how < ys.first, isTrue);
+    expect(ys, orderedEquals([...ys]..sort()));
+    expect(ys.last < note, isTrue);
+  });
+
+  testWidgets('ticking a material marks it, ticking again clears it', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(find.byIcon(Icons.check_rounded), findsNothing);
+    await tester.tap(find.text('A picture book'));
+    await tester.pump();
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    await tester.tap(find.text('A picture book'));
+    await tester.pump();
+    expect(find.byIcon(Icons.check_rounded), findsNothing);
+  });
+
+  testWidgets("from Today's pick the top bar says so", (tester) async {
+    await open(tester, location: '/activity/a-1?from=pick');
+    expect(find.text("Today's pick"), findsOneWidget);
+  });
+
+  testWidgets('Start activity starts this activity', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Start activity'));
+    await tester.pumpAndSettle();
+    expect(find.text('Started a-1'), findsOneWidget);
+  });
+
+  testWidgets('a missing or unpublished activity shows a safe state', (
+    tester,
+  ) async {
+    repo.reply = null;
+    await open(tester);
+    expect(find.text("This activity isn't available"), findsOneWidget);
+    expect(find.text('Start activity'), findsNothing);
+    await tester.tap(find.text('Back to Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('Home'), findsOneWidget);
+  });
+
+  testWidgets('a failed load offers Try again, which recovers', (tester) async {
+    repo.fails = true;
+    await open(tester);
+    expect(find.text("Couldn't load this activity"), findsOneWidget);
+    repo.fails = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Story time together'), findsOneWidget);
+  });
+
+  testWidgets('no materials hides What you need; no note hides the tip', (
+    tester,
+  ) async {
+    repo.reply = const Activity(
+      id: 'a-2',
+      key: 'k',
+      version: 1,
+      title: 'Clap along',
+      domainCode: 'gross_motor',
+      targetSkill: 'Claps to a beat',
+      ageMinMonths: 12,
+      ageMaxMonths: 23,
+      difficulty: 'easy',
+      durationMinutes: 5,
+      materials: [],
+      steps: ['Clap'],
+      benefits: 'Helps with movement.',
+    );
+    await open(tester);
+    expect(find.text('What you need'), findsNothing);
+    expect(find.byIcon(Icons.favorite_border_rounded), findsNothing);
+    expect(find.text('Ages 1–2'), findsOneWidget);
+  });
+
+  testWidgets('large text lays out without overflow', (tester) async {
+    await open(tester, textScale: 1.6);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Story time together'), findsOneWidget);
+  });
+}

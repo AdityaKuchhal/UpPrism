@@ -49,7 +49,10 @@ class _Host {
           path: AppRoutes.onboardingChildProfile,
           builder: (_, _) => const Text('CHILD PROFILE'),
         ),
-        GoRoute(path: AppRoutes.signIn, builder: (_, _) => const Text('SIGN IN')),
+        GoRoute(
+          path: AppRoutes.signIn,
+          builder: (_, _) => const Text('SIGN IN'),
+        ),
       ],
     );
     return ProviderScope(
@@ -88,12 +91,14 @@ void main() {
       expect(find.text('Optional'), findsOneWidget);
       expect(find.text('Plain-language summaries'), findsOneWidget);
       expect(
-        tester.widget<Checkbox>(
-          find.descendant(
-            of: find.byKey(const ValueKey('consent-summaries')),
-            matching: find.byType(Checkbox),
-          ),
-        ).value,
+        tester
+            .widget<Checkbox>(
+              find.descendant(
+                of: find.byKey(const ValueKey('consent-summaries')),
+                matching: find.byType(Checkbox),
+              ),
+            )
+            .value,
         isFalse,
       );
     });
@@ -145,10 +150,10 @@ void main() {
       }
       await _tapText(tester, 'Agree and continue');
 
-      expect(
-        host.consents.accepted.single,
-        {...ConsentDocument.required, ConsentDocument.aiProcessing},
-      );
+      expect(host.consents.accepted.single, {
+        ...ConsentDocument.required,
+        ConsentDocument.aiProcessing,
+      });
     });
 
     testWidgets('a failed save stays put with G-01', (tester) async {
@@ -203,7 +208,9 @@ void main() {
 
     test('passes once every required type is accepted', () async {
       expect(
-        await satisfied(_FakeConsents()..stored = {...ConsentDocument.required}),
+        await satisfied(
+          _FakeConsents()..stored = {...ConsentDocument.required},
+        ),
         isTrue,
       );
     });

@@ -1,295 +1,724 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/constants/app_constants.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radius.dart';
+import '../../../../core/theme/app_shadows.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/buttons/app_button.dart';
+import '../../../../core/widgets/cards/raised_surface.dart';
+import '../../../../core/widgets/layout/status_bar_backing.dart';
+import '../../../assessment/domain/results_sections.dart';
+import '../../../dashboard/presentation/pages/dashboard_page.dart'
+    show domainIcon;
+import '../../data/activity_repository.dart';
 
-class ActivityPage extends StatelessWidget {
+/// Activity detail (FT-042): what the activity is, why it helps, what you
+/// need and how to do it, with Start pinned at the bottom. Reached from
+/// Home and (later) search through the same route. Anything that isn't a
+/// published activity with complete content shows a safe unavailable state.
+class ActivityPage extends ConsumerWidget {
   final String activityId;
-  
+
+  /// Opened from Today's pick on Home; labels the top bar.
+  final bool todaysPick;
+
   const ActivityPage({
     super.key,
     required this.activityId,
+    this.todaysPick = false,
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final activity = ref.watch(activityByIdProvider(activityId));
     return Scaffold(
-      backgroundColor: AppColors.backgroundPrimary,
-      appBar: AppBar(
-        title: const Text('Activity'),
-        backgroundColor: AppColors.backgroundPrimary,
-        elevation: 0,
+      backgroundColor: scheme.background,
+      body: activity.when(
+        data: (a) => a == null
+            ? const _Unavailable()
+            : StatusBarBacking(
+                child: _Detail(activity: a, todaysPick: todaysPick),
+              ),
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => _LoadFailed(
+          onRetry: () => ref.invalidate(activityByIdProvider(activityId)),
+        ),
       ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(AppConstants.defaultPadding),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    );
+  }
+}
+
+/// text-body: #3E5656 light, #C9D6D4 dark (spec 4.4, 4.13).
+Color _textBody(AppColorScheme s) =>
+    s.isDark ? const Color(0xFFC9D6D4) : const Color(0xFF3E5656);
+
+Color _domainColor(BuildContext context, AppColorScheme scheme, String code) =>
+    AppColors.domainColorFor(
+      ResultsSections.nameOf(code),
+      isDark: scheme.isDark,
+    ) ??
+    scheme.primary;
+
+/// "Ages 2–3" from the month range.
+/// Bands as in the library: 12–23 months is "1–2", 48–71 is "4–5".
+String _ages(int minMonths, int maxMonths) {
+  final from = minMonths ~/ 12;
+  final to = (maxMonths ~/ 12).clamp(from + 1, 99);
+  return 'Ages $from–$to';
+}
+
+String _capitalised(String s) =>
+    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+class _Detail extends ConsumerWidget {
+  final Activity activity;
+  final bool todaysPick;
+
+  const _Detail({required this.activity, required this.todaysPick});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final pad = MediaQuery.paddingOf(context);
+    final color = _domainColor(context, scheme, activity.domainCode);
+    final domain = ResultsSections.nameOf(activity.domainCode);
+
+    return Stack(
+      children: [
+        ListView(
+          padding: EdgeInsets.only(bottom: pad.bottom + 122),
+          children: [
+            _Panel(
+              activity: activity,
+              todaysPick: todaysPick,
+              color: color,
+              domain: domain,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Heading('Why this helps'),
+                  const SizedBox(height: AppSpacing.space3),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          width: 3,
+                          margin: const EdgeInsets.only(left: 2),
+                          decoration: BoxDecoration(
+                            color: color.withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.space3),
+                        Expanded(
+                          child: Text(
+                            activity.benefits,
+                            style: AppTypography.typeBody.copyWith(
+                              color: _textBody(scheme),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (activity.materials.isNotEmpty) ...[
+                    const SizedBox(height: 28),
+                    _Heading('What you need'),
+                    const SizedBox(height: AppSpacing.space3),
+                    _Materials(items: activity.materials),
+                  ],
+                  const SizedBox(height: 28),
+                  _Heading('How to do it'),
+                  const SizedBox(height: AppSpacing.space4),
+                  _Steps(steps: activity.steps),
+                  if (activity.safetyNotes != null) ...[
+                    const SizedBox(height: AppSpacing.space5),
+                    _Tip(text: activity.safetyNotes!),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+        // Start stays pinned over a fade so the last lines scroll under it.
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [0, 0.4, 1],
+                colors: [
+                  scheme.background.withValues(alpha: 0),
+                  scheme.background.withValues(alpha: 0.95),
+                  scheme.background,
+                ],
+              ),
+            ),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(20, 36, 20, pad.bottom + 12),
+              child: AppButton.primary(
+                label: 'Start activity',
+                trailingIcon: Icons.arrow_forward_rounded,
+                // FT-043/044 replace this with the guided session.
+                onPressed: () =>
+                    context.push(AppRoutes.activityCompletion(activity.id)),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Panel extends ConsumerWidget {
+  final Activity activity;
+  final bool todaysPick;
+  final Color color;
+  final String domain;
+
+  const _Panel({
+    required this.activity,
+    required this.todaysPick,
+    required this.color,
+    required this.domain,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final top = MediaQuery.paddingOf(context).top;
+    return Container(
+      padding: EdgeInsets.fromLTRB(20, top, 20, 24),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: scheme.isDark
+              ? const [Color(0xFF162829), Color(0xFF1B3031)]
+              : const [Color(0xFFE5F4F0), Color(0xFFD9EFE8)],
+        ),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(34)),
+        boxShadow: scheme.isDark ? null : AppShadows.elev3,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              // Activity Header
-              Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Welcome to Day 1',
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        color: AppColors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Fine Motor Skills Practice',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: AppColors.white.withOpacity(0.9),
-                      ),
-                    ),
-                  ],
-                ),
+              _CircleButton(
+                icon: Icons.arrow_back_rounded,
+                label: 'Back',
+                onTap: () => context.canPop()
+                    ? context.pop()
+                    : context.go(AppRoutes.home),
               ),
-              
-              const SizedBox(height: 24),
-              
-              // Benefits Section
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: AppColors.successLight.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: AppColors.successLight.withOpacity(0.3),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.favorite,
-                          color: AppColors.success,
-                          size: 24,
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          'Benefits of this Activity',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: AppColors.success,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'This activity helps develop your child\'s fine motor skills, hand-eye coordination, and finger dexterity. These skills are essential for writing, drawing, and daily tasks.',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textPrimary,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              
-              const SizedBox(height: 24),
-              
-              // Materials Needed
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: AppColors.infoLight.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: AppColors.infoLight.withOpacity(0.3),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.inventory,
-                          color: AppColors.info,
-                          size: 24,
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          'Materials Needed',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: AppColors.info,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    const Text('• Small objects (Cheerios, buttons, or beads)\n• A shallow bowl\n• A spoon\n• A timer'),
-                  ],
-                ),
-              ),
-              
-              const SizedBox(height: 24),
-              
-              // Instructions
               Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: AppColors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: AppColors.border,
-                    ),
+                child: Text(
+                  todaysPick ? "Today's pick" : 'Activity',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.typeBodyStrong.copyWith(
+                    color: _textBody(scheme),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Instructions',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                ),
+              ),
+              // Balances the back button so the label stays centred.
+              const SizedBox(width: 44),
+            ],
+          ),
+          Center(
+            child: ExcludeSemantics(
+              child: Container(
+                width: 200,
+                height: 200,
+                margin: const EdgeInsets.only(top: AppSpacing.space1),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    stops: const [0, 0.68],
+                    colors: [
+                      Colors.white.withValues(
+                        alpha: scheme.isDark ? 0.08 : 0.85,
                       ),
-                      const SizedBox(height: 16),
-                      Expanded(
-                        child: SingleChildScrollView(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildInstructionStep(
-                                context,
-                                '1',
-                                'Set up the activity area',
-                                'Find a quiet, well-lit space where your child can sit comfortably.',
-                              ),
-                              const SizedBox(height: 16),
-                              _buildInstructionStep(
-                                context,
-                                '2',
-                                'Demonstrate the activity',
-                                'Show your child how to pick up small objects using their thumb and forefinger.',
-                              ),
-                              const SizedBox(height: 16),
-                              _buildInstructionStep(
-                                context,
-                                '3',
-                                'Let your child practice',
-                                'Encourage your child to pick up objects and place them in the bowl.',
-                              ),
-                              const SizedBox(height: 16),
-                              _buildInstructionStep(
-                                context,
-                                '4',
-                                'Provide encouragement',
-                                'Praise your child\'s efforts and celebrate small successes.',
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                      Colors.white.withValues(alpha: 0),
                     ],
                   ),
                 ),
+                child: Icon(
+                  domainIcon(activity.domainCode),
+                  size: 88,
+                  color: color,
+                ),
               ),
-              
-              const SizedBox(height: 24),
-              
-              // Start Activity Button
-              ElevatedButton(
-                onPressed: () {
-                  // TODO: Start activity timer and tracking
-                  context.go(AppRoutes.activityCompletion(activityId));
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: AppColors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.play_arrow),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Start Activity',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: AppColors.white,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
+            ),
+          ),
+          Wrap(
+            spacing: AppSpacing.space2,
+            runSpacing: AppSpacing.space2,
+            children: [
+              _Chip(
+                icon: domainIcon(activity.domainCode),
+                text: domain,
+                color: color,
+              ),
+              _Chip(
+                icon: Icons.schedule_rounded,
+                text: '${activity.durationMinutes} min',
+                color: scheme.textPrimary,
+              ),
+              _Chip(
+                icon: Icons.child_care_rounded,
+                text: _ages(activity.ageMinMonths, activity.ageMaxMonths),
+                color: scheme.textPrimary,
               ),
             ],
+          ),
+          const SizedBox(height: 14),
+          Semantics(
+            header: true,
+            child: Text(
+              activity.title,
+              style: AppTypography.typeDisplay.copyWith(
+                color: scheme.textPrimary,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.space2),
+          Text(
+            activity.targetSkill,
+            style: AppTypography.typeBodyLarge.copyWith(
+              color: _textBody(scheme),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// White 75% circle for the top bar (back).
+class _CircleButton extends ConsumerWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _CircleButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: scheme.surface.withValues(alpha: scheme.isDark ? 0.6 : 0.75),
+        shape: CircleBorder(
+          side: BorderSide(
+            color: Colors.white.withValues(alpha: scheme.isDark ? 0.08 : 0.9),
+          ),
+        ),
+        elevation: 0,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(icon, size: 20, color: scheme.textPrimary),
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildInstructionStep(
-    BuildContext context,
-    String stepNumber,
-    String title,
-    String description,
-  ) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Center(
+class _Chip extends ConsumerWidget {
+  final IconData icon;
+  final String text;
+  final Color color;
+
+  const _Chip({required this.icon, required this.text, required this.color});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Container(
+      constraints: const BoxConstraints(minHeight: 34),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: scheme.surface.withValues(alpha: scheme.isDark ? 0.6 : 0.8),
+        borderRadius: AppRadius.pillRadius,
+        border: Border.all(
+          color: Colors.white.withValues(alpha: scheme.isDark ? 0.08 : 0.9),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 6),
+          Flexible(
             child: Text(
-              stepNumber,
-              style: const TextStyle(
-                color: AppColors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
+              text,
+              style: AppTypography.typeCaptionStrong.copyWith(color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Heading extends ConsumerWidget {
+  final String text;
+  const _Heading(this.text);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: AppTypography.typeSection.copyWith(color: scheme.textPrimary),
+      ),
+    );
+  }
+}
+
+/// "What you need": a checklist the parent can tick while gathering.
+/// Ticks are only on this screen; they aren't saved.
+class _Materials extends ConsumerStatefulWidget {
+  final List<String> items;
+  const _Materials({required this.items});
+
+  @override
+  ConsumerState<_Materials> createState() => _MaterialsState();
+}
+
+class _MaterialsState extends ConsumerState<_Materials> {
+  final _got = <int>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surface.withValues(alpha: scheme.isDark ? 1 : 0.88),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: scheme.border),
+        boxShadow: scheme.isDark
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x0D112E30),
+                  blurRadius: 24,
+                  offset: Offset(0, 8),
+                ),
+              ],
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < widget.items.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                indent: 16,
+                endIndent: 16,
+                color: scheme.border,
               ),
+            _CheckRow(
+              text: _capitalised(widget.items[i]),
+              checked: _got.contains(i),
+              onTap: () => setState(
+                () => _got.contains(i) ? _got.remove(i) : _got.add(i),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CheckRow extends ConsumerWidget {
+  final String text;
+  final bool checked;
+  final VoidCallback onTap;
+
+  const _CheckRow({
+    required this.text,
+    required this.checked,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    const radius = BorderRadius.all(Radius.circular(8));
+    final box = checked
+        ? RaisedSurface(
+            borderRadius: radius,
+            glow: false,
+            child: SizedBox.square(
+              dimension: 24,
+              child: Icon(
+                Icons.check_rounded,
+                size: 16,
+                color: scheme.onPrimary,
+              ),
+            ),
+          )
+        : Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              borderRadius: radius,
+              border: Border.all(
+                color: scheme.isDark
+                    ? scheme.borderStrong
+                    : const Color(0xFFB9CFCA),
+              ),
+            ),
+          );
+    return Semantics(
+      checked: checked,
+      label: text,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                box,
+                const SizedBox(width: AppSpacing.space3),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: AppTypography.typeBody.copyWith(
+                      color: scheme.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-        const SizedBox(width: 16),
+      ),
+    );
+  }
+}
+
+/// Numbered steps in order, joined by a thin line.
+class _Steps extends ConsumerWidget {
+  final List<String> steps;
+  const _Steps({required this.steps});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Column(
+      children: [
+        for (var i = 0; i < steps.length; i++)
+          Semantics(
+            label: 'Step ${i + 1} of ${steps.length}: ${steps[i]}',
+            excludeSemantics: true,
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 30,
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 30,
+                          height: 30,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: scheme.surfaceSoft,
+                          ),
+                          child: Text(
+                            '${i + 1}',
+                            textScaler: TextScaler.noScaling,
+                            style: AppTypography.typeMonogram.copyWith(
+                              fontSize: 14,
+                              color: scheme.isDark
+                                  ? scheme.primary
+                                  : scheme.primaryStrong,
+                            ),
+                          ),
+                        ),
+                        if (i < steps.length - 1)
+                          Expanded(
+                            child: Container(width: 2, color: scheme.border),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        top: 4,
+                        bottom: i < steps.length - 1 ? 20 : 0,
+                      ),
+                      child: Text(
+                        steps[i],
+                        style: AppTypography.typeBody.copyWith(
+                          color: scheme.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Safety note under the steps, as a gentle tip.
+class _Tip extends ConsumerWidget {
+  final String text;
+  const _Tip({required this.text});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(
+            Icons.favorite_border_rounded,
+            size: 17,
+            color: scheme.textSecondary,
+          ),
+        ),
+        const SizedBox(width: 10),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                description,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textSecondary,
-                  height: 1.4,
-                ),
-              ),
-            ],
+          child: Text(
+            text,
+            style: AppTypography.typeCaption.copyWith(
+              fontSize: 14,
+              fontWeight: FontWeight.w400,
+              height: 21 / 14,
+              color: scheme.textSecondary,
+            ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _Unavailable extends ConsumerWidget {
+  const _Unavailable();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return _Message(
+      title: "This activity isn't available",
+      body: 'It may have been updated or removed. Pick another one from Home.',
+      action: AppButton.primary(
+        label: 'Back to Home',
+        onPressed: () => context.go(AppRoutes.home),
+      ),
+      scheme: scheme,
+    );
+  }
+}
+
+class _LoadFailed extends ConsumerWidget {
+  final VoidCallback onRetry;
+  const _LoadFailed({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return _Message(
+      title: "Couldn't load this activity",
+      body: 'Check your connection and try again.',
+      action: AppButton.primary(label: 'Try again', onPressed: onRetry),
+      scheme: scheme,
+    );
+  }
+}
+
+class _Message extends StatelessWidget {
+  final String title;
+  final String body;
+  final Widget action;
+  final AppColorScheme scheme;
+
+  const _Message({
+    required this.title,
+    required this.body,
+    required this.action,
+    required this.scheme,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.space5),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                style: AppTypography.typeTitle.copyWith(
+                  color: scheme.textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.space2),
+            Text(
+              body,
+              textAlign: TextAlign.center,
+              style: AppTypography.typeBody.copyWith(
+                color: scheme.textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.space5),
+            action,
+          ],
+        ),
+      ),
     );
   }
 }

@@ -144,6 +144,9 @@ class _FakeBank implements QuestionBankRepository {
 
 class _NoPlan implements ActivityRepository {
   @override
+  Future<Activity?> byId(String id) async => null;
+
+  @override
   Future<List<RecommendedActivity>> todaysPlan(
     String childId, {
     DateTime? day,

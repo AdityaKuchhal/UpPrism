@@ -58,6 +58,9 @@ class _FakeDashboard implements DashboardRepository {
 }
 
 class _FakePlan implements ActivityRepository {
+  @override
+  Future<Activity?> byId(String id) async => null;
+
   final asked = <String>[];
 
   @override
