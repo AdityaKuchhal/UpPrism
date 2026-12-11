@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../theme/app_colors.dart';
+import '../../theme/app_radius.dart';
 import '../../theme/app_shadows.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
@@ -13,15 +14,20 @@ class AppBottomNavItem {
   final IconData activeIcon;
   final String label;
 
+  /// Shown in a small circle in place of the icon, e.g. the child's
+  /// initial on Profile (deck). Null shows [icon].
+  final String? badge;
+
   const AppBottomNavItem({
     required this.icon,
     required this.activeIcon,
     required this.label,
+    this.badge,
   });
 }
 
 /// The single persistent bottom nav bar for the authenticated+onboarded
-/// group (Home/Search/Progress/Profile) — rendered once by AppShell, not
+/// group (Home/Activities/Progress/Profile) — rendered once by AppShell, not
 /// duplicated per screen. See lib/core/router/app_shell.dart.
 class AppBottomNav extends ConsumerWidget {
   final int currentIndex;
@@ -39,34 +45,41 @@ class AppBottomNav extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        border: Border(top: BorderSide(color: scheme.border, width: 1)),
-        boxShadow: AppShadows.elevation1(scheme.isDark),
-      ),
-      child: SafeArea(
-        top: false,
-        // 60pt at the default text size; grows instead of clipping when
-        // large accessibility text makes the items taller.
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 60),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              for (var i = 0; i < items.length; i++)
-                // Loose Flexible keeps the natural spaceEvenly layout at the
-                // default size but caps each item at an equal share of the
-                // width, so all four tabs stay on screen at large text.
-                Flexible(
-                  child: _NavItem(
-                    item: items[i],
-                    selected: i == currentIndex,
-                    scheme: scheme,
-                    onTap: () => onTap(i),
+    // Floating rounded bar over the content (deck); the shell sets
+    // extendBody so pages scroll underneath.
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: AppSpacing.space2),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space4),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surface,
+            borderRadius: BorderRadius.circular(AppRadius.xl + 4),
+            border: Border.all(color: scheme.border),
+            boxShadow: AppShadows.elevation1(scheme.isDark),
+          ),
+          // 60pt at the default text size; grows instead of clipping when
+          // large accessibility text makes the items taller.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 60),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  // Loose Flexible keeps the natural spaceEvenly layout at the
+                  // default size but caps each item at an equal share of the
+                  // width, so all four tabs stay on screen at large text.
+                  Flexible(
+                    child: _NavItem(
+                      item: items[i],
+                      selected: i == currentIndex,
+                      scheme: scheme,
+                      onTap: () => onTap(i),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -104,7 +117,9 @@ class _NavItem extends StatelessWidget {
             // at large text grow the bar instead.
             constraints: const BoxConstraints(minWidth: 48, minHeight: 60),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space2),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.space2,
+              ),
               child: Center(
                 // Size to the content, not the (now unbounded) bar height or
                 // the item's full width share.
@@ -119,9 +134,17 @@ class _NavItem extends StatelessWidget {
                           horizontal: AppSpacing.space3,
                           vertical: AppSpacing.space1,
                         ),
-                        child: _NavItemContent(item: item, selected: true, color: color),
+                        child: _NavItemContent(
+                          item: item,
+                          selected: true,
+                          color: color,
+                        ),
                       )
-                    : _NavItemContent(item: item, selected: false, color: color),
+                    : _NavItemContent(
+                        item: item,
+                        selected: false,
+                        color: color,
+                      ),
               ),
             ),
           ),
@@ -150,7 +173,26 @@ class _NavItemContent extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(selected ? item.activeIcon : item.icon, color: color, size: 22),
+        if (item.badge != null)
+          Container(
+            width: 24,
+            height: 24,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: color.withValues(alpha: 0.16),
+            ),
+            child: Text(
+              item.badge!,
+              textScaler: TextScaler.noScaling,
+              style: AppTypography.typeMicro.copyWith(
+                color: color,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          )
+        else
+          Icon(selected ? item.activeIcon : item.icon, color: color, size: 22),
         const SizedBox(height: 2),
         // Tab labels scale with system text up to 1.3x, then shrink to fit
         // their tab if still too wide — keeps all four tabs on one row.
@@ -160,7 +202,8 @@ class _NavItemContent extends StatelessWidget {
             item.label,
             maxLines: 1,
             softWrap: false,
-            textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: _maxLabelScale),
+            textScaler: MediaQuery.textScalerOf(context)
+                .clamp(maxScaleFactor: _maxLabelScale),
             style: AppTypography.typeMicro.copyWith(color: color),
           ),
         ),

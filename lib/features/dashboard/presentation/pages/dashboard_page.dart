@@ -67,8 +67,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     final Widget body;
     if (child == null) {
       body = _childFailed || !_loadingChild
-          ? _HomeError(onRetry: _loadChild)
-          : const _HomeLoading();
+          ? SafeArea(child: _HomeError(onRetry: _loadChild))
+          : const SafeArea(child: _HomeLoading());
     } else {
       final home = ref.watch(dashboardHomeProvider(child.id));
       Future<void> refresh() => ref
@@ -83,12 +83,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               onRefresh: refresh,
             )
           : home.hasError
-          ? _HomeError(onRetry: refresh)
-          : const _HomeLoading();
+          ? SafeArea(child: _HomeError(onRetry: refresh))
+          : const SafeArea(child: _HomeLoading());
     }
     return Scaffold(
       backgroundColor: scheme.background,
-      body: AuthBackground(child: SafeArea(bottom: false, child: body)),
+      body: AuthBackground(child: body),
     );
   }
 }
@@ -127,65 +127,90 @@ class _Home extends ConsumerWidget {
         if (DateUtils.dateOnly(r.completedAt.toLocal()).isBefore(today)) r,
     ];
 
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return RefreshIndicator(
       color: scheme.primary,
       onRefresh: onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.space5,
-          AppSpacing.space4,
-          AppSpacing.space5,
-          AppSpacing.space6,
-        ),
+        padding: EdgeInsets.only(bottom: bottomInset + AppSpacing.space5),
         children: [
-          if (offline) ...[
-            _OfflineBanner(onRetry: onRefresh, busy: refreshing),
-            const SizedBox(height: AppSpacing.space4),
-          ],
-          Text(
-            DateFormat('EEEE, d MMMM').format(home.day),
-            style: AppTypography.typeLabel.copyWith(
-              color: scheme.textSecondary,
+          // Deck: one tinted panel from the top through Today's pick.
+          Container(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.space5,
+              MediaQuery.paddingOf(context).top + AppSpacing.space4,
+              AppSpacing.space5,
+              AppSpacing.space5,
             ),
-          ),
-          const SizedBox(height: AppSpacing.space1),
-          Semantics(
-            header: true,
-            child: Text(
-              first.isEmpty ? greeting : '$greeting, $first',
-              style: AppTypography.typeTitle.copyWith(
-                color: scheme.textPrimary,
+            decoration: BoxDecoration(
+              color: scheme.primaryTint,
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(AppRadius.xl),
               ),
             ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (offline) ...[
+                  _OfflineBanner(onRetry: onRefresh, busy: refreshing),
+                  const SizedBox(height: AppSpacing.space4),
+                ],
+                Text(
+                  DateFormat('EEEE, d MMMM').format(home.day),
+                  style: AppTypography.typeLabel.copyWith(
+                    color: scheme.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.space1),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    first.isEmpty ? greeting : '$greeting, $first',
+                    style: AppTypography.typeTitle.copyWith(
+                      color: scheme.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.space5),
+                const _SectionTitle(title: 'Focus areas', action: 'Change'),
+                const SizedBox(height: AppSpacing.space2),
+                _FocusAreas(focus: home.focusAreas),
+                const SizedBox(height: AppSpacing.space4),
+                _WeekStrip(week: home.week, today: today),
+                const SizedBox(height: AppSpacing.space5),
+                Divider(height: 1, color: scheme.border),
+                const SizedBox(height: AppSpacing.space5),
+                if (pick == null)
+                  _NoPlan(onRetry: onRefresh, busy: refreshing)
+                else
+                  _TodaysPick(activity: pick),
+              ],
+            ),
           ),
-          const SizedBox(height: AppSpacing.space5),
-          _SectionTitle(title: '${home.childName}\'s focus areas'),
-          const SizedBox(height: AppSpacing.space2),
-          _FocusAreas(focus: home.focusAreas),
-          const SizedBox(height: AppSpacing.space4),
-          _WeekStrip(week: home.week, today: today),
-          const SizedBox(height: AppSpacing.space5),
-          if (pick == null)
-            _NoPlan(onRetry: onRefresh, busy: refreshing)
-          else ...[
-            _TodaysPick(activity: pick),
-            if (others.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.space5),
-              _SectionTitle(
-                title: 'Also for today',
-                trailing: '${home.doneToday} of ${home.today.length} done',
-              ),
-              const SizedBox(height: AppSpacing.space2),
-              _ActivityGrid(activities: others),
-            ],
-          ],
-          if (earlier.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.space5),
-            const _SectionTitle(title: 'Recently done'),
-            const SizedBox(height: AppSpacing.space2),
-            _RecentList(recent: earlier, today: today),
-          ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space5),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (others.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.space5),
+                  _SectionTitle(
+                    title: 'Also for today',
+                    trailing: '${home.doneToday} of ${home.today.length} done',
+                  ),
+                  const SizedBox(height: AppSpacing.space3),
+                  _ActivityGrid(activities: others),
+                ],
+                if (earlier.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.space5),
+                  const _SectionTitle(title: 'Recently done'),
+                  const SizedBox(height: AppSpacing.space2),
+                  _RecentList(recent: earlier, today: today),
+                ],
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -216,7 +241,10 @@ class _SectionTitle extends ConsumerWidget {
   final String title;
   final String? trailing;
 
-  const _SectionTitle({required this.title, this.trailing});
+  /// Link on the right, e.g. Change. Shown disabled until it has a flow.
+  final String? action;
+
+  const _SectionTitle({required this.title, this.trailing, this.action});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -234,6 +262,20 @@ class _SectionTitle extends ConsumerWidget {
             ),
           ),
         ),
+        if (action != null)
+          Semantics(
+            button: true,
+            enabled: false,
+            label: '$action, coming soon',
+            excludeSemantics: true,
+            child: Text(
+              action!,
+              style: AppTypography.typeLabel.copyWith(
+                color: scheme.primary.withValues(alpha: 0.5),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
         if (trailing != null)
           Container(
             padding: const EdgeInsets.symmetric(
@@ -443,7 +485,7 @@ class _WeekStrip extends ConsumerWidget {
                           height: 5,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: done > 0 ? scheme.primary : null,
+                            color: done > 0 || isToday ? scheme.primary : null,
                           ),
                         ),
                       ],
@@ -468,80 +510,80 @@ class _TodaysPick extends ConsumerWidget {
     final scheme = ref.watch(activeColorSchemeProvider);
     final color = _domainColor(context, scheme, activity.domainCode);
     final domain = ResultsSections.nameOf(activity.domainCode);
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.space5),
-      decoration: BoxDecoration(
-        color: scheme.primaryTint,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Today's pick · $domain",
-                  style: AppTypography.typeLabel.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "Today's pick · $domain",
+                style: AppTypography.typeLabel.copyWith(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w600,
                 ),
-                const SizedBox(height: AppSpacing.space1),
-                Text(
-                  activity.title,
-                  style: AppTypography.typeFeature.copyWith(
-                    color: scheme.textPrimary,
-                  ),
+              ),
+              const SizedBox(height: AppSpacing.space1),
+              Text(
+                activity.title,
+                style: AppTypography.typeFeature.copyWith(
+                  color: scheme.textPrimary,
                 ),
-                const SizedBox(height: AppSpacing.space4),
-                if (activity.done)
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.check_circle_rounded,
-                        size: 20,
+              ),
+              const SizedBox(height: AppSpacing.space4),
+              if (activity.done)
+                Row(
+                  children: [
+                    Icon(
+                      Icons.check_circle_rounded,
+                      size: 20,
+                      color: scheme.primary,
+                    ),
+                    const SizedBox(width: AppSpacing.space2),
+                    Text(
+                      'Done today',
+                      style: AppTypography.typeLabel.copyWith(
                         color: scheme.primary,
+                        fontWeight: FontWeight.w600,
                       ),
-                      const SizedBox(width: AppSpacing.space2),
-                      Text(
-                        'Done today',
-                        style: AppTypography.typeLabel.copyWith(
-                          color: scheme.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  )
-                else
-                  AppButton.primary(
-                    label: 'Start · ${activity.durationMinutes} min',
-                    icon: Icons.play_arrow_rounded,
-                    onPressed: () =>
-                        context.push(AppRoutes.activity(activity.activityId)),
+                    ),
+                  ],
+                )
+              else
+                Align(
+                  alignment: Alignment.centerLeft,
+                  // AppButton fills loose width; size it to its label here.
+                  child: IntrinsicWidth(
+                    child: AppButton.primary(
+                      label: 'Start · ${activity.durationMinutes} min',
+                      icon: Icons.play_arrow_rounded,
+                      expand: false,
+                      onPressed: () =>
+                          context.push(AppRoutes.activity(activity.activityId)),
+                    ),
                   ),
-              ],
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppSpacing.space3),
+        ExcludeSemantics(
+          child: Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.16),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              domainIcon(activity.domainCode),
+              color: color,
+              size: 34,
             ),
           ),
-          const SizedBox(width: AppSpacing.space3),
-          ExcludeSemantics(
-            child: Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.16),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                domainIcon(activity.domainCode),
-                color: color,
-                size: 34,
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

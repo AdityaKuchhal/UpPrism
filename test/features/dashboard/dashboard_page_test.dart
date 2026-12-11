@@ -158,7 +158,7 @@ void main() {
   ) async {
     await open(tester);
     expect(find.textContaining(', Priya'), findsOneWidget);
-    expect(find.text("Maya's focus areas"), findsOneWidget);
+    expect(find.text('Focus areas'), findsOneWidget);
     expect(find.text('Communication'), findsWidgets);
     expect(find.text('Daily Living'), findsWidgets);
     expect(find.text('Building'), findsOneWidget);
@@ -197,7 +197,7 @@ void main() {
     await open(tester);
     expect(repo.reads, 1);
     await tester.fling(
-      find.text("Maya's focus areas"),
+      find.text('Focus areas'),
       const Offset(0, 400),
       1000,
     );
@@ -224,7 +224,7 @@ void main() {
     await open(tester);
     repo.fails = true;
     await tester.fling(
-      find.text("Maya's focus areas"),
+      find.text('Focus areas'),
       const Offset(0, 400),
       1000,
     );
