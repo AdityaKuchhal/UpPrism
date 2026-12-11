@@ -51,12 +51,10 @@ void main() {
   });
 
   test('the migration keeps one draft per child and never reopens', () {
-    final sql = File('supabase/migrations/20261211000000_start_assessment.sql')
-        .readAsStringSync();
-    expect(
-      sql,
-      contains("ON assessments (child_id)\n    WHERE status = 'in_progress'"),
-    );
+    final sql = File(
+      'supabase/migrations/20261211000000_start_assessment.sql',
+    ).readAsStringSync();
+    expect(sql, contains("ON assessments (child_id)\n    WHERE status = 'in_progress'"));
     expect(sql, contains("a.status = 'in_progress'"));
     expect(sql, isNot(contains("SET status = 'in_progress'")));
   });
