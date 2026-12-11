@@ -59,7 +59,7 @@ void main() {
     );
   });
 
-  testWidgets('only the active tab-bar item is a raised pill; inactive labels stay visible',
+  testWidgets('only the active tab-bar item is a filled pill; inactive labels stay visible',
       (tester) async {
     await tester.pumpWidget(ProviderScope(
       child: MaterialApp(
@@ -77,9 +77,9 @@ void main() {
       ),
     ));
 
-    expect(find.byType(RaisedSurface), findsOneWidget);
+    expect(find.byKey(AppBottomNav.pillKey), findsOneWidget);
     expect(
-      find.ancestor(of: find.text('Activities'), matching: find.byType(RaisedSurface)),
+      find.ancestor(of: find.text('Activities'), matching: find.byKey(AppBottomNav.pillKey)),
       findsOneWidget,
     );
     expect(find.text('Home'), findsOneWidget);

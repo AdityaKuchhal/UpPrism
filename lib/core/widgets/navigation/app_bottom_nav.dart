@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../theme/app_colors.dart';
-import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
@@ -38,7 +37,7 @@ class NavBarsIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      CustomPaint(size: const Size.square(22), painter: _BarsPainter(color));
+      CustomPaint(size: const Size.square(24), painter: _BarsPainter(color));
 }
 
 class _BarsPainter extends CustomPainter {
@@ -49,10 +48,10 @@ class _BarsPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = color
-      ..strokeWidth = 2
+      ..strokeWidth = 1.8
       ..strokeCap = StrokeCap.round;
     final bottom = size.height * 0.85;
-    for (final (x, top) in [(0.25, 0.5), (0.5, 0.15), (0.75, 0.35)]) {
+    for (final (x, top) in [(0.2, 0.55), (0.5, 0.18), (0.8, 0.42)]) {
       canvas.drawLine(
         Offset(size.width * x, bottom),
         Offset(size.width * x, size.height * top),
@@ -69,6 +68,9 @@ class _BarsPainter extends CustomPainter {
 /// group (Home/Activities/Progress/Profile) — rendered once by AppShell, not
 /// duplicated per screen. See lib/core/router/app_shell.dart.
 class AppBottomNav extends ConsumerWidget {
+  /// On the selected tab's pill, for tests.
+  static const pillKey = ValueKey('app-bottom-nav-pill');
+
   final int currentIndex;
   final ValueChanged<int> onTap;
   final List<AppBottomNavItem> items;
@@ -84,37 +86,30 @@ class AppBottomNav extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
 
-    // Floating rounded bar over the content (deck); the shell sets
-    // extendBody so pages scroll underneath.
+    // Floating frosted bar over the content; the shell sets extendBody so
+    // pages scroll underneath. Four equal slots; the selected one is filled
+    // edge to edge by the pill, with the same 8pt gap all round.
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: AppSpacing.space2),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space4),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space3),
         child: SoftGlass(
           borderRadius: _barRadius,
-          opacity: 0.75,
-          // 66pt at the default text size; grows instead of clipping when
-          // large accessibility text makes the items taller.
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 66),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                for (var i = 0; i < items.length; i++)
-                  // Loose Flexible keeps the natural spaceEvenly layout at the
-                  // default size but caps each item at an equal share of the
-                  // width, so all four tabs stay on screen at large text.
-                  Flexible(
-                    child: _NavItem(
-                      item: items[i],
-                      selected: i == currentIndex,
-                      scheme: scheme,
-                      onTap: () => onTap(i),
-                    ),
+          opacity: 0.92,
+          padding: const EdgeInsets.all(AppSpacing.space2),
+          child: Row(
+            children: [
+              for (var i = 0; i < items.length; i++)
+                Expanded(
+                  child: _NavItem(
+                    item: items[i],
+                    selected: i == currentIndex,
+                    scheme: scheme,
+                    onTap: () => onTap(i),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
       ),
@@ -122,7 +117,13 @@ class AppBottomNav extends ConsumerWidget {
   }
 }
 
-const _barRadius = BorderRadius.all(Radius.circular(32));
+const _barRadius = BorderRadius.all(Radius.circular(22));
+const _pillRadius = BorderRadius.all(Radius.circular(16));
+
+// Muted teal for the selected tab in light mode: lighter and greyer than
+// the primary button gradient so the bar stays calm.
+const _pillTop = Color(0xFF468277);
+const _pillBottom = Color(0xFF386D64);
 
 class _NavItem extends StatelessWidget {
   final AppBottomNavItem item;
@@ -140,6 +141,52 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected ? scheme.onPrimary : scheme.textSecondary;
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.space1,
+        vertical: AppSpacing.space2,
+      ),
+      child: _NavItemContent(
+        item: item,
+        selected: selected,
+        color: color,
+        scheme: scheme,
+      ),
+    );
+
+    Widget body = ConstrainedBox(
+      // 58pt slot (74pt bar) at the default size; grows with large text.
+      constraints: const BoxConstraints(minHeight: 58),
+      child: Center(heightFactor: 1, child: content),
+    );
+    if (selected) {
+      body = scheme.isDark
+          ? RaisedSurface(
+              key: AppBottomNav.pillKey,
+              glow: false,
+              borderRadius: _pillRadius,
+              child: body,
+            )
+          : DecoratedBox(
+              key: AppBottomNav.pillKey,
+              decoration: BoxDecoration(
+                borderRadius: _pillRadius,
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [_pillTop, _pillBottom],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: _pillBottom.withValues(alpha: 0.25),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: body,
+            );
+    }
 
     return Semantics(
       button: true,
@@ -147,49 +194,8 @@ class _NavItem extends StatelessWidget {
       label: item.label,
       child: Material(
         color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            // Full bar height at the default size, as before; taller items
-            // at large text grow the bar instead.
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 66),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.space2,
-              ),
-              child: Center(
-                // Size to the content, not the (now unbounded) bar height or
-                // the item's full width share.
-                widthFactor: 1,
-                heightFactor: 1,
-                // Active item: raised teal pill with icon and label; inactive
-                // labels stay visible (Frontend Spec v3 §5.4).
-                child: selected
-                    ? RaisedSurface(
-                        glow: false,
-                        // Rounded rectangle, not a stadium (deck).
-                        borderRadius: AppRadius.xlRadius,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.space5,
-                          vertical: AppSpacing.space2,
-                        ),
-                        child: _NavItemContent(
-                          item: item,
-                          selected: true,
-                          color: color,
-                          scheme: scheme,
-                        ),
-                      )
-                    : _NavItemContent(
-                        item: item,
-                        selected: false,
-                        color: color,
-                        scheme: scheme,
-                      ),
-              ),
-            ),
-          ),
-        ),
+        borderRadius: _pillRadius,
+        child: InkWell(borderRadius: _pillRadius, onTap: onTap, child: body),
       ),
     );
   }
@@ -218,8 +224,8 @@ class _NavItemContent extends StatelessWidget {
       children: [
         if (item.badge != null)
           Container(
-            width: 26,
-            height: 26,
+            width: 28,
+            height: 28,
             alignment: Alignment.center,
             // Mint circle with a teal initial (deck), on or off.
             decoration: BoxDecoration(
@@ -238,7 +244,7 @@ class _NavItemContent extends StatelessWidget {
         else if (item.iconBuilder != null)
           item.iconBuilder!(color)
         else
-          Icon(selected ? item.activeIcon : item.icon, color: color, size: 22),
+          Icon(selected ? item.activeIcon : item.icon, color: color, size: 24),
         const SizedBox(height: 2),
         // Tab labels scale with system text up to 1.3x, then shrink to fit
         // their tab if still too wide — keeps all four tabs on one row.
