@@ -97,7 +97,7 @@ void main() {
     expect(find.text('Names familiar pictures'), findsOneWidget);
     expect(find.text('Communication'), findsOneWidget);
     expect(find.text('10 min'), findsOneWidget);
-    expect(find.text('Ages 2–3'), findsOneWidget);
+    expect(find.text('Ages 2 to 3'), findsOneWidget);
     expect(find.text('Why this helps'), findsOneWidget);
     expect(find.textContaining('hearing a word'), findsOneWidget);
     expect(find.text('Activity'), findsOneWidget);
@@ -188,7 +188,7 @@ void main() {
     await open(tester);
     expect(find.text('What you need'), findsNothing);
     expect(find.byIcon(Icons.favorite_border_rounded), findsNothing);
-    expect(find.text('Ages 1–2'), findsOneWidget);
+    expect(find.text('Ages 1 to 2'), findsOneWidget);
   });
 
   testWidgets('large text lays out without overflow', (tester) async {

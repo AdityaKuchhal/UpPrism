@@ -65,12 +65,17 @@ Color _domainColor(BuildContext context, AppColorScheme scheme, String code) =>
     ) ??
     scheme.primary;
 
-/// "Ages 2–3" from the month range.
-/// Bands as in the library: 12–23 months is "1–2", 48–71 is "4–5".
+/// Domain text on a white chip: Communication's accent is too light for
+/// 13px text, so it uses domain-communication-text (#4E4A8C).
+Color _chipText(AppColorScheme s, String code, Color accent) =>
+    !s.isDark && code == 'communication' ? const Color(0xFF4E4A8C) : accent;
+
+/// "Ages 2 to 3" from the month range.
+/// Bands as in the library: 12–23 months is "1 to 2", 48–71 is "4 to 5".
 String _ages(int minMonths, int maxMonths) {
   final from = minMonths ~/ 12;
   final to = (maxMonths ~/ 12).clamp(from + 1, 99);
-  return 'Ages $from–$to';
+  return 'Ages $from to $to';
 }
 
 String _capitalised(String s) =>
@@ -273,7 +278,7 @@ class _Panel extends ConsumerWidget {
               _Chip(
                 icon: domainIcon(activity.domainCode),
                 text: domain,
-                color: color,
+                color: _chipText(scheme, activity.domainCode, color),
               ),
               _Chip(
                 icon: Icons.schedule_rounded,
@@ -281,7 +286,6 @@ class _Panel extends ConsumerWidget {
                 color: scheme.textPrimary,
               ),
               _Chip(
-                icon: Icons.child_care_rounded,
                 text: _ages(activity.ageMinMonths, activity.ageMaxMonths),
                 color: scheme.textPrimary,
               ),
@@ -329,21 +333,35 @@ class _CircleButton extends ConsumerWidget {
       button: true,
       label: label,
       excludeSemantics: true,
-      child: Material(
-        color: scheme.surface.withValues(alpha: scheme.isDark ? 0.6 : 0.75),
-        shape: CircleBorder(
-          side: BorderSide(
-            color: Colors.white.withValues(alpha: scheme.isDark ? 0.08 : 0.9),
-          ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: scheme.isDark
+              ? null
+              : const [
+                  BoxShadow(
+                    color: Color(0x0F112E30),
+                    blurRadius: 12,
+                    offset: Offset(0, 4),
+                  ),
+                ],
         ),
-        elevation: 0,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Icon(icon, size: 20, color: scheme.textPrimary),
+        child: Material(
+          color: scheme.surface.withValues(alpha: scheme.isDark ? 0.6 : 0.75),
+          shape: CircleBorder(
+            side: BorderSide(
+              color: Colors.white.withValues(alpha: scheme.isDark ? 0.08 : 0.9),
+            ),
+          ),
+          elevation: 0,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Icon(icon, size: 20, color: scheme.textPrimary),
+            ),
           ),
         ),
       ),
@@ -352,11 +370,11 @@ class _CircleButton extends ConsumerWidget {
 }
 
 class _Chip extends ConsumerWidget {
-  final IconData icon;
+  final IconData? icon;
   final String text;
   final Color color;
 
-  const _Chip({required this.icon, required this.text, required this.color});
+  const _Chip({this.icon, required this.text, required this.color});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -374,8 +392,10 @@ class _Chip extends ConsumerWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(width: 6),
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 6),
+          ],
           Flexible(
             child: Text(
               text,
