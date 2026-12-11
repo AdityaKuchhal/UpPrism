@@ -14,7 +14,10 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/cards/raised_surface.dart';
+import '../../../../core/widgets/overlays/app_bottom_sheet.dart';
 import '../../../auth/presentation/widgets/auth_layout.dart';
+import '../../../activities/data/activity_repository.dart';
+import '../../../onboarding/data/child_repository.dart';
 import '../../data/assessment_repository.dart';
 import '../../domain/results_sections.dart';
 import '../providers/priority_selection_provider.dart';
@@ -40,8 +43,12 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
   AssessmentResults? _results;
   ResultsSections? _sections;
   bool _failed = false;
-  bool _saving = false;
-  bool _saveFailed = false;
+
+  /// Set once Build the plan is tapped: the step running, or the one that
+  /// failed. The results stay behind it, so Try again resumes here.
+  _PlanStep? _planStep;
+  bool _planFailed = false;
+  List<String>? _savedFocus;
 
   /// Focus slot a dragged domain is over, for the drop outline.
   int? _hoverSlot;
@@ -98,35 +105,98 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
     );
   }
 
-  /// Saves the three focus areas on the server (FT-034), then opens home.
-  /// The onboarding guard checks the saved rows, so home stays shut until
-  /// the save went through.
+  /// Build the plan (FT-034): save the three focus areas, pick today's
+  /// activities, then open home. Each step runs once; after a failure
+  /// Try again picks up from the step that failed, and what was saved
+  /// stays saved. The onboarding guard checks the saved rows, so home
+  /// stays shut until the save went through.
   Future<void> _buildPlan() async {
     final sections = _sections;
     final results = _results;
     if (sections == null || results == null || !sections.canBuildPlan) return;
-    if (_saving) return;
-    final domains = [for (final r in sections.focus) r.domainCode];
+    if (_planStep != null && !_planFailed) return;
     setState(() {
-      _saving = true;
-      _saveFailed = false;
+      _planStep ??= _PlanStep.review;
+      _planFailed = false;
     });
     try {
-      final saved = await ref
-          .read(assessmentRepositoryProvider)
-          .savePriorities(assessmentId: results.assessmentId, domains: domains);
-      if (!mounted) return;
+      if (_planStep == _PlanStep.review) {
+        _savedFocus = await ref
+            .read(assessmentRepositoryProvider)
+            .savePriorities(
+              assessmentId: results.assessmentId,
+              domains: [for (final r in sections.focus) r.domainCode],
+            );
+        if (!mounted) return;
+        setState(() => _planStep = _PlanStep.choose);
+      }
+      if (_planStep == _PlanStep.choose) {
+        await ref.read(activityRepositoryProvider).todaysPlan(results.childId);
+        if (!mounted) return;
+        setState(() => _planStep = _PlanStep.together);
+      }
+      final saved = _savedFocus!;
       ref.read(chosenFocusAreasProvider.notifier).state = saved;
       ref.read(prioritySelectionNotifierProvider.notifier).setPriorities(saved);
+      // Long enough to see the last step tick over.
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      if (!mounted) return;
       context.go(AppRoutes.home);
     } catch (e) {
-      debugPrint('Saving the focus areas failed: $e');
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _saveFailed = true;
-      });
+      debugPrint('Building the plan failed at $_planStep: $e');
+      if (mounted) setState(() => _planFailed = true);
     }
+  }
+
+  void _showPlanHelp() {
+    final name = _results?.childName?.trim();
+    final their = name == null || name.isEmpty ? 'Your' : "$name's";
+    final saved = _planStep == _PlanStep.review
+        ? 'results are'
+        : 'results and focus areas are';
+    showAppBottomSheet<void>(
+      context: context,
+      builder: (context) => Consumer(
+        builder: (context, ref, _) {
+          final scheme = ref.watch(activeColorSchemeProvider);
+          final body = AppTypography.typeBody.copyWith(
+            color: scheme.textSecondary,
+          );
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  'Having trouble?',
+                  style: AppTypography.typeTitle.copyWith(
+                    color: scheme.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.space3),
+              Text(
+                "Check you're connected to Wi-Fi or mobile data, then tap "
+                'Try again.',
+                style: body,
+              ),
+              const SizedBox(height: AppSpacing.space2),
+              Text(
+                '$their $saved saved, so nothing is lost if you close the '
+                'app and come back later.',
+                style: body,
+              ),
+              const SizedBox(height: AppSpacing.space5),
+              AppButton.primary(
+                label: 'Got it',
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -137,110 +207,122 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
     final name = results?.childName?.trim();
     final hasName = name != null && name.isNotEmpty;
 
-    return Scaffold(
-      backgroundColor: scheme.background,
-      body: AuthBackground(
-        child: SafeArea(
-          child: _failed
-              ? _ResultsError(onRetry: _load)
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.space5,
-                          AppSpacing.space4,
-                          AppSpacing.space5,
-                          AppSpacing.space4,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              results == null
-                                  ? 'Questionnaire'
-                                  : 'Questionnaire · '
-                                        '${DateFormat('d MMMM y').format(results.submittedAt.toLocal())}',
-                              style: AppTypography.typeLabel.copyWith(
-                                color: scheme.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.space1),
-                            Semantics(
-                              header: true,
-                              child: Text(
-                                hasName ? "$name's results" : 'Your results',
-                                style: AppTypography.typeTitle.copyWith(
-                                  color: scheme.textPrimary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.space2),
-                            if (sections == null)
-                              CalculatingResults(
-                                status:
-                                    'Working out ${hasName ? "$name's" : 'the'} results',
-                              )
-                            else ...[
+    final planStep = _planStep;
+    return PopScope(
+      // No way back out while the plan is being built.
+      canPop: planStep == null || _planFailed,
+      child: Scaffold(
+        backgroundColor: scheme.background,
+        body: AuthBackground(
+          child: SafeArea(
+            child: planStep != null && results != null && sections != null
+                ? _BuildingPlan(
+                    results: results,
+                    focus: sections.focus,
+                    step: planStep,
+                    failed: _planFailed,
+                    onRetry: _buildPlan,
+                    onHelp: _showPlanHelp,
+                  )
+                : _failed
+                ? _ResultsError(onRetry: _load)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.space5,
+                            AppSpacing.space4,
+                            AppSpacing.space5,
+                            AppSpacing.space4,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
                               Text(
-                                'We suggest starting with the '
-                                '${sections.focus.length} domains below.'
-                                '${sections.stillBuilding.isEmpty ? '' : ' To '
-                                          'change one, drag a domain from Still '
-                                          'building onto it.'}',
-                                style: AppTypography.typeBody.copyWith(
+                                results == null
+                                    ? 'Questionnaire'
+                                    : 'Questionnaire · '
+                                          '${DateFormat('d MMMM y').format(results.submittedAt.toLocal())}',
+                                style: AppTypography.typeLabel.copyWith(
                                   color: scheme.textSecondary,
                                 ),
                               ),
-                              const SizedBox(height: AppSpacing.space4),
-                              _SectionHeader(
-                                title: 'Domains to focus on',
-                                trailing:
-                                    '${sections.focus.length} of ${sections.focus.length}',
-                                swapping: 'Release to swap',
-                                showSwapping: _hoverSlot != null,
+                              const SizedBox(height: AppSpacing.space1),
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  hasName ? "$name's results" : 'Your results',
+                                  style: AppTypography.typeTitle.copyWith(
+                                    color: scheme.textPrimary,
+                                  ),
+                                ),
                               ),
                               const SizedBox(height: AppSpacing.space2),
-                              _FocusCard(
-                                sections: sections,
-                                hoverSlot: _hoverSlot,
-                                onHover: (slot) =>
-                                    setState(() => _hoverSlot = slot),
-                                onSwap: _swap,
-                                onOpen: _open,
-                              ),
-                              if (sections.stillBuilding.isNotEmpty) ...[
-                                const SizedBox(height: AppSpacing.space5),
-                                const _SectionHeader(title: 'Still building'),
+                              if (sections == null)
+                                CalculatingResults(
+                                  status:
+                                      'Working out ${hasName ? "$name's" : 'the'} results',
+                                )
+                              else ...[
+                                Text(
+                                  'We suggest starting with the '
+                                  '${sections.focus.length} domains below.'
+                                  '${sections.stillBuilding.isEmpty ? '' : ' To '
+                                            'change one, drag a domain from Still '
+                                            'building onto it.'}',
+                                  style: AppTypography.typeBody.copyWith(
+                                    color: scheme.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.space4),
+                                _SectionHeader(
+                                  title: 'Domains to focus on',
+                                  trailing:
+                                      '${sections.focus.length} of ${sections.focus.length}',
+                                  swapping: 'Release to swap',
+                                  showSwapping: _hoverSlot != null,
+                                ),
                                 const SizedBox(height: AppSpacing.space2),
-                                _PlainCard(
-                                  results: sections.stillBuilding,
-                                  focus: sections.focus,
-                                  draggable: true,
+                                _FocusCard(
+                                  sections: sections,
+                                  hoverSlot: _hoverSlot,
+                                  onHover: (slot) =>
+                                      setState(() => _hoverSlot = slot),
                                   onSwap: _swap,
                                   onOpen: _open,
-                                  onDragEnd: () =>
-                                      setState(() => _hoverSlot = null),
                                 ),
-                              ],
-                              if (sections.strengths.isNotEmpty) ...[
-                                const SizedBox(height: AppSpacing.space5),
-                                const _SectionHeader(title: 'Strengths'),
-                                const SizedBox(height: AppSpacing.space2),
-                                _PlainCard(
-                                  results: sections.strengths,
-                                  focus: sections.focus,
-                                  draggable: false,
-                                  onOpen: _open,
-                                ),
+                                if (sections.stillBuilding.isNotEmpty) ...[
+                                  const SizedBox(height: AppSpacing.space5),
+                                  const _SectionHeader(title: 'Still building'),
+                                  const SizedBox(height: AppSpacing.space2),
+                                  _PlainCard(
+                                    results: sections.stillBuilding,
+                                    focus: sections.focus,
+                                    draggable: true,
+                                    onSwap: _swap,
+                                    onOpen: _open,
+                                    onDragEnd: () =>
+                                        setState(() => _hoverSlot = null),
+                                  ),
+                                ],
+                                if (sections.strengths.isNotEmpty) ...[
+                                  const SizedBox(height: AppSpacing.space5),
+                                  const _SectionHeader(title: 'Strengths'),
+                                  const SizedBox(height: AppSpacing.space2),
+                                  _PlainCard(
+                                    results: sections.strengths,
+                                    focus: sections.focus,
+                                    draggable: false,
+                                    onOpen: _open,
+                                  ),
+                                ],
                               ],
                             ],
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                    if (_saveFailed)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
                           AppSpacing.space5,
@@ -265,40 +347,40 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
                           ),
                         ),
                       ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.space5,
-                        AppSpacing.space2,
-                        AppSpacing.space5,
-                        AppSpacing.space2,
-                      ),
-                      child: AppButton.primary(
-                        label: 'Build the plan',
-                        trailingIcon: Icons.arrow_forward_rounded,
-                        isLoading: _saving,
-                        onPressed: sections != null && sections.canBuildPlan
-                            ? _buildPlan
-                            : null,
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.space5,
-                        0,
-                        AppSpacing.space5,
-                        AppSpacing.space3,
-                      ),
-                      child: Text(
-                        "A snapshot of what you've seen at home, not a "
-                        'diagnosis.',
-                        textAlign: TextAlign.center,
-                        style: AppTypography.typeCaption.copyWith(
-                          color: scheme.textSecondary,
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.space5,
+                          AppSpacing.space2,
+                          AppSpacing.space5,
+                          AppSpacing.space2,
+                        ),
+                        child: AppButton.primary(
+                          label: 'Build the plan',
+                          trailingIcon: Icons.arrow_forward_rounded,
+                          onPressed: sections != null && sections.canBuildPlan
+                              ? _buildPlan
+                              : null,
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.space5,
+                          0,
+                          AppSpacing.space5,
+                          AppSpacing.space3,
+                        ),
+                        child: Text(
+                          "A snapshot of what you've seen at home, not a "
+                          'diagnosis.',
+                          textAlign: TextAlign.center,
+                          style: AppTypography.typeCaption.copyWith(
+                            color: scheme.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );
@@ -821,6 +903,123 @@ class _ResultsError extends ConsumerWidget {
           AppButton.primary(label: 'Try again', onPressed: onRetry),
         ],
       ),
+    );
+  }
+}
+
+enum _PlanStep { review, choose, together }
+
+/// Building {name}'s plan, and Couldn't build the plan when a step fails
+/// (deck slides "Building the plan" and "Plan error").
+class _BuildingPlan extends ConsumerWidget {
+  final AssessmentResults results;
+  final List<DomainResult> focus;
+  final _PlanStep step;
+  final bool failed;
+  final VoidCallback onRetry;
+  final VoidCallback onHelp;
+
+  const _BuildingPlan({
+    required this.results,
+    required this.focus,
+    required this.step,
+    required this.failed,
+    required this.onRetry,
+    required this.onHelp,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final trimmed = results.childName?.trim();
+    final name = trimmed == null || trimmed.isEmpty ? null : trimmed;
+    final their = name == null ? 'your' : "$name's";
+    final pronoun = switch (results.childGender) {
+      ChildGender.girl => 'her',
+      ChildGender.boy => 'his',
+      _ => 'the',
+    };
+    final names = [for (final r in focus) ResultsSections.nameOf(r.domainCode)];
+    final areas = names.length > 1
+        ? '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}'
+        : names.join();
+
+    StepStatus stateOf(_PlanStep s) => s.index < step.index
+        ? StepStatus.done
+        : s != step
+        ? StepStatus.waiting
+        : failed
+        ? StepStatus.failed
+        : StepStatus.running;
+
+    final saved = step == _PlanStep.review
+        ? 'results are saved.'
+        : 'results and focus areas are saved.';
+    return StepsLayout(
+      title: failed
+          ? "Couldn't build the plan"
+          : 'Building ${name == null ? 'your' : "$name's"} plan',
+      body: failed
+          ? '${name == null ? 'Your' : "$name's"} $saved Check your '
+                'connection and try again.'
+          : 'This only takes a few seconds.',
+      steps: [
+        StepRow(
+          title: 'Reviewing $their results',
+          state: stateOf(_PlanStep.review),
+          doneNote: 'All 8 domains scored',
+          activeNote: 'Saving the focus areas',
+        ),
+        StepRow(
+          title: 'Choosing activities',
+          state: stateOf(_PlanStep.choose),
+          doneNote: 'Picked for $areas',
+          activeNote: 'For $areas',
+          waitingNote: failed ? null : 'For $areas',
+        ),
+        StepRow(
+          title: 'Putting $pronoun plan together',
+          state: stateOf(_PlanStep.together),
+          doneNote: 'Ready',
+          activeNote: 'Matched to ${name == null ? 'their' : "$name's"} age',
+          waitingNote: failed
+              ? null
+              : 'Matched to ${name == null ? 'their' : "$name's"} age',
+        ),
+      ],
+      onRetry: failed ? onRetry : null,
+      onHelp: failed ? onHelp : null,
+      footer: failed
+          ? null
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.space5,
+                AppSpacing.space2,
+                AppSpacing.space5,
+                AppSpacing.space4,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.lock_outline_rounded,
+                    size: 16,
+                    color: scheme.textSecondary,
+                  ),
+                  const SizedBox(width: AppSpacing.space2),
+                  Flexible(
+                    child: Text(
+                      '${name == null ? 'Your' : "$name's"} results stay '
+                      'private to your account',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.typeCaption.copyWith(
+                        color: scheme.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 }

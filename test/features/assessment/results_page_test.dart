@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:upprism/core/router/app_routes.dart';
 
+import 'package:upprism/features/activities/data/activity_repository.dart';
 import 'package:upprism/features/assessment/data/assessment_repository.dart';
 import 'package:upprism/features/assessment/domain/results_sections.dart';
 import 'package:upprism/features/assessment/presentation/pages/results_page.dart';
@@ -97,6 +98,25 @@ class _FakeResults implements AssessmentRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// Today's activities for the Choosing activities step.
+class _FakePlan implements ActivityRepository {
+  final asked = <String>[];
+  bool fails = false;
+
+  @override
+  Future<List<RecommendedActivity>> todaysPlan(
+    String childId, {
+    DateTime? day,
+  }) async {
+    asked.add(childId);
+    if (fails) throw Exception('offline');
+    return const [];
+  }
+
+  @override
+  Future<List<Activity>> published() async => const [];
+}
+
 void main() {
   group('ResultsSections', () {
     test('lays out the server suggestion, focus in its rank order', () {
@@ -160,10 +180,14 @@ void main() {
 
   group('ResultsPage', () {
     late _FakeResults repo;
+    late _FakePlan plan;
 
     Future<ProviderContainer> open(WidgetTester tester) async {
       final container = ProviderContainer(
-        overrides: [assessmentRepositoryProvider.overrideWithValue(repo)],
+        overrides: [
+          assessmentRepositoryProvider.overrideWithValue(repo),
+          activityRepositoryProvider.overrideWithValue(plan),
+        ],
       );
       addTearDown(container.dispose);
       await tester.pumpWidget(
@@ -185,7 +209,10 @@ void main() {
       return container;
     }
 
-    setUp(() => repo = _FakeResults()..domains = _mixed);
+    setUp(() {
+      repo = _FakeResults()..domains = _mixed;
+      plan = _FakePlan();
+    });
 
     testWidgets('shows the three sections in plain language', (tester) async {
       await open(tester);
@@ -273,7 +300,7 @@ void main() {
       expect(find.text('Home'), findsOneWidget);
     });
 
-    testWidgets('a failed save stays on the results and can be retried', (
+    testWidgets('a failed save shows the plan error; Try again resumes', (
       tester,
     ) async {
       repo.saveFails = true;
@@ -281,17 +308,69 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Build the plan'));
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining("Couldn't save your focus areas"),
-        findsOneWidget,
-      );
+      expect(find.text("Couldn't build the plan"), findsOneWidget);
+      expect(find.textContaining("Maya's results are saved."), findsOneWidget);
+      expect(find.text("Couldn't finish this step"), findsOneWidget);
+      expect(plan.asked, isEmpty);
       expect(find.text('Home'), findsNothing);
       expect(container.read(chosenFocusAreasProvider), isNull);
 
       repo.saveFails = false;
-      await tester.tap(find.text('Build the plan'));
+      await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
       expect(repo.saves, hasLength(2));
+      expect(plan.asked, ['c-1']);
+      expect(find.text('Home'), findsOneWidget);
+    });
+
+    testWidgets('a failed activity step keeps the saved focus areas', (
+      tester,
+    ) async {
+      plan.fails = true;
+      await open(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Build the plan'));
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't build the plan"), findsOneWidget);
+      expect(
+        find.textContaining("Maya's results and focus areas are saved."),
+        findsOneWidget,
+      );
+      expect(find.text('All 8 domains scored'), findsOneWidget);
+
+      await tester.tap(find.text('Get help'));
+      await tester.pumpAndSettle();
+      expect(find.text('Having trouble?'), findsOneWidget);
+      await tester.tap(find.text('Got it'));
+      await tester.pumpAndSettle();
+
+      plan.fails = false;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(repo.saves, hasLength(1), reason: 'saved once, not again');
+      expect(plan.asked, ['c-1', 'c-1']);
+      expect(find.text('Home'), findsOneWidget);
+    });
+
+    testWidgets('Building the plan shows the steps, no diagnosis wording', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Build the plan'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text("Building Maya's plan"), findsOneWidget);
+      expect(find.text('Choosing activities'), findsOneWidget);
+      expect(
+        find.textContaining('Communication, Cognitive and Daily Living'),
+        findsWidgets,
+      );
+      expect(
+        find.textContaining(RegExp('diagnos|disorder', caseSensitive: false)),
+        findsNothing,
+      );
+      await tester.pumpAndSettle();
       expect(find.text('Home'), findsOneWidget);
     });
   });

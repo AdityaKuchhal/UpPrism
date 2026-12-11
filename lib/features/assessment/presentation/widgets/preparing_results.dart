@@ -38,88 +38,25 @@ class PreparingResults extends ConsumerWidget {
     final scheme = ref.watch(activeColorSchemeProvider);
     final name = childName?.trim();
     final hasName = name != null && name.isNotEmpty;
-    final their = hasName ? "$name's" : 'your';
     if (!failed) return _running(scheme, hasName ? name : null);
-    final title = failed
-        ? "Couldn't get the results ready"
-        : 'Getting $their results ready';
-    final body = failed
-        ? '${hasName ? "$name's" : 'Your'} answers are saved. Check your '
-              'connection and try again.'
-        : 'This only takes a moment.';
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.space5),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: AppSpacing.space6),
-          Center(
-            child: Container(
-              width: 112,
-              height: 112,
-              decoration: BoxDecoration(
-                color: scheme.primaryTint,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.spa_rounded, size: 56, color: scheme.primary),
-            ),
+    return StepsLayout(
+      title: "Couldn't get the results ready",
+      body:
+          '${hasName ? "$name's" : 'Your'} answers are saved. Check your '
+          'connection and try again.',
+      steps: [
+        for (final s in PrepStep.values)
+          StepRow(
+            title: _title(s, hasName ? name : null),
+            state: s.index < step.index
+                ? StepStatus.done
+                : s != step
+                ? StepStatus.waiting
+                : StepStatus.failed,
+            doneNote: _doneNote(s),
           ),
-          const SizedBox(height: AppSpacing.space5),
-          Semantics(
-            header: true,
-            liveRegion: true,
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              style: AppTypography.typeTitle.copyWith(
-                color: scheme.textPrimary,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.space2),
-          Text(
-            body,
-            textAlign: TextAlign.center,
-            style: AppTypography.typeBody.copyWith(color: scheme.textSecondary),
-          ),
-          const SizedBox(height: AppSpacing.space5),
-          Container(
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: scheme.surface,
-              borderRadius: BorderRadius.circular(AppRadius.xl),
-              border: Border.all(color: scheme.border),
-            ),
-            child: Column(
-              children: [
-                for (final s in PrepStep.values) ...[
-                  if (s.index > 0) Divider(height: 1, color: scheme.border),
-                  _StepRow(
-                    title: _title(s, hasName ? name : null),
-                    state: s.index < step.index
-                        ? _State.done
-                        : s != step
-                        ? _State.waiting
-                        : failed
-                        ? _State.failed
-                        : _State.running,
-                    doneNote: _doneNote(s),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (failed) ...[
-            const SizedBox(height: AppSpacing.space5),
-            AppButton.primary(
-              label: 'Try again',
-              icon: Icons.refresh_rounded,
-              onPressed: onRetry,
-            ),
-          ],
-        ],
-      ),
+      ],
+      onRetry: onRetry,
     );
   }
 
@@ -217,17 +154,28 @@ class PreparingResults extends ConsumerWidget {
   };
 }
 
-enum _State { done, running, failed, waiting }
+/// Where one step of a [StepsLayout] list is.
+enum StepStatus { done, running, failed, waiting }
 
-class _StepRow extends ConsumerWidget {
+/// One step: a mark, its title and a short note.
+class StepRow extends ConsumerWidget {
   final String title;
-  final _State state;
+  final StepStatus state;
   final String doneNote;
 
-  const _StepRow({
+  /// Note while it runs; "Working on it" when null.
+  final String? activeNote;
+
+  /// Note while it waits; "Waiting" when null.
+  final String? waitingNote;
+
+  const StepRow({
+    super.key,
     required this.title,
     required this.state,
     required this.doneNote,
+    this.activeNote,
+    this.waitingNote,
   });
 
   @override
@@ -235,15 +183,15 @@ class _StepRow extends ConsumerWidget {
     final scheme = ref.watch(activeColorSchemeProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final error = AppColors.statusFor(AppColors.error, isDark: isDark);
-    final waiting = state == _State.waiting;
+    final waiting = state == StepStatus.waiting;
     final note = switch (state) {
-      _State.done => doneNote,
-      _State.running => 'Working on it',
-      _State.failed => "Couldn't finish this step",
-      _State.waiting => 'Waiting',
+      StepStatus.done => doneNote,
+      StepStatus.running => activeNote ?? 'Working on it',
+      StepStatus.failed => "Couldn't finish this step",
+      StepStatus.waiting => waitingNote ?? 'Waiting',
     };
     final Widget mark = switch (state) {
-      _State.done => Container(
+      StepStatus.done => Container(
         width: 28,
         height: 28,
         decoration: BoxDecoration(
@@ -252,7 +200,7 @@ class _StepRow extends ConsumerWidget {
         ),
         child: Icon(Icons.check_rounded, size: 18, color: scheme.onPrimary),
       ),
-      _State.running => SizedBox(
+      StepStatus.running => SizedBox(
         width: 28,
         height: 28,
         child: Padding(
@@ -263,7 +211,7 @@ class _StepRow extends ConsumerWidget {
           ),
         ),
       ),
-      _State.failed => Container(
+      StepStatus.failed => Container(
         width: 28,
         height: 28,
         decoration: BoxDecoration(
@@ -272,7 +220,7 @@ class _StepRow extends ConsumerWidget {
         ),
         child: Icon(Icons.priority_high_rounded, size: 16, color: error),
       ),
-      _State.waiting => Container(
+      StepStatus.waiting => Container(
         width: 28,
         height: 28,
         decoration: BoxDecoration(
@@ -310,7 +258,7 @@ class _StepRow extends ConsumerWidget {
                   Text(
                     note,
                     style: AppTypography.typeCaption.copyWith(
-                      color: state == _State.failed
+                      color: state == StepStatus.failed
                           ? error
                           : scheme.textSecondary,
                     ),
@@ -412,6 +360,120 @@ class CalculatingResults extends ConsumerWidget {
           card(2),
         ],
       ),
+    );
+  }
+}
+
+/// Plant mark, title, line under it and a card of steps, with Try again
+/// (and Get help) when a step failed. Used while the results get ready
+/// (FT-039) and while the plan is built (FT-034).
+class StepsLayout extends ConsumerWidget {
+  final String title;
+  final String body;
+  final List<StepRow> steps;
+
+  /// Shown as Try again when set.
+  final VoidCallback? onRetry;
+
+  /// Shown as Get help under Try again when set.
+  final VoidCallback? onHelp;
+
+  /// Pinned under the content, e.g. the privacy line.
+  final Widget? footer;
+
+  const StepsLayout({
+    super.key,
+    required this.title,
+    required this.body,
+    required this.steps,
+    this.onRetry,
+    this.onHelp,
+    this.footer,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.space5),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: AppSpacing.space6),
+                Center(
+                  child: Container(
+                    width: 112,
+                    height: 112,
+                    decoration: BoxDecoration(
+                      color: scheme.primaryTint,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.spa_rounded,
+                      size: 56,
+                      color: scheme.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.space5),
+                Semantics(
+                  header: true,
+                  liveRegion: true,
+                  child: Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.typeTitle.copyWith(
+                      color: scheme.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.space2),
+                Text(
+                  body,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.typeBody.copyWith(
+                    color: scheme.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.space5),
+                Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: scheme.surface,
+                    borderRadius: BorderRadius.circular(AppRadius.xl),
+                    border: Border.all(color: scheme.border),
+                  ),
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < steps.length; i++) ...[
+                        if (i > 0) Divider(height: 1, color: scheme.border),
+                        steps[i],
+                      ],
+                    ],
+                  ),
+                ),
+                if (onRetry != null) ...[
+                  const SizedBox(height: AppSpacing.space5),
+                  AppButton.primary(
+                    label: 'Try again',
+                    icon: Icons.refresh_rounded,
+                    onPressed: onRetry,
+                  ),
+                ],
+                if (onHelp != null) ...[
+                  const SizedBox(height: AppSpacing.space2),
+                  AppButton.tertiary(label: 'Get help', onPressed: onHelp),
+                ],
+              ],
+            ),
+          ),
+        ),
+        if (footer != null) footer!,
+      ],
     );
   }
 }
