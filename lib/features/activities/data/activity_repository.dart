@@ -185,14 +185,29 @@ class SupabaseActivityRepository implements ActivityRepository {
 
   @override
   Future<List<Activity>> published() async {
-    final rows = await SupabaseService.client
-        .from('activities')
-        .select(Activity.columns)
-        .eq('status', 'published')
-        .order('domain_code')
-        .order('age_min_months')
-        .order('title');
-    return [for (final r in rows) Activity.fromRow(r)];
+    // The API returns at most 1000 rows a request, so read in pages.
+    const page = 1000;
+    final all = <Activity>[];
+    for (var from = 0; ; from += page) {
+      final rows = await SupabaseService.client
+          .from('activities')
+          .select(Activity.columns)
+          .eq('status', 'published')
+          .order('domain_code')
+          .order('age_min_months')
+          .order('title')
+          .order('id')
+          .range(from, from + page - 1);
+      for (final r in rows) {
+        // An incomplete row is left out rather than failing the list.
+        try {
+          all.add(Activity.fromRow(r));
+        } on FormatException {
+          continue;
+        }
+      }
+      if (rows.length < page) return all;
+    }
   }
 
   @override

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/activities/presentation/pages/activities_page.dart';
 import '../../features/activities/presentation/pages/activity_completion_page.dart';
 import '../../features/activities/presentation/pages/activity_page.dart';
 import '../../features/assessment/presentation/pages/results_page.dart';
@@ -19,7 +20,6 @@ import '../../features/onboarding/presentation/pages/consent_page.dart';
 import '../../features/onboarding/presentation/pages/intro_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/progress/presentation/pages/progress_page.dart';
-import '../../features/search/presentation/pages/search_page.dart';
 import '../../features/splash/presentation/pages/splash_page.dart';
 import '../widgets/feedback/not_found_screen.dart';
 import 'app_routes.dart';
@@ -172,7 +172,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             GoRoute(
               path: AppRoutes.activities,
               name: 'activities',
-              builder: (context, state) => const SearchPage(),
+              builder: (context, state) => const ActivitiesPage(),
             ),
           ]),
           StatefulShellBranch(routes: [

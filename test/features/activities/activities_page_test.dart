@@ -1,0 +1,234 @@
+// FT-062: the Activities tab.
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+
+import 'package:upprism/features/activities/data/activity_repository.dart';
+import 'package:upprism/features/activities/presentation/pages/activities_page.dart';
+import 'package:upprism/features/dashboard/data/dashboard_repository.dart';
+import 'package:upprism/features/onboarding/domain/models/child_model.dart';
+import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
+
+Activity _a(
+  String id,
+  String title,
+  String domain, {
+  int minutes = 10,
+  int min = 24,
+  int max = 35,
+  List<String> materials = const [],
+}) => Activity(
+  id: id,
+  key: 'k-$id',
+  version: 1,
+  title: title,
+  domainCode: domain,
+  targetSkill: 'Skill',
+  ageMinMonths: min,
+  ageMaxMonths: max,
+  difficulty: 'easy',
+  durationMinutes: minutes,
+  materials: materials,
+  steps: const ['Do it'],
+  benefits: 'Helps.',
+);
+
+final _library = [
+  _a(
+    'a-1',
+    'Story time together',
+    'communication',
+    materials: ['A picture book'],
+  ),
+  _a('a-2', 'Animal names', 'communication', minutes: 5),
+  _a('a-3', 'Find the pair', 'cognitive', minutes: 15),
+  _a('a-4', 'Big kid puzzle', 'cognitive', min: 48, max: 71),
+];
+
+class _Repo implements ActivityRepository {
+  List<Activity> all = _library;
+  bool fails = false;
+  final starts = <String>[];
+
+  @override
+  Future<List<Activity>> published() async {
+    if (fails) throw Exception('offline');
+    return all;
+  }
+
+  @override
+  Future<Activity?> byId(String id) async => null;
+
+  @override
+  Future<List<RecommendedActivity>> todaysPlan(
+    String childId, {
+    DateTime? day,
+  }) async => const [];
+
+  @override
+  Future<ActivitySession> startSession(
+    String childId,
+    String activityId, {
+    String? recommendationId,
+  }) async {
+    starts.add(activityId);
+    throw UnimplementedError();
+  }
+}
+
+class _Dashboard implements DashboardRepository {
+  @override
+  Future<DashboardHome> home(String childId, {DateTime? day}) async =>
+      throw Exception('not needed');
+}
+
+void main() {
+  late _Repo repo;
+  setUp(() => repo = _Repo());
+
+  Future<void> open(WidgetTester tester, {double textScale = 1}) async {
+    tester.view.physicalSize = const Size(1179, 2556);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer(
+      overrides: [
+        activityRepositoryProvider.overrideWithValue(repo),
+        dashboardRepositoryProvider.overrideWithValue(_Dashboard()),
+      ],
+    );
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    container
+        .read(childNotifierProvider.notifier)
+        .setChild(
+          ChildModel(
+            id: 'c-1',
+            parentId: 'p-1',
+            name: 'Maya',
+            // About 30 months old.
+            dateOfBirth: DateTime(now.year - 2, now.month - 6, now.day),
+            gender: 'girl',
+            ageGroup: '2-3',
+            createdAt: DateTime(2026, 12, 1),
+            updatedAt: DateTime(2026, 12, 1),
+          ),
+        );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+          child: MaterialApp.router(
+            routerConfig: GoRouter(
+              routes: [
+                GoRoute(path: '/', builder: (_, __) => const ActivitiesPage()),
+                GoRoute(
+                  path: '/activity/:id',
+                  builder: (_, s) => Text('Activity ${s.pathParameters['id']}'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('shows the child\'s activities by area, with counts', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(find.text('Picked for ages 2 to 3'), findsOneWidget);
+    expect(find.text('Story time together'), findsOneWidget);
+    expect(find.text('Find the pair'), findsOneWidget);
+    expect(find.text('2 activities'), findsOneWidget);
+    expect(find.text('1 activity'), findsOneWidget);
+    // Outside Maya's age.
+    expect(find.text('Big kid puzzle'), findsNothing);
+  });
+
+  testWidgets('search matches title and materials', (tester) async {
+    await open(tester);
+    await tester.enterText(find.byType(TextField), 'book');
+    await tester.pumpAndSettle();
+    expect(find.text('Story time together'), findsOneWidget);
+    expect(find.text('Animal names'), findsNothing);
+    expect(find.text('Find the pair'), findsNothing);
+  });
+
+  testWidgets('area chip narrows to one area', (tester) async {
+    await open(tester);
+    await tester.ensureVisible(find.text('Cognitive').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cognitive').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Find the pair'), findsOneWidget);
+    expect(find.text('Story time together'), findsNothing);
+  });
+
+  testWidgets('time and age filters combine and reset', (tester) async {
+    await open(tester);
+    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Up to 10 min'));
+    await tester.tap(find.text('All ages'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('All ages'), findsOneWidget);
+    expect(find.text('Story time together'), findsOneWidget);
+    expect(find.text('Big kid puzzle'), findsOneWidget);
+    expect(find.text('Find the pair'), findsNothing, reason: '15 min');
+
+    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reset'));
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Find the pair'), findsOneWidget);
+    expect(find.text('Big kid puzzle'), findsNothing);
+  });
+
+  testWidgets('no results says so and Clear search brings everything back', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.enterText(find.byType(TextField), 'puzzle');
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing for "puzzle" yet'), findsOneWidget);
+    await tester.tap(find.text('Clear search'));
+    await tester.pumpAndSettle();
+    expect(find.text('Story time together'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
+  });
+
+  testWidgets('a card opens the activity without starting it', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Animal names'));
+    await tester.pumpAndSettle();
+    expect(find.text('Activity a-2'), findsOneWidget);
+    expect(repo.starts, isEmpty);
+  });
+
+  testWidgets('a failed load offers Try again', (tester) async {
+    repo.fails = true;
+    await open(tester);
+    expect(find.text("Couldn't load activities"), findsOneWidget);
+    repo.fails = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Story time together'), findsOneWidget);
+  });
+
+  testWidgets('large text lays out without overflow', (tester) async {
+    await open(tester, textScale: 1.6);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Story time together'), findsOneWidget);
+  });
+}

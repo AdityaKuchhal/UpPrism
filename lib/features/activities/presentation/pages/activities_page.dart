@@ -1,0 +1,997 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/router/app_routes.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radius.dart';
+import '../../../../core/theme/app_shadows.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/buttons/app_button.dart';
+import '../../../../core/widgets/cards/raised_surface.dart';
+import '../../../../core/widgets/layout/status_bar_backing.dart';
+import '../../../assessment/domain/questionnaire_flow.dart';
+import '../../../assessment/domain/results_sections.dart';
+import '../../../auth/presentation/widgets/auth_layout.dart';
+import '../../../dashboard/data/dashboard_repository.dart';
+import '../../../dashboard/presentation/pages/dashboard_page.dart'
+    show domainIcon;
+import '../../../onboarding/presentation/providers/onboarding_provider.dart';
+import '../../data/activity_repository.dart';
+
+/// What the library is narrowed to. Defaults: every area, any length, the
+/// child's age.
+@immutable
+class ActivityFilters {
+  final String query;
+
+  /// Domain code, or null for All.
+  final String? domain;
+
+  /// Longest activity to show, or null for any length.
+  final int? maxMinutes;
+
+  /// Off by default: only activities whose age window holds the child.
+  final bool allAges;
+
+  const ActivityFilters({
+    this.query = '',
+    this.domain,
+    this.maxMinutes,
+    this.allAges = false,
+  });
+
+  /// Time and age differ from the defaults (the filter button's dot).
+  bool get sheetActive => maxMinutes != null || allAges;
+
+  bool get isDefault => query.trim().isEmpty && domain == null && !sheetActive;
+
+  ActivityFilters copyWith({
+    String? query,
+    String? Function()? domain,
+    int? Function()? maxMinutes,
+    bool? allAges,
+  }) => ActivityFilters(
+    query: query ?? this.query,
+    domain: domain != null ? domain() : this.domain,
+    maxMinutes: maxMinutes != null ? maxMinutes() : this.maxMinutes,
+    allAges: allAges ?? this.allAges,
+  );
+
+  /// Applies every filter. [childMonths] null skips the age check.
+  List<Activity> apply(List<Activity> all, int? childMonths) {
+    final words = query.toLowerCase().split(RegExp(r'\s+'))
+      ..removeWhere((w) => w.isEmpty);
+    return [
+      for (final a in all)
+        if ((domain == null || a.domainCode == domain) &&
+            (maxMinutes == null || a.durationMinutes <= maxMinutes!) &&
+            (allAges ||
+                childMonths == null ||
+                (a.ageMinMonths <= childMonths &&
+                    childMonths <= a.ageMaxMonths)) &&
+            _matches(a, words))
+          a,
+    ];
+  }
+
+  static bool _matches(Activity a, List<String> words) {
+    if (words.isEmpty) return true;
+    final text = [
+      a.title,
+      a.targetSkill,
+      ResultsSections.nameOf(a.domainCode),
+      ...a.materials,
+    ].join(' ').toLowerCase();
+    return words.every(text.contains);
+  }
+}
+
+/// Activities tab (FT-062): the published library, searchable and
+/// filtered by area, time and age. Opening a card shows the activity; it
+/// never starts a session.
+class ActivitiesPage extends ConsumerStatefulWidget {
+  const ActivitiesPage({super.key});
+
+  @override
+  ConsumerState<ActivitiesPage> createState() => _ActivitiesPageState();
+}
+
+class _ActivitiesPageState extends ConsumerState<ActivitiesPage> {
+  final _search = TextEditingController();
+  var _filters = const ActivityFilters();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _set(ActivityFilters f) => setState(() => _filters = f);
+
+  void _clearAll() {
+    _search.clear();
+    _set(const ActivityFilters());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final child = ref.watch(childNotifierProvider);
+    final library = ref.watch(publishedActivitiesProvider);
+    final months = child?.ageInMonths;
+    final doneToday = <String>{
+      if (child != null)
+        for (final a
+            in ref.watch(dashboardHomeProvider(child.id)).valueOrNull?.today ??
+                const <DashboardActivity>[])
+          if (a.done) a.activityId,
+    };
+
+    final List<Widget> content;
+    if (library.hasValue) {
+      final shown = _filters.apply(library.value!, months);
+      content = shown.isEmpty
+          ? [_NoResults(query: _filters.query.trim(), onClear: _clearAll)]
+          : _sections(shown, doneToday);
+    } else if (library.hasError) {
+      content = [
+        _LoadFailed(onRetry: () => ref.invalidate(publishedActivitiesProvider)),
+      ];
+    } else {
+      content = const [
+        Padding(
+          padding: EdgeInsets.only(top: 80),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ];
+    }
+
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    return Scaffold(
+      backgroundColor: scheme.background,
+      body: AuthBackground(
+        child: StatusBarBacking(
+          child: GestureDetector(
+            onTap: () => FocusScope.of(context).unfocus(),
+            behavior: HitTestBehavior.translucent,
+            child: ListView(
+              padding: EdgeInsets.only(bottom: bottomInset + 112),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              children: [
+                _Panel(
+                  context: _contextLine(months),
+                  search: _search,
+                  filters: _filters,
+                  onQuery: (q) => _set(_filters.copyWith(query: q)),
+                  onDomain: (d) => _set(_filters.copyWith(domain: () => d)),
+                  onFilters: () => _openSheet(child?.name),
+                ),
+                ...content,
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _contextLine(int? months) {
+    if (_filters.allAges || months == null) return 'All ages';
+    final y = months ~/ 12;
+    return 'Picked for ages $y to ${y + 1}';
+  }
+
+  /// One section per area, in questionnaire order.
+  List<Widget> _sections(List<Activity> shown, Set<String> doneToday) => [
+    for (final d in QuestionnaireFlow.domains)
+      if (shown.any((a) => a.domainCode == d.code))
+        _Section(
+          title: d.name,
+          activities: [
+            for (final a in shown)
+              if (a.domainCode == d.code) a,
+          ],
+          doneToday: doneToday,
+        ),
+  ];
+
+  Future<void> _openSheet(String? childName) async {
+    FocusScope.of(context).unfocus();
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      // Above the floating tab bar.
+      useRootNavigator: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _FilterSheet(
+        filters: _filters,
+        childName: childName,
+        onChanged: _set,
+      ),
+    );
+  }
+}
+
+Color _domainColor(BuildContext context, AppColorScheme scheme, String code) =>
+    AppColors.domainColorFor(
+      ResultsSections.nameOf(code),
+      isDark: Theme.of(context).brightness == Brightness.dark,
+    ) ??
+    scheme.primary;
+
+/// Soft top panel: context line, title, search with the filter button, and
+/// the area chips.
+class _Panel extends ConsumerWidget {
+  final String context;
+  final TextEditingController search;
+  final ActivityFilters filters;
+  final ValueChanged<String> onQuery;
+  final ValueChanged<String?> onDomain;
+  final VoidCallback onFilters;
+
+  const _Panel({
+    required this.context,
+    required this.search,
+    required this.filters,
+    required this.onQuery,
+    required this.onDomain,
+    required this.onFilters,
+  });
+
+  @override
+  Widget build(BuildContext ctx, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final top = MediaQuery.paddingOf(ctx).top;
+    return Container(
+      padding: EdgeInsets.fromLTRB(0, top + 8, 0, 20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: scheme.isDark
+              ? const [Color(0xFF162829), Color(0xFF1B3031)]
+              : const [Color(0xFFE5F4F0), Color(0xFFD9EFE8)],
+        ),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(34)),
+        boxShadow: scheme.isDark ? null : AppShadows.elev3,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context,
+                  style: AppTypography.typeLabel.copyWith(
+                    color: scheme.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Activities',
+                    style: AppTypography.typeDisplay.copyWith(
+                      color: scheme.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.space4),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _SearchField(
+                        controller: search,
+                        onChanged: onQuery,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.space2),
+                    _FilterButton(
+                      active: filters.sheetActive,
+                      onTap: onFilters,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            clipBehavior: Clip.none,
+            child: Row(
+              children: [
+                _Chip(
+                  label: 'All',
+                  selected: filters.domain == null,
+                  onTap: () => onDomain(null),
+                ),
+                for (final d in QuestionnaireFlow.domains) ...[
+                  const SizedBox(width: AppSpacing.space2),
+                  _Chip(
+                    label: d.name,
+                    selected: filters.domain == d.code,
+                    onTap: () => onDomain(d.code),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SearchField extends ConsumerStatefulWidget {
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  const _SearchField({required this.controller, required this.onChanged});
+
+  @override
+  ConsumerState<_SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends ConsumerState<_SearchField> {
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() => setState(() {}));
+    widget.controller.addListener(_rebuild);
+  }
+
+  void _rebuild() => setState(() {});
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_rebuild);
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final focused = _focus.hasFocus;
+    final text = AppTypography.typeBody.copyWith(fontSize: 15);
+    return Container(
+      constraints: const BoxConstraints(minHeight: 52),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        color: scheme.surface.withValues(
+          alpha: focused ? 1 : (scheme.isDark ? 0.9 : 0.9),
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(
+          color: focused
+              ? scheme.primary
+              : (scheme.isDark ? scheme.border : Colors.white),
+        ),
+        boxShadow: [
+          if (focused)
+            BoxShadow(
+              color: scheme.primary.withValues(alpha: 0.12),
+              spreadRadius: 4,
+            )
+          else if (!scheme.isDark)
+            ...AppShadows.elev1,
+        ],
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.search_rounded, size: 20, color: scheme.textSecondary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TextField(
+              controller: widget.controller,
+              focusNode: _focus,
+              onChanged: widget.onChanged,
+              textInputAction: TextInputAction.search,
+              style: text.copyWith(color: scheme.textPrimary),
+              cursorColor: scheme.primary,
+              decoration: InputDecoration(
+                isCollapsed: true,
+                border: InputBorder.none,
+                hintText: 'Search activities',
+                hintStyle: text.copyWith(color: scheme.disabledText),
+              ),
+            ),
+          ),
+          if (widget.controller.text.isNotEmpty)
+            Semantics(
+              button: true,
+              label: 'Clear search',
+              excludeSemantics: true,
+              child: GestureDetector(
+                onTap: () {
+                  widget.controller.clear();
+                  widget.onChanged('');
+                },
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  margin: const EdgeInsets.only(left: 8),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: scheme.border,
+                  ),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 14,
+                    color: scheme.textPrimary,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens the time and age filters. A dot shows when either is changed.
+class _FilterButton extends ConsumerWidget {
+  final bool active;
+  final VoidCallback onTap;
+
+  const _FilterButton({required this.active, required this.onTap});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Semantics(
+      button: true,
+      label: active ? 'Filters, on' : 'Filters',
+      excludeSemantics: true,
+      child: Material(
+        color: scheme.surface.withValues(alpha: 0.9),
+        shape: CircleBorder(
+          side: BorderSide(color: scheme.isDark ? scheme.border : Colors.white),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 52,
+            height: 52,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Icon(Icons.tune_rounded, size: 20, color: scheme.textPrimary),
+                if (active)
+                  Positioned(
+                    top: 13,
+                    right: 13,
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: scheme.primary,
+                        border: Border.all(color: scheme.surface, width: 1.5),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Filter chip: 40 tall pill; selected is the raised finish.
+class _Chip extends ConsumerWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _Chip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final style = AppTypography.typeLabel.copyWith(
+      fontWeight: FontWeight.w600,
+      color: selected ? scheme.onPrimary : scheme.textPrimary,
+    );
+    final body = Container(
+      constraints: const BoxConstraints(minHeight: 40),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      // Sized to the label, also inside a Wrap.
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [Text(label, style: style)],
+      ),
+    );
+    final radius = BorderRadius.circular(AppRadius.pill);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: selected
+          ? RaisedSurface(
+              borderRadius: radius,
+              shadows: AppShadows.raisedSm,
+              borderColor: Colors.white.withValues(alpha: 0.08),
+              child: InkWell(borderRadius: radius, onTap: onTap, child: body),
+            )
+          : Material(
+              color: scheme.surface.withValues(alpha: 0.85),
+              shape: RoundedRectangleBorder(
+                borderRadius: radius,
+                side: BorderSide(
+                  color: scheme.isDark ? scheme.border : Colors.white,
+                ),
+              ),
+              child: InkWell(borderRadius: radius, onTap: onTap, child: body),
+            ),
+    );
+  }
+}
+
+class _Section extends ConsumerWidget {
+  final String title;
+  final List<Activity> activities;
+  final Set<String> doneToday;
+
+  const _Section({
+    required this.title,
+    required this.activities,
+    required this.doneToday,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final n = activities.length;
+    final stack = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    Widget card(Activity a) =>
+        _LibraryCard(activity: a, done: doneToday.contains(a.id));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: AppTypography.typeSection.copyWith(
+                      color: scheme.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+              Text(
+                n == 1 ? '1 activity' : '$n activities',
+                style: AppTypography.typeCaption.copyWith(
+                  color: scheme.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.space3),
+          if (stack)
+            for (var i = 0; i < n; i++) ...[
+              if (i > 0) const SizedBox(height: AppSpacing.space3),
+              IntrinsicHeight(child: card(activities[i])),
+            ]
+          else
+            for (var i = 0; i < n; i += 2) ...[
+              if (i > 0) const SizedBox(height: AppSpacing.space3),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: card(activities[i])),
+                    const SizedBox(width: AppSpacing.space3),
+                    Expanded(
+                      child: i + 1 < n
+                          ? card(activities[i + 1])
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+}
+
+String _difficulty(String d) => switch (d) {
+  'easy' => 'Easy',
+  'moderate' => 'Moderate',
+  'challenging' => 'Challenging',
+  _ => '',
+};
+
+/// Library card: difficulty in the area colour, area icon, title, then
+/// time. Done today it takes the raised finish.
+class _LibraryCard extends ConsumerWidget {
+  final Activity activity;
+  final bool done;
+
+  const _LibraryCard({required this.activity, required this.done});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final accent = _domainColor(context, scheme, activity.domainCode);
+    final level = _difficulty(activity.difficulty);
+    final radius = BorderRadius.circular(AppRadius.xl);
+    final body = Material(
+      color: Colors.transparent,
+      borderRadius: radius,
+      child: InkWell(
+        borderRadius: radius,
+        onTap: () => context.push(AppRoutes.activity(activity.id)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      level,
+                      style: AppTypography.typeMicro.copyWith(
+                        color: done ? scheme.onPrimary : accent,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    domainIcon(activity.domainCode),
+                    size: 20,
+                    color: done ? scheme.onPrimary : accent,
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.space2),
+              Text(
+                activity.title,
+                style: AppTypography.typeCardTitle.copyWith(
+                  color: done ? scheme.onPrimary : scheme.textPrimary,
+                ),
+              ),
+              const Spacer(),
+              const SizedBox(height: AppSpacing.space3),
+              if (done)
+                Row(
+                  children: [
+                    Container(
+                      width: 18,
+                      height: 18,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Color(0x1F000000),
+                            blurRadius: 4,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        Icons.check_rounded,
+                        size: 12,
+                        color: scheme.isDark
+                            ? scheme.background
+                            : AppShadows.raisedBottom,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Done today',
+                      style: AppTypography.typeCaptionStrong.copyWith(
+                        color: scheme.onPrimary,
+                      ),
+                    ),
+                  ],
+                )
+              else
+                Text(
+                  '${activity.durationMinutes} min',
+                  style: AppTypography.typeCaption.copyWith(
+                    fontWeight: FontWeight.w400,
+                    color: scheme.textSecondary,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final card = Semantics(
+      button: true,
+      label:
+          '${ResultsSections.nameOf(activity.domainCode)}: ${activity.title}, '
+          '$level, ${done ? 'done today' : '${activity.durationMinutes} minutes'}',
+      excludeSemantics: true,
+      child: body,
+    );
+    if (done) {
+      return RaisedSurface(
+        borderRadius: radius,
+        shadows: AppShadows.raisedLg,
+        borderColor: Colors.white.withValues(alpha: 0.08),
+        child: card,
+      );
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: radius,
+        border: Border.all(
+          color: scheme.isDark ? scheme.border : const Color(0xFFE1EEEA),
+        ),
+        boxShadow: scheme.isDark ? null : AppShadows.elev1,
+      ),
+      child: card,
+    );
+  }
+}
+
+/// Nothing matches: says what was searched and clears everything.
+class _NoResults extends ConsumerWidget {
+  final String query;
+  final VoidCallback onClear;
+
+  const _NoResults({required this.query, required this.onClear});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(30, 28, 30, 0),
+      child: Column(
+        children: [
+          ExcludeSemantics(
+            child: Container(
+              width: 170,
+              height: 170,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  stops: const [0, 0.68],
+                  colors: [
+                    const Color(0xFF99CABC)
+                        .withValues(alpha: scheme.isDark ? 0.18 : 0.4),
+                    const Color(0xFF99CABC).withValues(alpha: 0),
+                  ],
+                ),
+              ),
+              child: Icon(
+                Icons.cloud_outlined,
+                size: 84,
+                color: scheme.primary.withValues(alpha: 0.7),
+              ),
+            ),
+          ),
+          Text(
+            query.isEmpty
+                ? 'Nothing matches these filters'
+                : 'Nothing for "$query" yet',
+            textAlign: TextAlign.center,
+            style: AppTypography.typeFeature.copyWith(
+              fontSize: 22,
+              height: 28 / 22,
+              letterSpacing: 0,
+              color: scheme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.space2),
+          Text(
+            query.isEmpty
+                ? 'Try another area, a longer time or all ages.'
+                : 'Try another word, or pick a different area.',
+            textAlign: TextAlign.center,
+            style: AppTypography.typeBody.copyWith(
+              color: scheme.isDark
+                  ? const Color(0xFFC9D6D4)
+                  : const Color(0xFF3E5656),
+            ),
+          ),
+          const SizedBox(height: 20),
+          AppButton.secondary(
+            label: query.isEmpty ? 'Reset filters' : 'Clear search',
+            expand: false,
+            onPressed: onClear,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LoadFailed extends ConsumerWidget {
+  final VoidCallback onRetry;
+
+  const _LoadFailed({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(30, 48, 30, 0),
+      child: Column(
+        children: [
+          Text(
+            "Couldn't load activities",
+            textAlign: TextAlign.center,
+            style: AppTypography.typeSection.copyWith(
+              color: scheme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.space2),
+          Text(
+            'Check your connection and try again.',
+            textAlign: TextAlign.center,
+            style: AppTypography.typeBody.copyWith(color: scheme.textSecondary),
+          ),
+          const SizedBox(height: 20),
+          AppButton.secondary(
+            label: 'Try again',
+            expand: false,
+            onPressed: onRetry,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Time and age, applied as you tap. Reset puts both back.
+class _FilterSheet extends ConsumerStatefulWidget {
+  final ActivityFilters filters;
+  final String? childName;
+  final ValueChanged<ActivityFilters> onChanged;
+
+  const _FilterSheet({
+    required this.filters,
+    required this.childName,
+    required this.onChanged,
+  });
+
+  @override
+  ConsumerState<_FilterSheet> createState() => _FilterSheetState();
+}
+
+class _FilterSheetState extends ConsumerState<_FilterSheet> {
+  late var _f = widget.filters;
+
+  void _set(ActivityFilters f) {
+    setState(() => _f = f);
+    widget.onChanged(f);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final name = widget.childName;
+    Widget label(String t) => Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.space3),
+      child: Text(
+        t,
+        style: AppTypography.typeLabel.copyWith(
+          fontWeight: FontWeight.w600,
+          color: scheme.textSecondary,
+        ),
+      ),
+    );
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.background,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        12,
+        20,
+        MediaQuery.paddingOf(context).bottom + 20,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: scheme.border,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Filters',
+                    style: AppTypography.typeSection.copyWith(
+                      color: scheme.textPrimary,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _f.sheetActive
+                      ? () => _set(
+                          _f.copyWith(maxMinutes: () => null, allAges: false),
+                        )
+                      : null,
+                  child: const Text('Reset'),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.space4),
+            label('Time'),
+            Wrap(
+              spacing: AppSpacing.space2,
+              runSpacing: AppSpacing.space2,
+              children: [
+                for (final m in const [null, 5, 10, 15])
+                  _Chip(
+                    label: m == null ? 'Any length' : 'Up to $m min',
+                    selected: _f.maxMinutes == m,
+                    onTap: () => _set(_f.copyWith(maxMinutes: () => m)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            label('Ages'),
+            Wrap(
+              spacing: AppSpacing.space2,
+              runSpacing: AppSpacing.space2,
+              children: [
+                _Chip(
+                  label: name == null ? "Your child's age" : "$name's age",
+                  selected: !_f.allAges,
+                  onTap: () => _set(_f.copyWith(allAges: false)),
+                ),
+                _Chip(
+                  label: 'All ages',
+                  selected: _f.allAges,
+                  onTap: () => _set(_f.copyWith(allAges: true)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 28),
+            AppButton.primary(
+              label: 'Done',
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
