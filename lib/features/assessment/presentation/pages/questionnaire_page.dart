@@ -71,6 +71,9 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
   /// question leads back there.
   bool _reviewing = false;
 
+  /// Taking a break: the question is covered until Resume.
+  bool _paused = false;
+
   @override
   void initState() {
     super.initState();
@@ -128,7 +131,8 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
         await AssessmentIntroSeen.set(child.id);
         await beginCheckIn(ref, child.id);
       case AssessmentIntroChoice.notNow:
-        await _signOut();
+        // Back a step to the child's profile, not out of the app.
+        context.go(AppRoutes.onboardingChildProfile);
         return false;
       case null:
         break;
@@ -257,14 +261,6 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
   Future<void> _next() async {
     final flow = _flow!;
     if (_saveState == _SaveState.failed) _flush();
-    if (_reviewing && flow.isLastInDomain && flow.isComplete) {
-      setState(() {
-        _reviewing = false;
-        _complete = true;
-      });
-      _save();
-      return;
-    }
     if (flow.isLastQuestion) {
       _showComplete();
       return;
@@ -346,10 +342,23 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
     });
   }
 
+  /// Leaves review for the summary, when every question is still answered.
+  void _backToSummary() {
+    setState(() {
+      _reviewing = false;
+      _complete = true;
+    });
+    _save();
+  }
+
   /// Opens domain [index] at its first question to check or change answers.
+  /// Next carries on through the later domains; the last one, or Close,
+  /// returns to the summary.
   void _review(int index) {
     final flow = _flow!;
-    final slot = flow.firstSlotOfDomain(index);
+    // Review answers asks for domain 0; a bank without it starts at the
+    // first question instead.
+    final slot = flow.firstSlotOfDomain(index) ?? (index == 0 ? 0 : null);
     if (slot == null) return;
     setState(() {
       flow.goToSlot(slot, firstStep: true);
@@ -476,6 +485,13 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
                   onContinue: () => setState(() => _welcome = false),
                   onNotNow: _close,
                 )
+              : flow != null && _paused
+              ? _Paused(
+                  flow: flow,
+                  childName: child?.name,
+                  onResume: () => setState(() => _paused = false),
+                  onLeave: _close,
+                )
               : flow != null && _complete
               ? _QuestionnaireComplete(
                   flow: flow,
@@ -494,7 +510,13 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
                   gender: ChildGender.fromValue(child?.gender),
                   finishing: _finishing,
                   reviewing: _reviewing,
-                  onClose: _close,
+                  onClose: _reviewing && flow.isComplete
+                      ? _backToSummary
+                      : _close,
+                  onPause: () async {
+                    await _save();
+                    if (mounted) setState(() => _paused = true);
+                  },
                   onAnswer: _answer,
                   onBack: _back,
                   onNext: _next,
@@ -553,6 +575,7 @@ class _QuestionScreen extends ConsumerWidget {
   final bool finishing;
   final bool reviewing;
   final VoidCallback onClose;
+  final VoidCallback onPause;
   final ValueChanged<int> onAnswer;
   final VoidCallback onBack;
   final VoidCallback onNext;
@@ -569,6 +592,7 @@ class _QuestionScreen extends ConsumerWidget {
     required this.finishing,
     this.reviewing = false,
     required this.onClose,
+    required this.onPause,
     required this.onAnswer,
     required this.onBack,
     required this.onNext,
@@ -599,7 +623,7 @@ class _QuestionScreen extends ConsumerWidget {
       style: caption,
     );
     final minutes = flow.minutesLeft;
-    final nextLabel = reviewing && flow.isLastInDomain
+    final nextLabel = reviewing && flow.isLastQuestion
         ? 'Back to summary'
         : flow.isLastQuestion
         ? 'Finish'
@@ -627,7 +651,9 @@ class _QuestionScreen extends ConsumerWidget {
                   child: AppBackButton(
                     onPressed: finishing ? null : onClose,
                     icon: Icons.close_rounded,
-                    semanticLabel: 'Close, your answers are kept',
+                    semanticLabel: reviewing && flow.isComplete
+                        ? 'Back to summary'
+                        : 'Close, your answers are kept',
                   ),
                 ),
               ),
@@ -665,7 +691,11 @@ class _QuestionScreen extends ConsumerWidget {
                 width: _headerSide,
                 child: Align(
                   alignment: Alignment.centerRight,
-                  child: _SaveLabel(state: saveState, onRetry: onRetrySave),
+                  child: AppBackButton(
+                    onPressed: finishing ? null : onPause,
+                    icon: Icons.pause_rounded,
+                    semanticLabel: 'Take a break',
+                  ),
                 ),
               ),
             ],
@@ -688,13 +718,23 @@ class _QuestionScreen extends ConsumerWidget {
                 spacing: AppSpacing.space3,
                 children: [
                   progressLine,
-                  if (minutes > 0)
-                    Text(
-                      minutes == 1
-                          ? 'About 1 minute left'
-                          : 'About $minutes minutes left',
-                      style: caption,
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _SaveLabel(state: saveState, onRetry: onRetrySave),
+                      if ((saveState == _SaveState.saved ||
+                              saveState == _SaveState.failed) &&
+                          minutes > 0)
+                        const SizedBox(width: AppSpacing.space2),
+                      if (minutes > 0)
+                        Text(
+                          minutes == 1
+                              ? 'About 1 minute left'
+                              : 'About $minutes minutes left',
+                          style: caption,
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ],
@@ -1344,6 +1384,130 @@ class _DashedBorder extends CustomPainter {
 /// check-in that already has answers. Progress counts questions, never the
 /// simpler steps, and Continue lands on the saved question. Not now leaves
 /// the same way as Close.
+/// Taking a break mid-questionnaire: answers are already kept, so the
+/// parent can resume here or leave and pick up at the same question.
+class _Paused extends ConsumerWidget {
+  final QuestionnaireFlow flow;
+  final String? childName;
+  final VoidCallback onResume;
+  final VoidCallback onLeave;
+
+  const _Paused({
+    required this.flow,
+    required this.childName,
+    required this.onResume,
+    required this.onLeave,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final name = childName?.trim();
+    final possessive = name != null && name.isNotEmpty
+        ? "$name's"
+        : "Your child's";
+    final minutes = flow.minutesLeft;
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) onResume();
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.space5,
+                AppSpacing.space6,
+                AppSpacing.space5,
+                AppSpacing.space4,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 72,
+                      height: 72,
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceSoft,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.pause_rounded,
+                        size: 36,
+                        color: scheme.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.space5),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'Taking a break',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.typeTitle.copyWith(
+                        color: scheme.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.space2),
+                  Text(
+                    '$possessive answers are saved. Pick up at question '
+                    '${flow.questionNumber} whenever you\'re ready.',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.typeBody.copyWith(
+                      color: scheme.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.space4),
+                  Text(
+                    '${flow.answeredCount} of ${flow.total} answered'
+                    '${minutes > 0 ? ' · about $minutes min left' : ''}',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.typeLabel.copyWith(
+                      color: scheme.textSecondary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.space5,
+              AppSpacing.space3,
+              AppSpacing.space5,
+              0,
+            ),
+            child: AppButton.primary(
+              label: 'Resume',
+              trailingIcon: Icons.play_arrow_rounded,
+              onPressed: onResume,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.space5,
+              AppSpacing.space2,
+              AppSpacing.space5,
+              AppSpacing.space3,
+            ),
+            child: AppButton.tertiary(
+              label: 'Leave for now',
+              expand: true,
+              onPressed: onLeave,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _WelcomeBack extends ConsumerWidget {
   final QuestionnaireFlow flow;
   final String? parentName;
@@ -1636,7 +1800,7 @@ class _QuestionnaireComplete extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSpacing.space2),
                 Text(
-                  'Thank you. You answered all ${flow.total} questions about '
+                  'Thank you. You answered all ${flow.questionsAsked} questions about '
                   '${hasName ? name : 'your child'} across the '
                   '$domainCount ${domainCount == 1 ? 'domain' : 'domains'}.',
                   style: AppTypography.typeBody.copyWith(

@@ -51,6 +51,8 @@ Future<AssessmentIntroChoice?> showAssessmentIntroSheet(
   return showModalBottomSheet<AssessmentIntroChoice>(
     context: context,
     isScrollControlled: true,
+    // Keeps the sheet below the status bar and Dynamic Island.
+    useSafeArea: true,
     backgroundColor: Colors.transparent,
     barrierColor: AppColors.scrim,
     builder: (_) => AssessmentIntroSheet(childName: childName, gender: gender),
@@ -61,14 +63,11 @@ class AssessmentIntroSheet extends ConsumerWidget {
   final String childName;
   final ChildGender? gender;
 
-  const AssessmentIntroSheet({
-    super.key,
-    required this.childName,
-    this.gender,
-  });
+  const AssessmentIntroSheet({super.key, required this.childName, this.gender});
 
   // Questionnaire order (FT-024).
-  static const areas = 'Fine Motor, Gross Motor, Daily Living, Sensory, '
+  static const areas =
+      'Fine Motor, Gross Motor, Daily Living, Sensory, '
       'Attention & Play, Cognitive, Social & Emotional, Communication';
 
   @override
@@ -168,11 +167,13 @@ class AssessmentIntroSheet extends ConsumerWidget {
 
     // Sheet shell with the actions pinned below the scrolling content, so
     // Start and Not now are always in reach (deck slide 3).
-    return SafeArea(
-      top: false,
-      child: Container(
+    // The sheet colour runs to the screen's bottom edge; only the content
+    // keeps clear of the home indicator. A small gap stays above the sheet
+    // so it reads as a sheet, not a page.
+    return LayoutBuilder(
+      builder: (context, constraints) => Container(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.92,
+          maxHeight: constraints.maxHeight - AppSpacing.space4,
         ),
         decoration: BoxDecoration(
           color: scheme.background,
@@ -180,61 +181,64 @@ class AssessmentIntroSheet extends ConsumerWidget {
             top: Radius.circular(AppRadius.xl),
           ),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                margin: const EdgeInsets.only(top: AppSpacing.space3),
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: scheme.border,
-                  borderRadius: AppRadius.pillRadius,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  margin: const EdgeInsets.only(top: AppSpacing.space3),
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.border,
+                    borderRadius: AppRadius.pillRadius,
+                  ),
                 ),
               ),
-            ),
-            Flexible(
-              child: SingleChildScrollView(
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.space5,
+                    AppSpacing.space4,
+                    AppSpacing.space5,
+                    AppSpacing.space2,
+                  ),
+                  child: content,
+                ),
+              ),
+              Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.space5,
-                  AppSpacing.space4,
+                  AppSpacing.space3,
                   AppSpacing.space5,
                   AppSpacing.space2,
                 ),
-                child: content,
+                child: AppButton.primary(
+                  label: 'Start questionnaire',
+                  trailingIcon: Icons.arrow_forward_rounded,
+                  onPressed: () =>
+                      Navigator.of(context).pop(AssessmentIntroChoice.start),
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.space5,
-                AppSpacing.space3,
-                AppSpacing.space5,
-                AppSpacing.space2,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.space5,
+                  0,
+                  AppSpacing.space5,
+                  AppSpacing.space3,
+                ),
+                child: AppButton.tertiary(
+                  label: 'Not now',
+                  expand: true,
+                  onPressed: () =>
+                      Navigator.of(context).pop(AssessmentIntroChoice.notNow),
+                ),
               ),
-              child: AppButton.primary(
-                label: 'Start questionnaire',
-                trailingIcon: Icons.arrow_forward_rounded,
-                onPressed: () =>
-                    Navigator.of(context).pop(AssessmentIntroChoice.start),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.space5,
-                0,
-                AppSpacing.space5,
-                AppSpacing.space3,
-              ),
-              child: AppButton.tertiary(
-                label: 'Not now',
-                expand: true,
-                onPressed: () =>
-                    Navigator.of(context).pop(AssessmentIntroChoice.notNow),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

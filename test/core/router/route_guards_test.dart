@@ -17,15 +17,18 @@ import 'package:upprism/features/auth/presentation/providers/auth_provider.dart'
 import 'package:upprism/features/auth/presentation/providers/password_recovery_provider.dart';
 
 User _fakeUser(String id) => User(
-      id: id,
-      appMetadata: const {},
-      userMetadata: const {},
-      aud: 'authenticated',
-      createdAt: DateTime.now().toIso8601String(),
-    );
+  id: id,
+  appMetadata: const {},
+  userMetadata: const {},
+  aud: 'authenticated',
+  createdAt: DateTime.now().toIso8601String(),
+);
 
 const _unauth = AppAuthState(status: AuthStatus.unauthenticated);
-final _authed = AppAuthState(status: AuthStatus.authenticated, user: _fakeUser('user-1'));
+final _authed = AppAuthState(
+  status: AuthStatus.authenticated,
+  user: _fakeUser('user-1'),
+);
 
 class _AlwaysSatisfied extends OnboardingStepCheck {
   final String path;
@@ -122,13 +125,22 @@ void main() {
     test('"has children, no completed assessment" -> lands on exactly /onboarding/assessment', () async {
       final steps = [
         const _AlwaysSatisfied(AppRoutes.onboardingConsent),
-        const _AlwaysSatisfied(AppRoutes.onboardingChildProfile), // has children
-        const _NeverSatisfied(AppRoutes.onboardingAssessment), // no completed assessment
+        const _AlwaysSatisfied(
+          AppRoutes.onboardingChildProfile,
+        ), // has children
+        const _NeverSatisfied(
+          AppRoutes.onboardingAssessment,
+        ), // no completed assessment
         const _AlwaysSatisfied(AppRoutes.onboardingPriorities),
       ];
       // Hitting /home (or any other route) while onboarding is incomplete
       // forwards to the actual unmet step — not an earlier or later one.
-      final result = await evaluateRedirectFor(_authed, ref, AppRoutes.home, steps: steps);
+      final result = await evaluateRedirectFor(
+        _authed,
+        ref,
+        AppRoutes.home,
+        steps: steps,
+      );
       expect(result, AppRoutes.onboardingAssessment);
 
       // And hitting the correct step itself renders it (no redirect).
@@ -145,10 +157,17 @@ void main() {
       final steps = [
         const _AlwaysSatisfied(AppRoutes.onboardingConsent),
         const _NeverSatisfied(AppRoutes.onboardingChildProfile), // no children
-        const _NeverSatisfied(AppRoutes.onboardingAssessment), // would also fail, but shouldn't be reached
+        const _NeverSatisfied(
+          AppRoutes.onboardingAssessment,
+        ), // would also fail, but shouldn't be reached
         const _AlwaysSatisfied(AppRoutes.onboardingPriorities),
       ];
-      final result = await evaluateRedirectFor(_authed, ref, AppRoutes.home, steps: steps);
+      final result = await evaluateRedirectFor(
+        _authed,
+        ref,
+        AppRoutes.home,
+        steps: steps,
+      );
       expect(result, AppRoutes.onboardingChildProfile);
     });
   });
@@ -156,42 +175,66 @@ void main() {
   group('4. Back navigation cannot skip steps or re-show a finished one', () {
     test('back into an earlier (already-completed) onboarding route forwards to the real step', () async {
       final steps = [
-        const _AlwaysSatisfied(AppRoutes.onboardingConsent),
-        const _AlwaysSatisfied(AppRoutes.onboardingChildProfile), // completed
+        const _AlwaysSatisfied(AppRoutes.onboardingConsent), // completed
+        const _AlwaysSatisfied(AppRoutes.onboardingChildProfile),
         const _NeverSatisfied(AppRoutes.onboardingAssessment), // current step
         const _AlwaysSatisfied(AppRoutes.onboardingPriorities),
       ];
-      // User is actually on /onboarding/assessment; hits back into
-      // /onboarding/child-profile (already done) — must forward, not render.
+      // User is on /onboarding/assessment; hits back into consent (already
+      // done) — must forward, not render.
+      final result = await evaluateRedirectFor(
+        _authed,
+        ref,
+        AppRoutes.onboardingConsent,
+        steps: steps,
+      );
+      expect(result, AppRoutes.onboardingAssessment);
+    });
+
+    test('the child profile stays open from the check-in step', () async {
+      final steps = [
+        const _AlwaysSatisfied(AppRoutes.onboardingConsent),
+        const _AlwaysSatisfied(AppRoutes.onboardingChildProfile),
+        const _NeverSatisfied(AppRoutes.onboardingAssessment),
+        const _AlwaysSatisfied(AppRoutes.onboardingPriorities),
+      ];
+      // "Not now" on Before you start steps back to the profile.
       final result = await evaluateRedirectFor(
         _authed,
         ref,
         AppRoutes.onboardingChildProfile,
         steps: steps,
       );
-      expect(result, AppRoutes.onboardingAssessment);
+      expect(result, isNull);
     });
 
-    test('back into onboarding after it is fully complete forwards to /home', () async {
-      final steps = [
-        const _AlwaysSatisfied(AppRoutes.onboardingConsent),
-        const _AlwaysSatisfied(AppRoutes.onboardingChildProfile),
-        const _AlwaysSatisfied(AppRoutes.onboardingAssessment),
-        const _AlwaysSatisfied(AppRoutes.onboardingPriorities),
-      ];
-      final result = await evaluateRedirectFor(
-        _authed,
-        ref,
-        AppRoutes.onboardingAssessment, // stale bookmark/back-nav
-        steps: steps,
-      );
-      expect(result, AppRoutes.home);
-    });
+    test(
+      'back into onboarding after it is fully complete forwards to /home',
+      () async {
+        final steps = [
+          const _AlwaysSatisfied(AppRoutes.onboardingConsent),
+          const _AlwaysSatisfied(AppRoutes.onboardingChildProfile),
+          const _AlwaysSatisfied(AppRoutes.onboardingAssessment),
+          const _AlwaysSatisfied(AppRoutes.onboardingPriorities),
+        ];
+        final result = await evaluateRedirectFor(
+          _authed,
+          ref,
+          AppRoutes.onboardingAssessment, // stale bookmark/back-nav
+          steps: steps,
+        );
+        expect(result, AppRoutes.home);
+      },
+    );
   });
 
   group('6. Neutral (deep-link) routes never redirect either way', () {
     test('/reset-password is reachable with no session', () async {
-      final result = await evaluateRedirectFor(_unauth, ref, AppRoutes.resetPassword);
+      final result = await evaluateRedirectFor(
+        _unauth,
+        ref,
+        AppRoutes.resetPassword,
+      );
       expect(result, isNull);
     });
 
@@ -207,8 +250,14 @@ void main() {
     });
 
     test('/verify-email is exempt regardless of auth state', () async {
-      expect(await evaluateRedirectFor(_unauth, ref, AppRoutes.verifyEmail), isNull);
-      expect(await evaluateRedirectFor(_authed, ref, AppRoutes.verifyEmail), isNull);
+      expect(
+        await evaluateRedirectFor(_unauth, ref, AppRoutes.verifyEmail),
+        isNull,
+      );
+      expect(
+        await evaluateRedirectFor(_authed, ref, AppRoutes.verifyEmail),
+        isNull,
+      );
     });
   });
 
@@ -218,38 +267,41 @@ void main() {
       PasswordRecovery.ready,
       PasswordRecovery.failed,
     ]) {
-      test('${recovery.name}: signed in by the link, still not sent Home', () async {
-        for (final location in [
-          AppRoutes.splash,
-          AppRoutes.signIn,
-          AppRoutes.forgotPassword,
-          AppRoutes.home,
-          AppRoutes.onboardingChildProfile,
-        ]) {
-          for (final auth in [_unauth, _authed]) {
-            expect(
-              await evaluateRedirectFor(
-                auth,
-                ref,
-                location,
-                steps: [const _NeverSatisfied(AppRoutes.onboardingConsent)],
-                recovery: recovery,
-              ),
-              AppRoutes.resetPassword,
-              reason: location,
-            );
+      test(
+        '${recovery.name}: signed in by the link, still not sent Home',
+        () async {
+          for (final location in [
+            AppRoutes.splash,
+            AppRoutes.signIn,
+            AppRoutes.forgotPassword,
+            AppRoutes.home,
+            AppRoutes.onboardingChildProfile,
+          ]) {
+            for (final auth in [_unauth, _authed]) {
+              expect(
+                await evaluateRedirectFor(
+                  auth,
+                  ref,
+                  location,
+                  steps: [const _NeverSatisfied(AppRoutes.onboardingConsent)],
+                  recovery: recovery,
+                ),
+                AppRoutes.resetPassword,
+                reason: location,
+              );
+            }
           }
-        }
-        expect(
-          await evaluateRedirectFor(
-            _authed,
-            ref,
-            AppRoutes.resetPassword,
-            recovery: recovery,
-          ),
-          isNull,
-        );
-      });
+          expect(
+            await evaluateRedirectFor(
+              _authed,
+              ref,
+              AppRoutes.resetPassword,
+              recovery: recovery,
+            ),
+            isNull,
+          );
+        },
+      );
     }
 
     test('none: back to the normal rules', () async {
@@ -261,17 +313,33 @@ void main() {
   });
 
   group('Auth-only routes redirect an already-authenticated user forward', () {
-    test('authenticated user hitting /sign-in is routed to their onboarding step', () async {
-      final steps = [const _NeverSatisfied(AppRoutes.onboardingConsent)];
-      final result = await evaluateRedirectFor(_authed, ref, AppRoutes.signIn, steps: steps);
-      expect(result, AppRoutes.onboardingConsent);
-    });
+    test(
+      'authenticated user hitting /sign-in is routed to their onboarding step',
+      () async {
+        final steps = [const _NeverSatisfied(AppRoutes.onboardingConsent)];
+        final result = await evaluateRedirectFor(
+          _authed,
+          ref,
+          AppRoutes.signIn,
+          steps: steps,
+        );
+        expect(result, AppRoutes.onboardingConsent);
+      },
+    );
 
-    test('authenticated + onboarded user hitting /sign-up is routed to /home', () async {
-      final steps = [const _AlwaysSatisfied(AppRoutes.onboardingConsent)];
-      final result = await evaluateRedirectFor(_authed, ref, AppRoutes.signUp, steps: steps);
-      expect(result, AppRoutes.home);
-    });
+    test(
+      'authenticated + onboarded user hitting /sign-up is routed to /home',
+      () async {
+        final steps = [const _AlwaysSatisfied(AppRoutes.onboardingConsent)];
+        final result = await evaluateRedirectFor(
+          _authed,
+          ref,
+          AppRoutes.signUp,
+          steps: steps,
+        );
+        expect(result, AppRoutes.home);
+      },
+    );
   });
 
   test('unknown auth state renders whatever was requested (waiting for auth to resolve)', () async {
@@ -292,41 +360,65 @@ void main() {
         _CountingStepCheck(AppRoutes.onboardingChildProfile, () => callCount++),
       ];
 
-      final first = await evaluateRedirectFor(_authed, ref, AppRoutes.home, steps: steps);
+      final first = await evaluateRedirectFor(
+        _authed,
+        ref,
+        AppRoutes.home,
+        steps: steps,
+      );
       expect(first, isNull); // onboarding complete -> /home allowed
-      expect(callCount, 2, reason: 'first navigation must actually query both steps');
+      expect(
+        callCount,
+        2,
+        reason: 'first navigation must actually query both steps',
+      );
 
       // Second navigation, same user, same steps list — simulates a bottom-
       // nav tab switch (Home -> Search). If this were a live Supabase
       // timeout on either step, the pre-fix behavior would fail closed and
       // bounce the user into onboarding; with caching it must not even
       // attempt the query.
-      final second = await evaluateRedirectFor(_authed, ref, AppRoutes.activities, steps: steps);
+      final second = await evaluateRedirectFor(
+        _authed,
+        ref,
+        AppRoutes.activities,
+        steps: steps,
+      );
       expect(second, isNull);
       expect(
         callCount,
         2,
-        reason: 'cached "complete" result must skip re-querying the steps entirely',
+        reason:
+            'cached "complete" result must skip re-querying the steps entirely',
       );
     });
 
-    test('an unmet step is never cached, so it keeps re-checking live', () async {
-      var callCount = 0;
-      final steps = [
-        _CountingStepCheck(AppRoutes.onboardingConsent, () => callCount++),
-        _NeverSatisfied(AppRoutes.onboardingChildProfile),
-      ];
+    test(
+      'an unmet step is never cached, so it keeps re-checking live',
+      () async {
+        var callCount = 0;
+        final steps = [
+          _CountingStepCheck(AppRoutes.onboardingConsent, () => callCount++),
+          _NeverSatisfied(AppRoutes.onboardingChildProfile),
+        ];
 
-      await evaluateRedirectFor(_authed, ref, AppRoutes.home, steps: steps);
-      expect(callCount, 1);
+        await evaluateRedirectFor(_authed, ref, AppRoutes.home, steps: steps);
+        expect(callCount, 1);
 
-      await evaluateRedirectFor(_authed, ref, AppRoutes.activities, steps: steps);
-      expect(
-        callCount,
-        2,
-        reason: 'an incomplete user must never be short-circuited by the cache',
-      );
-    });
+        await evaluateRedirectFor(
+          _authed,
+          ref,
+          AppRoutes.activities,
+          steps: steps,
+        );
+        expect(
+          callCount,
+          2,
+          reason:
+              'an incomplete user must never be short-circuited by the cache',
+        );
+      },
+    );
 
     test('a signed-in auth change leaves the cache alone', () async {
       final steps = [const _AlwaysSatisfied(AppRoutes.onboardingConsent)];
@@ -340,21 +432,28 @@ void main() {
       );
     });
 
-    test('sign-out clears the cache so a later sign-in re-verifies live', () async {
-      final steps = [const _AlwaysSatisfied(AppRoutes.onboardingConsent)];
-      await evaluateRedirectFor(_authed, ref, AppRoutes.home, steps: steps);
-      expect(
-        ref.read(onboardingCompleteCacheProvider.notifier).isComplete('user-1'),
-        isTrue,
-      );
+    test(
+      'sign-out clears the cache so a later sign-in re-verifies live',
+      () async {
+        final steps = [const _AlwaysSatisfied(AppRoutes.onboardingConsent)];
+        await evaluateRedirectFor(_authed, ref, AppRoutes.home, steps: steps);
+        expect(
+          ref
+              .read(onboardingCompleteCacheProvider.notifier)
+              .isComplete('user-1'),
+          isTrue,
+        );
 
-      clearOnboardingCacheOnSignOut(ref, _unauth);
+        clearOnboardingCacheOnSignOut(ref, _unauth);
 
-      expect(
-        ref.read(onboardingCompleteCacheProvider.notifier).isComplete('user-1'),
-        isFalse,
-      );
-    });
+        expect(
+          ref
+              .read(onboardingCompleteCacheProvider.notifier)
+              .isComplete('user-1'),
+          isFalse,
+        );
+      },
+    );
   });
   group('FT-070. First check-in gate and tab shell', () {
     const tabs = [
@@ -380,45 +479,51 @@ void main() {
       }
     });
 
-    test('a finished check-in without three focus areas stays locked', () async {
-      final steps = [
-        const _AlwaysSatisfied(AppRoutes.onboardingConsent),
-        const _AlwaysSatisfied(AppRoutes.onboardingChildProfile),
-        const _AlwaysSatisfied(AppRoutes.onboardingAssessment),
-        const _NeverSatisfied(AppRoutes.onboardingPriorities),
-      ];
-      for (final tab in tabs) {
-        expect(
-          await evaluateRedirectFor(_authed, ref, tab, steps: steps),
-          AppRoutes.onboardingPriorities,
-          reason: tab,
-        );
-      }
-    });
+    test(
+      'a finished check-in without three focus areas stays locked',
+      () async {
+        final steps = [
+          const _AlwaysSatisfied(AppRoutes.onboardingConsent),
+          const _AlwaysSatisfied(AppRoutes.onboardingChildProfile),
+          const _AlwaysSatisfied(AppRoutes.onboardingAssessment),
+          const _NeverSatisfied(AppRoutes.onboardingPriorities),
+        ];
+        for (final tab in tabs) {
+          expect(
+            await evaluateRedirectFor(_authed, ref, tab, steps: steps),
+            AppRoutes.onboardingPriorities,
+            reason: tab,
+          );
+        }
+      },
+    );
 
-    test('once done, all four tabs open and the check-in steps close', () async {
-      final steps = [
-        const _AlwaysSatisfied(AppRoutes.onboardingConsent),
-        const _AlwaysSatisfied(AppRoutes.onboardingChildProfile),
-        const _AlwaysSatisfied(AppRoutes.onboardingAssessment),
-        const _AlwaysSatisfied(AppRoutes.onboardingPriorities),
-      ];
-      for (final tab in tabs) {
+    test(
+      'once done, all four tabs open and the check-in steps close',
+      () async {
+        final steps = [
+          const _AlwaysSatisfied(AppRoutes.onboardingConsent),
+          const _AlwaysSatisfied(AppRoutes.onboardingChildProfile),
+          const _AlwaysSatisfied(AppRoutes.onboardingAssessment),
+          const _AlwaysSatisfied(AppRoutes.onboardingPriorities),
+        ];
+        for (final tab in tabs) {
+          expect(
+            await evaluateRedirectFor(_authed, ref, tab, steps: steps),
+            isNull,
+            reason: tab,
+          );
+        }
         expect(
-          await evaluateRedirectFor(_authed, ref, tab, steps: steps),
-          isNull,
-          reason: tab,
+          await evaluateRedirectFor(
+            _authed,
+            ref,
+            AppRoutes.onboardingAssessment,
+            steps: steps,
+          ),
+          AppRoutes.home,
         );
-      }
-      expect(
-        await evaluateRedirectFor(
-          _authed,
-          ref,
-          AppRoutes.onboardingAssessment,
-          steps: steps,
-        ),
-        AppRoutes.home,
-      );
-    });
+      },
+    );
   });
 }

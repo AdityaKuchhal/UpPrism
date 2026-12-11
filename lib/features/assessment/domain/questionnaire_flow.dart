@@ -44,9 +44,9 @@ class QuestionnaireFlow {
     Map<String, int>? answers,
     int slot = 0,
     int step = 0,
-  })  : answers = {...?answers},
-        _slot = slot.clamp(0, set.slots.length - 1),
-        _step = 0 {
+  }) : answers = {...?answers},
+       _slot = slot.clamp(0, set.slots.length - 1),
+       _step = 0 {
     _dropUnreachableSteps();
     _step = step.clamp(0, _slotAt(_slot).steps.length - 1);
     // A saved position past an unanswered step isn't reachable: step back.
@@ -88,9 +88,9 @@ class QuestionnaireFlow {
   }) {
     final ids = {for (final q in set.questions) q.id};
     Map<String, int> scores(Object? raw) => {
-          for (final e in Map<String, dynamic>.from(raw as Map? ?? {}).entries)
-            if (ids.contains(e.key) && e.value is int) e.key: e.value as int,
-        };
+      for (final e in Map<String, dynamic>.from(raw as Map? ?? {}).entries)
+        if (ids.contains(e.key) && e.value is int) e.key: e.value as int,
+    };
     final sameBank = local != null && local['bank'] == set.bankVersionId;
     final localAnswers = sameBank ? scores(local['answers']) : <String, int>{};
     final localPending = sameBank ? scores(local['pending']) : <String, int>{};
@@ -119,11 +119,11 @@ class QuestionnaireFlow {
   }
 
   Map<String, dynamic> toJson() => {
-        'bank': set.bankVersionId,
-        'answers': answers,
-        'slot': _slot,
-        'step': _step,
-      };
+    'bank': set.bankVersionId,
+    'answers': answers,
+    'slot': _slot,
+    'step': _step,
+  };
 
   QuestionSlot _slotAt(int i) => set.slots[i];
 
@@ -166,8 +166,31 @@ class QuestionnaireFlow {
     return ((left * secondsPerQuestion) / 60).ceil();
   }
 
-  /// Questions done and asked per domain, e.g. "5 of 5" (FT-028).
+  /// Questions done and asked per domain, e.g. "5 of 5" (FT-028). Simpler
+  /// Communication steps the parent reached count as questions too, so
+  /// five slots with two simpler steps read "7 of 7".
   List<({int done, int total})> get domainCounts {
+    final done = List.filled(domains.length, 0);
+    final all = List.filled(domains.length, 0);
+    for (var i = 0; i < total; i++) {
+      final d = _domainIndexOf(_slotAt(i).domainCode);
+      final steps = _slotAt(i).steps.take(_lastReachedStep(i) + 1);
+      for (final q in steps) {
+        all[d]++;
+        if (answers.containsKey(q.id)) done[d]++;
+      }
+    }
+    return [
+      for (var d = 0; d < domains.length; d++) (done: done[d], total: all[d]),
+    ];
+  }
+
+  /// Every question asked so far, simpler steps included: the summary's
+  /// "You answered all N questions".
+  int get questionsAsked => domainCounts.fold(0, (n, c) => n + c.total);
+
+  /// Share of each domain's slots that are done, for the 8-segment bar.
+  List<double> get domainProgress {
     final done = List.filled(domains.length, 0);
     final all = List.filled(domains.length, 0);
     for (var i = 0; i < total; i++) {
@@ -176,14 +199,10 @@ class QuestionnaireFlow {
       if (_slotComplete(i)) done[d]++;
     }
     return [
-      for (var d = 0; d < domains.length; d++) (done: done[d], total: all[d]),
+      for (var d = 0; d < domains.length; d++)
+        all[d] == 0 ? 0 : done[d] / all[d],
     ];
   }
-
-  /// Share of each domain's questions that are done, for the 8-segment bar.
-  List<double> get domainProgress => [
-        for (final c in domainCounts) c.total == 0 ? 0 : c.done / c.total,
-      ];
 
   /// First slot of domain [index], or null when it has no questions.
   int? firstSlotOfDomain(int index) {
@@ -197,8 +216,7 @@ class QuestionnaireFlow {
   bool get canGoNext => selected != null;
 
   /// Next leads to a simpler step rather than the next question.
-  bool get nextIsSimplerStep =>
-      selected != null && _triggersFallback(question);
+  bool get nextIsSimplerStep => selected != null && _triggersFallback(question);
 
   bool get isLastQuestion => _slot == total - 1 && !nextIsSimplerStep;
 
@@ -209,8 +227,7 @@ class QuestionnaireFlow {
           _slotAt(_slot + 1).domainCode != question.domainCode);
 
   /// Every question answered: the check-in can be finished.
-  bool get isComplete =>
-      List.generate(total, (i) => i).every(_slotComplete);
+  bool get isComplete => List.generate(total, (i) => i).every(_slotComplete);
 
   /// First slot that still needs an answer, or null when complete.
   int? get firstIncompleteSlot {

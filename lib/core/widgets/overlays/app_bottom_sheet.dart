@@ -22,12 +22,11 @@ Future<T?> showAppBottomSheet<T>({
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
+    useSafeArea: true,
     backgroundColor: Colors.transparent,
     barrierColor: AppColors.scrim,
-    builder: (context) => _AppBottomSheetShell(
-      showDragHandle: showDragHandle,
-      builder: builder,
-    ),
+    builder: (context) =>
+        _AppBottomSheetShell(showDragHandle: showDragHandle, builder: builder),
   );
 }
 
@@ -35,16 +34,21 @@ class _AppBottomSheetShell extends ConsumerWidget {
   final bool showDragHandle;
   final WidgetBuilder builder;
 
-  const _AppBottomSheetShell({required this.showDragHandle, required this.builder});
+  const _AppBottomSheetShell({
+    required this.showDragHandle,
+    required this.builder,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
 
-    return SafeArea(
-      top: false,
-      child: Container(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.9),
+    // Colour to the bottom edge; content clear of the home indicator.
+    return LayoutBuilder(
+      builder: (context, constraints) => Container(
+        constraints: BoxConstraints(
+          maxHeight: constraints.maxHeight - AppSpacing.space4,
+        ),
         decoration: BoxDecoration(
           color: scheme.surface,
           borderRadius: const BorderRadius.only(
@@ -52,33 +56,36 @@ class _AppBottomSheetShell extends ConsumerWidget {
             topRight: Radius.circular(AppRadius.xl),
           ),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (showDragHandle)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.space3),
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: scheme.border,
-                    borderRadius: AppRadius.pillRadius,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showDragHandle)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.space3),
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: scheme.border,
+                      borderRadius: AppRadius.pillRadius,
+                    ),
                   ),
                 ),
-              ),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.space6,
-                  AppSpacing.space4,
-                  AppSpacing.space6,
-                  AppSpacing.space6,
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.space6,
+                    AppSpacing.space4,
+                    AppSpacing.space6,
+                    AppSpacing.space6,
+                  ),
+                  child: Builder(builder: builder),
                 ),
-                child: Builder(builder: builder),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

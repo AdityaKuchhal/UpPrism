@@ -69,7 +69,9 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
   @override
   void initState() {
     super.initState();
-    final child = widget.editing ? ref.read(childNotifierProvider) : null;
+    // Editing from Profile, or back from the check-in with the child
+    // already saved: either way, fill the form and update on Continue.
+    final child = ref.read(childNotifierProvider);
     _original = child;
     _childId = child?.id ?? const Uuid().v4();
     if (child != null) {
@@ -90,7 +92,8 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
     super.dispose();
   }
 
-  ChildAge? get _age => _dob == null ? null : ChildAge.of(_dob!, DateTime.now());
+  ChildAge? get _age =>
+      _dob == null ? null : ChildAge.of(_dob!, DateTime.now());
 
   String? get _nameError =>
       _submitted && _name.text.trim().isEmpty ? _required : null;
@@ -113,6 +116,9 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
       _relationship != null;
 
   Future<void> _chooseDob() async {
+    // Drop the name field's focus first, or the picker hands it back on
+    // close and the keyboard pops up again.
+    FocusManager.instance.primaryFocus?.unfocus();
     final picked = await (widget.pickDate ?? _platformPicker)(context, _dob);
     if (picked != null && mounted) setState(() => _dob = picked);
   }
@@ -144,8 +150,8 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
     if (mounted) context.go(AppRoutes.signIn);
   }
 
-  /// "Before you start" over the saved profile (FT-021). Not now leaves
-  /// the same way Back does; signing in again lands on the check-in.
+  /// "Before you start" over the saved profile (FT-021). Not now keeps the
+  /// parent on this screen.
   Future<void> _offerIntro(NewChild child) async {
     final choice = await showAssessmentIntroSheet(
       context,
@@ -159,9 +165,8 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
         await beginCheckIn(ref, child.id);
         if (mounted) context.go(AppRoutes.onboardingAssessment);
       case AssessmentIntroChoice.notNow:
-        await ref.read(authGatewayProvider).signOut();
-        if (mounted) context.go(AppRoutes.signIn);
       case null:
+        // Stay here with the saved details; Continue offers it again.
         break;
     }
   }
@@ -190,7 +195,9 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
     if (original != null) {
       try {
         await ref.read(childRepositoryProvider).update(child);
-        ref.read(childNotifierProvider.notifier).setChild(
+        ref
+            .read(childNotifierProvider.notifier)
+            .setChild(
               original.copyWith(
                 name: child.preferredName,
                 dateOfBirth: child.dateOfBirth,
@@ -200,14 +207,19 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
                 updatedAt: DateTime.now(),
               ),
             );
-        if (mounted) {
-          context.canPop() ? context.pop() : context.go(AppRoutes.profile);
-        }
       } catch (e) {
         debugPrint('Saving child edits failed: ${e.runtimeType}');
         if (mounted) setState(() => _error = _saveFailed);
+        return;
       } finally {
         if (mounted) setState(() => _saving = false);
+      }
+      if (!mounted) return;
+      if (widget.editing) {
+        context.canPop() ? context.pop() : context.go(AppRoutes.profile);
+      } else {
+        // Onboarding: the next step is still the check-in.
+        await _offerIntro(child);
       }
       return;
     }
@@ -216,19 +228,20 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
       final id = await ref.read(childRepositoryProvider).create(child);
       final now = DateTime.now();
       final age = _age!;
-      ref.read(childNotifierProvider.notifier).setChild(
-            ChildModel(
-              id: id,
-              parentId: userId,
-              name: child.preferredName,
-              dateOfBirth: child.dateOfBirth,
-              gender: _gender?.value ?? '',
-              ageGroup: age.legacyAgeGroup,
-              relationship: _relationship!.value,
-              createdAt: now,
-              updatedAt: now,
-            ),
-          );
+      final created = ChildModel(
+        id: id,
+        parentId: userId,
+        name: child.preferredName,
+        dateOfBirth: child.dateOfBirth,
+        gender: _gender?.value ?? '',
+        ageGroup: age.legacyAgeGroup,
+        relationship: _relationship!.value,
+        createdAt: now,
+        updatedAt: now,
+      );
+      ref.read(childNotifierProvider.notifier).setChild(created);
+      // A second Continue (after Not now) updates instead of creating.
+      _original = created;
       ref.read(onboardingCompleteCacheProvider.notifier).invalidate(userId);
       ref.read(analyticsServiceProvider).capture(const ChildProfileCreated());
       saved = true;
@@ -350,7 +363,7 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
                               onChanged: _saving
                                   ? null
                                   : (on) =>
-                                      setState(() => _gender = on ? g : null),
+                                        setState(() => _gender = on ? g : null),
                             ),
                         ],
                       ),
@@ -442,8 +455,9 @@ class _InitialAvatar extends ConsumerWidget {
                 child: FittedBox(
                   child: Text(
                     initial,
-                    style:
-                        AppTypography.typeTitle.copyWith(color: scheme.primary),
+                    style: AppTypography.typeTitle.copyWith(
+                      color: scheme.primary,
+                    ),
                   ),
                 ),
               ),
@@ -516,7 +530,10 @@ class _DobField extends ConsumerWidget {
               borderRadius: AppRadius.mdRadius,
               border: Border.all(
                 color: hasError
-                    ? AppColors.statusFor(AppColors.error, isDark: scheme.isDark)
+                    ? AppColors.statusFor(
+                        AppColors.error,
+                        isDark: scheme.isDark,
+                      )
                     : scheme.border,
                 width: hasError ? 2 : 1,
               ),
@@ -527,8 +544,9 @@ class _DobField extends ConsumerWidget {
                   child: Text(
                     text ?? 'Select date of birth',
                     style: AppTypography.typeBody.copyWith(
-                      color:
-                          text == null ? scheme.textMuted : scheme.textPrimary,
+                      color: text == null
+                          ? scheme.textMuted
+                          : scheme.textPrimary,
                     ),
                   ),
                 ),

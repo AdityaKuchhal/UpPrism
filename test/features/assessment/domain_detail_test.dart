@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:upprism/core/router/app_routes.dart';
+import 'package:upprism/features/activities/data/activity_repository.dart';
 import 'package:upprism/features/assessment/data/assessment_repository.dart';
 import 'package:upprism/features/assessment/data/eligible_questions.dart';
 import 'package:upprism/features/assessment/domain/seen_skills.dart';
@@ -141,6 +142,17 @@ class _FakeBank implements QuestionBankRepository {
   }
 }
 
+class _NoPlan implements ActivityRepository {
+  @override
+  Future<List<RecommendedActivity>> todaysPlan(
+    String childId, {
+    DateTime? day,
+  }) async => const [];
+
+  @override
+  Future<List<Activity>> published() async => const [];
+}
+
 void main() {
   group('seenSkills', () {
     test('lists the answered steps of one domain, simpler steps marked', () {
@@ -181,6 +193,7 @@ void main() {
           overrides: [
             assessmentRepositoryProvider.overrideWithValue(assessments),
             questionBankRepositoryProvider.overrideWithValue(bank),
+            activityRepositoryProvider.overrideWithValue(_NoPlan()),
           ],
           child: MaterialApp.router(
             routerConfig: GoRouter(
