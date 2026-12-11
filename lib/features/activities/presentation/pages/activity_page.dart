@@ -237,7 +237,7 @@ class _StartButtonState extends ConsumerState<_StartButton> {
     }
     setState(() => _starting = true);
     try {
-      await ref
+      final session = await ref
           .read(activityRepositoryProvider)
           .startSession(
             child.id,
@@ -245,8 +245,13 @@ class _StartButtonState extends ConsumerState<_StartButton> {
             recommendationId: widget.recommendationId,
           );
       if (!mounted) return;
-      // FT-044 replaces this with the guided session.
-      context.push(AppRoutes.activityCompletion(widget.activity.id));
+      context.push(
+        AppRoutes.activitySession(
+          widget.activity.id,
+          session.id,
+          session.startedAt,
+        ),
+      );
     } on ActivityUnavailableException {
       // Unpublished since it was opened: show the unavailable state.
       ref.invalidate(activityByIdProvider(widget.activity.id));

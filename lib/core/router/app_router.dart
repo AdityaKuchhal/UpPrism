@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/activities/presentation/pages/activities_page.dart';
 import '../../features/activities/presentation/pages/activity_completion_page.dart';
 import '../../features/activities/presentation/pages/activity_page.dart';
+import '../../features/activities/presentation/pages/activity_session_page.dart';
 import '../../features/assessment/presentation/pages/results_page.dart';
 import '../../features/assessment/presentation/pages/questionnaire_page.dart';
 import '../../features/auth/presentation/pages/auth_page.dart';
@@ -146,6 +147,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             recommendationId: state.uri.queryParameters['rec'],
           );
         },
+      ),
+      GoRoute(
+        path: AppRoutes.activitySessionPattern,
+        name: 'activity-session',
+        builder: (context, state) => ActivitySessionPage(
+          activityId: state.pathParameters['activityId']!,
+          sessionId: state.pathParameters['sessionId']!,
+          startedAt:
+              DateTime.tryParse(state.uri.queryParameters['started'] ?? '') ??
+                  DateTime.now(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.activityCompletionPattern,

@@ -1,0 +1,185 @@
+// FT-044: the guided activity screen.
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:upprism/features/activities/data/activity_repository.dart';
+import 'package:upprism/features/activities/presentation/pages/activity_session_page.dart';
+
+const _story = Activity(
+  id: 'a-1',
+  key: 'k',
+  version: 1,
+  title: 'Story time together',
+  domainCode: 'communication',
+  targetSkill: 'Names familiar pictures',
+  ageMinMonths: 24,
+  ageMaxMonths: 35,
+  difficulty: 'easy',
+  durationMinutes: 10,
+  materials: ['A picture book'],
+  steps: [
+    'Get comfy — sit close with the book',
+    'Name and point — point to a picture and say its name',
+    'Let them turn the page',
+  ],
+  benefits: 'Helps.',
+);
+
+class _Repo implements ActivityRepository {
+  @override
+  Future<Activity?> byId(String id) async => _story;
+  @override
+  Future<List<Activity>> published() async => const [];
+  @override
+  Future<List<RecommendedActivity>> todaysPlan(
+    String childId, {
+    DateTime? day,
+  }) async => const [];
+  @override
+  Future<ActivitySession> startSession(
+    String childId,
+    String activityId, {
+    String? recommendationId,
+  }) async => throw UnimplementedError();
+}
+
+void main() {
+  Future<void> open(
+    WidgetTester tester, {
+    Map<String, Object> prefs = const {},
+    double textScale = 1,
+  }) async {
+    SharedPreferences.setMockInitialValues(prefs);
+    tester.view.physicalSize = const Size(1179, 2556);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final started = DateTime.now().subtract(const Duration(minutes: 4));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [activityRepositoryProvider.overrideWithValue(_Repo())],
+        child: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+          child: MaterialApp.router(
+            routerConfig: GoRouter(
+              initialLocation: '/activity/a-1',
+              routes: [
+                GoRoute(
+                  path: '/activity/:id',
+                  builder: (_, __) => const Text('Detail'),
+                  routes: [
+                    GoRoute(
+                      path: 'session/:sid',
+                      builder: (_, s) => ActivitySessionPage(
+                        activityId: 'a-1',
+                        sessionId: s.pathParameters['sid']!,
+                        startedAt: started,
+                      ),
+                    ),
+                    GoRoute(
+                      path: 'completion',
+                      builder: (_, __) => const Text('Completion'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    GoRouter.of(tester.element(find.text('Detail')))
+        .push('/activity/a-1/session/s-1');
+    // Activity, then the saved step, then the push transition.
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  testWidgets('walks the steps in order with Back and Next', (tester) async {
+    await open(tester);
+    expect(find.text('Step 1 of 3'), findsOneWidget);
+    expect(find.text('Get comfy'), findsOneWidget);
+    expect(find.text('Sit close with the book'), findsOneWidget);
+    expect(find.textContaining('4:0'), findsOneWidget, reason: 'elapsed time');
+
+    await tester.tap(find.text('Next step'));
+    await tester.pump();
+    expect(find.text('Step 2 of 3'), findsOneWidget);
+    expect(find.text('Name and point'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Previous step'));
+    await tester.pump();
+    expect(find.text('Step 1 of 3'), findsOneWidget);
+  });
+
+  testWidgets('Finish shows only on the last step', (tester) async {
+    await open(tester);
+    expect(find.text('Finish activity'), findsNothing);
+    await tester.tap(find.text('Next step'));
+    await tester.pump();
+    await tester.tap(find.text('Next step'));
+    await tester.pump();
+    expect(find.text('Next step'), findsNothing);
+    expect(find.text('Let them turn the page'), findsOneWidget);
+    await tester.tap(find.text('Finish activity'));
+    await tester.pumpAndSettle();
+    expect(find.text('Completion'), findsOneWidget);
+  });
+
+  testWidgets('Exit asks first; Keep going stays, Leave goes back', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.bySemanticsLabel('Exit activity'));
+    await tester.pumpAndSettle();
+    expect(find.text('Leave the activity?'), findsOneWidget);
+    await tester.tap(find.text('Keep going'));
+    await tester.pumpAndSettle();
+    expect(find.text('Step 1 of 3'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Exit activity'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Leave'));
+    await tester.pumpAndSettle();
+    expect(find.text('Detail'), findsOneWidget);
+    expect(find.text('Completion'), findsNothing);
+  });
+
+  testWidgets('the system back gesture asks too', (tester) async {
+    await open(tester);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    await nav.maybePop();
+    await tester.pumpAndSettle();
+    expect(find.text('Leave the activity?'), findsOneWidget);
+  });
+
+  testWidgets('reopening the session restores its step', (tester) async {
+    await open(tester, prefs: {'activity_session_step_s-1': 2});
+    expect(find.text('Step 3 of 3'), findsOneWidget);
+    expect(find.text('Finish activity'), findsOneWidget);
+  });
+
+  testWidgets('moving on saves the step for this session', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Next step'));
+    await tester.pump();
+    expect(await SessionStepStore.read('s-1'), 1);
+  });
+
+  testWidgets('large text lays out without overflow', (tester) async {
+    await open(tester, textScale: 2);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Get comfy'), findsOneWidget);
+  });
+
+  test('formatElapsed and splitStep', () {
+    expect(formatElapsed(const Duration(minutes: 4, seconds: 12)), '4:12');
+    expect(formatElapsed(const Duration(hours: 1, seconds: 5)), '1:00:05');
+    expect(splitStep('Clap'), (title: 'Clap', detail: ''));
+    expect(splitStep('A — b c').detail, 'B c');
+  });
+}

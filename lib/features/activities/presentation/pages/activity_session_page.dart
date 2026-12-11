@@ -1,0 +1,531 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../core/router/app_routes.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/buttons/app_button.dart';
+import '../../../assessment/domain/results_sections.dart';
+import '../../../dashboard/presentation/pages/dashboard_page.dart'
+    show domainIcon;
+import '../../data/activity_repository.dart';
+
+/// The step a session was on, kept on the device so an interrupted session
+/// opens where it left off (FT-044).
+class SessionStepStore {
+  static String _key(String sessionId) => 'activity_session_step_$sessionId';
+
+  static Future<int> read(String sessionId) async =>
+      (await SharedPreferences.getInstance()).getInt(_key(sessionId)) ?? 0;
+
+  static Future<void> write(String sessionId, int step) async =>
+      (await SharedPreferences.getInstance()).setInt(_key(sessionId), step);
+}
+
+/// Splits "Title — detail" into a short title and the instruction. A step
+/// without a dash is a title when short, otherwise the instruction alone.
+({String title, String detail}) splitStep(String step) {
+  final cut = step.indexOf(' — ');
+  if (cut >= 0) {
+    final detail = step.substring(cut + 3).trim();
+    return (
+      title: step.substring(0, cut).trim(),
+      detail: detail.isEmpty
+          ? ''
+          : detail[0].toUpperCase() + detail.substring(1),
+    );
+  }
+  return step.length <= 40
+      ? (title: step, detail: '')
+      : (title: '', detail: step);
+}
+
+/// m:ss, or h:mm:ss past an hour.
+String formatElapsed(Duration d) {
+  final s = d.isNegative ? 0 : d.inSeconds;
+  final h = s ~/ 3600, m = (s % 3600) ~/ 60, sec = s % 60;
+  String two(int n) => n.toString().padLeft(2, '0');
+  return h > 0 ? '$h:${two(m)}:${two(sec)}' : '$m:${two(sec)}';
+}
+
+/// Guided activity (FT-044): one step at a time with Back and Next, a
+/// progress bar and the time since the session started. Finish only shows
+/// on the last step. Leaving asks first and never completes the session.
+class ActivitySessionPage extends ConsumerWidget {
+  final String activityId;
+  final String sessionId;
+  final DateTime startedAt;
+
+  const ActivitySessionPage({
+    super.key,
+    required this.activityId,
+    required this.sessionId,
+    required this.startedAt,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final activity = ref.watch(activityByIdProvider(activityId));
+    return Scaffold(
+      backgroundColor: scheme.background,
+      body: switch (activity) {
+        AsyncData(value: final a?) => _Run(
+          activity: a,
+          sessionId: sessionId,
+          startedAt: startedAt,
+        ),
+        AsyncData() => _Message(
+          text: "This activity isn't available",
+          action: 'Back',
+          onTap: () => _leave(context),
+        ),
+        AsyncError() => _Message(
+          text: "Couldn't load this activity",
+          action: 'Try again',
+          onTap: () => ref.invalidate(activityByIdProvider(activityId)),
+        ),
+        _ => const Center(child: CircularProgressIndicator()),
+      },
+    );
+  }
+}
+
+void _leave(BuildContext context) {
+  if (context.canPop()) {
+    context.pop();
+  } else {
+    context.go(AppRoutes.home);
+  }
+}
+
+class _Run extends ConsumerStatefulWidget {
+  final Activity activity;
+  final String sessionId;
+  final DateTime startedAt;
+
+  const _Run({
+    required this.activity,
+    required this.sessionId,
+    required this.startedAt,
+  });
+
+  @override
+  ConsumerState<_Run> createState() => _RunState();
+}
+
+class _RunState extends ConsumerState<_Run> {
+  int _step = 0;
+  bool _restored = false;
+  late Duration _elapsed;
+  Timer? _tick;
+  final _scroll = ScrollController();
+
+  int get _count => widget.activity.steps.length;
+  bool get _last => _step == _count - 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _elapsed = DateTime.now().difference(widget.startedAt);
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      setState(() => _elapsed = DateTime.now().difference(widget.startedAt));
+    });
+    SessionStepStore.read(widget.sessionId).then((step) {
+      if (!mounted) return;
+      setState(() {
+        _step = step.clamp(0, _count - 1);
+        _restored = true;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _go(int step) {
+    setState(() => _step = step);
+    SessionStepStore.write(widget.sessionId, step);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  void _finish() {
+    // FT-045 records the completion on the next screen.
+    context.push(AppRoutes.activityCompletion(widget.activity.id));
+  }
+
+  Future<void> _confirmExit() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Leave the activity?'),
+        content: const Text(
+          "It won't be marked as done. Start it again from the activity "
+          'to pick up where you left off.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Keep going'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Leave'),
+          ),
+        ],
+      ),
+    );
+    if (leave == true && mounted) _leave(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final a = widget.activity;
+    final accent =
+        AppColors.domainColorFor(
+          ResultsSections.nameOf(a.domainCode),
+          isDark: scheme.isDark,
+        ) ??
+        scheme.primary;
+    final body = scheme.isDark
+        ? const Color(0xFFC9D6D4)
+        : const Color(0xFF3E5656);
+    final step = splitStep(a.steps[_step]);
+    final top = MediaQuery.paddingOf(context).top;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmExit();
+      },
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: const [0, 0.55],
+            colors: [
+              scheme.isDark ? const Color(0xFF162829) : const Color(0xFFE5F4F0),
+              scheme.background,
+            ],
+          ),
+        ),
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(20, top + 8, 20, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _CircleButton(
+                    icon: Icons.close_rounded,
+                    label: 'Exit activity',
+                    size: 44,
+                    onTap: _confirmExit,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Text(
+                          a.title,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.typeCaption.copyWith(
+                            color: scheme.textSecondary,
+                          ),
+                        ),
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            'Step ${_step + 1} of $_count',
+                            textAlign: TextAlign.center,
+                            style: AppTypography.typeCardLabel.copyWith(
+                              fontSize: 17,
+                              height: 23 / 17,
+                              letterSpacing: 0,
+                              color: scheme.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  _TimerChip(elapsed: _elapsed),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+              child: _Progress(step: _step, count: _count),
+            ),
+            Expanded(
+              child: Opacity(
+                // No flash of step 1 before a restored step shows.
+                opacity: _restored ? 1 : 0,
+                child: ListView(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+                  children: [
+                    Center(
+                      child: ExcludeSemantics(
+                        child: Container(
+                          width: 250,
+                          height: 250,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              stops: const [0.45, 0.68],
+                              colors: [
+                                const Color(0xFF99CABC).withValues(
+                                  alpha: scheme.isDark ? 0.18 : 0.45,
+                                ),
+                                const Color(0xFF99CABC).withValues(alpha: 0),
+                              ],
+                            ),
+                          ),
+                          child: Icon(
+                            domainIcon(a.domainCode),
+                            size: 110,
+                            color: accent,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    if (step.title.isNotEmpty)
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          step.title,
+                          style: AppTypography.typeTitle.copyWith(
+                            fontSize: 32,
+                            height: 38 / 32,
+                            letterSpacing: -0.025 * 32,
+                            color: scheme.textPrimary,
+                          ),
+                        ),
+                      ),
+                    if (step.title.isNotEmpty && step.detail.isNotEmpty)
+                      const SizedBox(height: 10),
+                    if (step.detail.isNotEmpty)
+                      Text(
+                        step.detail,
+                        style: AppTypography.typeBodyLarge.copyWith(
+                          fontSize: 18,
+                          height: 28 / 18,
+                          color: body,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(20, 8, 20, bottom + 16),
+              child: Row(
+                children: [
+                  _CircleButton(
+                    icon: Icons.arrow_back_rounded,
+                    label: 'Previous step',
+                    size: 58,
+                    onTap: _step == 0 ? null : () => _go(_step - 1),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _last
+                        ? AppButton.primary(
+                            key: const ValueKey('finish'),
+                            label: 'Finish activity',
+                            trailingIcon: Icons.check_rounded,
+                            onPressed: _finish,
+                          )
+                        : AppButton.primary(
+                            key: const ValueKey('next'),
+                            label: 'Next step',
+                            trailingIcon: Icons.arrow_forward_rounded,
+                            onPressed: () => _go(_step + 1),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CircleButton extends ConsumerWidget {
+  final IconData icon;
+  final String label;
+  final double size;
+  final VoidCallback? onTap;
+
+  const _CircleButton({
+    required this.icon,
+    required this.label,
+    required this.size,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final enabled = onTap != null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: scheme.surface.withValues(alpha: scheme.isDark ? 1 : 0.85),
+        shape: CircleBorder(
+          side: BorderSide(
+            color: scheme.isDark ? scheme.border : const Color(0xFFD1E4DE),
+          ),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(
+              icon,
+              size: 22,
+              color: enabled ? scheme.textPrimary : scheme.disabledText,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TimerChip extends ConsumerWidget {
+  final Duration elapsed;
+  const _TimerChip({required this.elapsed});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final text = formatElapsed(elapsed);
+    return Semantics(
+      label: 'Time so far $text',
+      excludeSemantics: true,
+      child: Container(
+        margin: const EdgeInsets.only(top: 5),
+        constraints: const BoxConstraints(minHeight: 34),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: scheme.surface.withValues(alpha: scheme.isDark ? 1 : 0.85),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: scheme.isDark ? scheme.border : const Color(0xFFD6E5E2),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.schedule_rounded, size: 15, color: scheme.textSecondary),
+            const SizedBox(width: 5),
+            Text(
+              text,
+              style: AppTypography.typeCaptionStrong
+                  .merge(AppTypography.tabular)
+                  .copyWith(
+                    color: scheme.isDark
+                        ? const Color(0xFFC9D6D4)
+                        : const Color(0xFF3E5656),
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One segment per step; done and current steps are filled.
+class _Progress extends ConsumerWidget {
+  final int step;
+  final int count;
+  const _Progress({required this.step, required this.count});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return ExcludeSemantics(
+      child: Row(
+        children: [
+          for (var i = 0; i < count; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                height: 6,
+                decoration: BoxDecoration(
+                  color: i <= step
+                      ? scheme.primary
+                      : scheme.primary.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Message extends ConsumerWidget {
+  final String text;
+  final String action;
+  final VoidCallback onTap;
+  const _Message({
+    required this.text,
+    required this.action,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.space6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: AppTypography.typeSection.copyWith(
+                color: scheme.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 20),
+            AppButton.secondary(label: action, expand: false, onPressed: onTap),
+          ],
+        ),
+      ),
+    );
+  }
+}
