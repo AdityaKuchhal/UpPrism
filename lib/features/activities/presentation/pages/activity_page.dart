@@ -160,29 +160,38 @@ class _Detail extends ConsumerWidget {
           left: 0,
           right: 0,
           bottom: 0,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: const [0, 0.4, 1],
-                colors: [
-                  scheme.background.withValues(alpha: 0),
-                  scheme.background.withValues(alpha: 0.95),
-                  scheme.background,
-                ],
+          child: Stack(
+            children: [
+              // The fade is only paint: drags on it still scroll the page.
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0, 0.4, 1],
+                        colors: [
+                          scheme.background.withValues(alpha: 0),
+                          scheme.background.withValues(alpha: 0.95),
+                          scheme.background,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20, 36, 20, pad.bottom + 12),
-              child: AppButton.primary(
-                label: 'Start activity',
-                trailingIcon: Icons.arrow_forward_rounded,
-                // FT-043/044 replace this with the guided session.
-                onPressed: () =>
-                    context.push(AppRoutes.activityCompletion(activity.id)),
+              Padding(
+                padding: EdgeInsets.fromLTRB(20, 36, 20, pad.bottom + 12),
+                child: AppButton.primary(
+                  label: 'Start activity',
+                  trailingIcon: Icons.arrow_forward_rounded,
+                  // FT-043/044 replace this with the guided session.
+                  onPressed: () =>
+                      context.push(AppRoutes.activityCompletion(activity.id)),
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ],
@@ -566,6 +575,11 @@ class _Steps extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
+    // First title line height at the user's text size; the number circle
+    // centres on it.
+    final line = MediaQuery.textScalerOf(context).scale(22);
+    final circleTop = line > 30 ? (line - 30) / 2 : 0.0;
+    final textTop = line < 30 ? (30 - line) / 2 : 0.0;
     return Column(
       children: [
         for (var i = 0; i < steps.length; i++)
@@ -583,6 +597,7 @@ class _Steps extends ConsumerWidget {
                         Container(
                           width: 30,
                           height: 30,
+                          margin: EdgeInsets.only(top: circleTop),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
@@ -610,7 +625,7 @@ class _Steps extends ConsumerWidget {
                   Expanded(
                     child: Padding(
                       padding: EdgeInsets.only(
-                        top: 4,
+                        top: textTop,
                         bottom: i < steps.length - 1 ? 18 : 0,
                       ),
                       child: _StepText(steps[i]),
