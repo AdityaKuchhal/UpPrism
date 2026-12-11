@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,13 +22,14 @@ class AppShell extends ConsumerWidget {
       label: 'Home',
     ),
     AppBottomNavItem(
-      icon: Icons.menu_book_outlined,
-      activeIcon: Icons.menu_book_rounded,
+      icon: CupertinoIcons.book,
+      activeIcon: CupertinoIcons.book_fill,
       label: 'Activities',
     ),
     AppBottomNavItem(
-      icon: Icons.bar_chart_rounded,
-      activeIcon: Icons.bar_chart_rounded,
+      icon: CupertinoIcons.chart_bar,
+      activeIcon: CupertinoIcons.chart_bar_fill,
+      iconBuilder: _bars,
       label: 'Progress',
     ),
     AppBottomNavItem(
@@ -46,6 +48,7 @@ class AppShell extends ConsumerWidget {
         icon: _items[3].icon,
         activeIcon: _items[3].activeIcon,
         label: _items[3].label,
+        iconBuilder: _items[3].iconBuilder,
         badge: name.isEmpty ? null : name.characters.first.toUpperCase(),
       ),
     ];
@@ -66,3 +69,5 @@ class AppShell extends ConsumerWidget {
     );
   }
 }
+
+Widget _bars(Color color) => NavBarsIcon(color: color);

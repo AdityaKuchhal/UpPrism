@@ -44,10 +44,10 @@ Future<List<int>> _pumpNav(WidgetTester tester, double scale, {int currentIndex 
 }
 
 void main() {
-  testWidgets('default text size: bar stays 60pt tall, floating 8pt up', (tester) async {
+  testWidgets('default text size: bar stays 66pt tall, floating 8pt up', (tester) async {
     await _pumpNav(tester, 1.0);
     expect(tester.takeException(), isNull);
-    expect(tester.getSize(find.byType(AppBottomNav)).height, 60 + 8);
+    expect(tester.getSize(find.byType(AppBottomNav)).height, 66 + 8);
   });
 
   // 2.35 ≈ iOS accessibility-large, 3.12 ≈ the largest accessibility size.
