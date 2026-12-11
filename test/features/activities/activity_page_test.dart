@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 
 import 'package:upprism/features/activities/data/activity_repository.dart';
 import 'package:upprism/features/activities/presentation/pages/activity_page.dart';
+import 'package:upprism/features/onboarding/domain/models/child_model.dart';
+import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
 
 const _story = Activity(
   id: 'a-1',
@@ -28,6 +30,25 @@ class _Repo implements ActivityRepository {
   Activity? reply = _story;
   bool fails = false;
   int reads = 0;
+  final starts = <String>[];
+  Object? startError;
+
+  @override
+  Future<ActivitySession> startSession(
+    String childId,
+    String activityId, {
+    String? recommendationId,
+  }) async {
+    starts.add('$childId $activityId $recommendationId');
+    if (startError != null) throw startError!;
+    return ActivitySession(
+      id: 's-1',
+      activityId: activityId,
+      recommendationId: recommendationId,
+      startedAt: DateTime(2026, 12, 11),
+      resumed: false,
+    );
+  }
 
   @override
   Future<Activity?> byId(String id) async {
@@ -58,9 +79,27 @@ void main() {
     tester.view.physicalSize = const Size(1179, 2556);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
+    final container = ProviderContainer(
+      overrides: [activityRepositoryProvider.overrideWithValue(repo)],
+    );
+    addTearDown(container.dispose);
+    container
+        .read(childNotifierProvider.notifier)
+        .setChild(
+          ChildModel(
+            id: 'c-1',
+            parentId: 'p-1',
+            name: 'Maya',
+            dateOfBirth: DateTime(2024, 4, 1),
+            gender: 'girl',
+            ageGroup: '2-3',
+            createdAt: DateTime(2026, 12, 1),
+            updatedAt: DateTime(2026, 12, 1),
+          ),
+        );
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [activityRepositoryProvider.overrideWithValue(repo)],
+      UncontrolledProviderScope(
+        container: container,
         child: MediaQuery(
           data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
           child: MaterialApp.router(
@@ -73,6 +112,7 @@ void main() {
                   builder: (_, s) => ActivityPage(
                     activityId: s.pathParameters['activityId']!,
                     todaysPick: s.uri.queryParameters['from'] == 'pick',
+                    recommendationId: s.uri.queryParameters['rec'],
                   ),
                 ),
                 GoRoute(
@@ -138,11 +178,37 @@ void main() {
     expect(find.text("Today's pick"), findsOneWidget);
   });
 
-  testWidgets('Start activity starts this activity', (tester) async {
+  testWidgets('Start opens a session for this child and pick, then moves on', (
+    tester,
+  ) async {
+    await open(tester, location: '/activity/a-1?from=pick&rec=r-9');
+    await tester.tap(find.text('Start activity'));
+    await tester.pumpAndSettle();
+    expect(repo.starts, ['c-1 a-1 r-9']);
+    expect(find.text('Started a-1'), findsOneWidget);
+  });
+
+  testWidgets('a failed start says so and stays on the activity', (
+    tester,
+  ) async {
+    repo.startError = Exception('offline');
     await open(tester);
     await tester.tap(find.text('Start activity'));
     await tester.pumpAndSettle();
-    expect(find.text('Started a-1'), findsOneWidget);
+    expect(find.text("Couldn't start. Try again."), findsOneWidget);
+    expect(find.text('Story time together'), findsOneWidget);
+    expect(find.text('Started a-1'), findsNothing);
+  });
+
+  testWidgets('an activity unpublished since opening shows the safe state', (
+    tester,
+  ) async {
+    repo.startError = const ActivityUnavailableException();
+    await open(tester);
+    repo.reply = null;
+    await tester.tap(find.text('Start activity'));
+    await tester.pumpAndSettle();
+    expect(find.text("This activity isn't available"), findsOneWidget);
   });
 
   testWidgets('a missing or unpublished activity shows a safe state', (

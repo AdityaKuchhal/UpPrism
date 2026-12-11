@@ -85,6 +85,13 @@ class _FakeDashboard implements DashboardRepository {
 
 class _FakePlan implements ActivityRepository {
   @override
+  Future<ActivitySession> startSession(
+    String childId,
+    String activityId, {
+    String? recommendationId,
+  }) async => throw UnimplementedError();
+
+  @override
   Future<Activity?> byId(String id) async => null;
 
   int made = 0;

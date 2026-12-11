@@ -101,6 +101,13 @@ class _FakeResults implements AssessmentRepository {
 /// Today's activities for the Choosing activities step.
 class _FakePlan implements ActivityRepository {
   @override
+  Future<ActivitySession> startSession(
+    String childId,
+    String activityId, {
+    String? recommendationId,
+  }) async => throw UnimplementedError();
+
+  @override
   Future<Activity?> byId(String id) async => null;
 
   final asked = <String>[];
