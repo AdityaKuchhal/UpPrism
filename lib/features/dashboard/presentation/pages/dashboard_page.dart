@@ -684,6 +684,20 @@ class _ActivityGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // At large text two columns are too narrow and titles break mid-word,
+    // so the cards stack one per row.
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < activities.length; i++) ...[
+            if (i > 0) const SizedBox(height: AppSpacing.space3),
+            // Bounded height for the Spacer inside the card.
+            IntrinsicHeight(child: _ActivityCard(activity: activities[i])),
+          ],
+        ],
+      );
+    }
     // Two per row; both cards in a row take the taller one's height.
     return Column(
       children: [
