@@ -137,17 +137,17 @@ class _Detail extends ConsumerWidget {
                     ),
                   ),
                   if (activity.materials.isNotEmpty) ...[
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 26),
                     _Heading('What you need'),
                     const SizedBox(height: AppSpacing.space3),
                     _Materials(items: activity.materials),
                   ],
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 26),
                   _Heading('How to do it'),
-                  const SizedBox(height: AppSpacing.space4),
+                  const SizedBox(height: AppSpacing.space3),
                   _Steps(steps: activity.steps),
                   if (activity.safetyNotes != null) ...[
-                    const SizedBox(height: AppSpacing.space5),
+                    const SizedBox(height: 18),
                     _Tip(text: activity.safetyNotes!),
                   ],
                 ],
@@ -611,20 +611,56 @@ class _Steps extends ConsumerWidget {
                     child: Padding(
                       padding: EdgeInsets.only(
                         top: 4,
-                        bottom: i < steps.length - 1 ? 20 : 0,
+                        bottom: i < steps.length - 1 ? 18 : 0,
                       ),
-                      child: Text(
-                        steps[i],
-                        style: AppTypography.typeBody.copyWith(
-                          color: scheme.textPrimary,
-                        ),
-                      ),
+                      child: _StepText(steps[i]),
                     ),
                   ),
                 ],
               ),
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// A step reads as a short title with its detail under it. Library steps
+/// are one sentence; where it has a dash ("Gather what you need — plate,
+/// paper, crayon") the part before is the title and the rest the detail.
+class _StepText extends ConsumerWidget {
+  final String step;
+  const _StepText(this.step);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final cut = step.indexOf(' — ');
+    final title = cut < 0 ? step : step.substring(0, cut).trim();
+    final detail = cut < 0 ? '' : _capitalised(step.substring(cut + 3).trim());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: AppTypography.typeCardLabel.copyWith(
+            fontSize: 16,
+            height: 22 / 16,
+            letterSpacing: 0,
+            color: scheme.textPrimary,
+          ),
+        ),
+        if (detail.isNotEmpty) ...[
+          const SizedBox(height: 3),
+          Text(
+            detail,
+            style: AppTypography.typeBody.copyWith(
+              fontSize: 14.5,
+              height: 21 / 14.5,
+              color: _textBody(scheme),
+            ),
+          ),
+        ],
       ],
     );
   }

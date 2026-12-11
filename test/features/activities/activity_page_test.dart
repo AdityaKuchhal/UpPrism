@@ -191,6 +191,30 @@ void main() {
     expect(find.text('Ages 1 to 2'), findsOneWidget);
   });
 
+  testWidgets('a step with a dash shows a title and its detail', (
+    tester,
+  ) async {
+    repo.reply = const Activity(
+      id: 'a-3',
+      key: 'k',
+      version: 1,
+      title: 'Plate trace',
+      domainCode: 'fine_motor',
+      targetSkill: 'Draws shapes',
+      ageMinMonths: 48,
+      ageMaxMonths: 71,
+      difficulty: 'easy',
+      durationMinutes: 5,
+      materials: ['Plate'],
+      steps: ['Gather what you need — plate, paper', 'Trace around'],
+      benefits: 'Helps with fine motor.',
+    );
+    await open(tester);
+    expect(find.text('Gather what you need'), findsOneWidget);
+    expect(find.text('Plate, paper'), findsOneWidget);
+    expect(find.text('Trace around'), findsOneWidget);
+  });
+
   testWidgets('large text lays out without overflow', (tester) async {
     await open(tester, textScale: 1.6);
     expect(tester.takeException(), isNull);
