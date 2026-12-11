@@ -1,5 +1,8 @@
 // FT-045: the done screen after Finish.
 import 'package:flutter/material.dart';
+
+import 'dart:ui' show Tristate;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -26,6 +29,20 @@ const _story = Activity(
 );
 
 class _Repo implements ActivityRepository {
+  final saves = <(String, String?, String?)>[];
+  bool fails = false;
+
+  @override
+  Future<ActivityFeedback> saveFeedback(
+    String sessionId, {
+    String? difficulty,
+    String? engagement,
+  }) async {
+    saves.add((sessionId, difficulty, engagement));
+    if (fails) throw Exception('offline');
+    return ActivityFeedback(difficulty: difficulty, engagement: engagement);
+  }
+
   @override
   Future<Activity?> byId(String id) async => _story;
   @override
@@ -47,12 +64,15 @@ class _Repo implements ActivityRepository {
 }
 
 void main() {
+  late _Repo repo;
+  setUp(() => repo = _Repo());
+
   Future<void> open(WidgetTester tester, {double textScale = 1}) async {
     tester.view.physicalSize = const Size(1179, 2556);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final container = ProviderContainer(
-      overrides: [activityRepositoryProvider.overrideWithValue(_Repo())],
+      overrides: [activityRepositoryProvider.overrideWithValue(repo)],
     );
     addTearDown(container.dispose);
     container
@@ -112,6 +132,8 @@ void main() {
 
   testWidgets('Back to home goes home', (tester) async {
     await open(tester);
+    await tester.scrollUntilVisible(find.text('Back to home'), 100);
+    await tester.ensureVisible(find.text('Back to home'));
     await tester.tap(find.text('Back to home'));
     await tester.pumpAndSettle();
     expect(find.text('Home'), findsOneWidget);
@@ -120,5 +142,56 @@ void main() {
   testWidgets('large text lays out without overflow', (tester) async {
     await open(tester, textScale: 2);
     expect(tester.takeException(), isNull);
+  });
+
+  bool chosen(WidgetTester tester, String label) =>
+      tester
+          .getSemantics(find.bySemanticsLabel(label))
+          .flagsCollection
+          .isSelected ==
+      Tristate.isTrue;
+
+  testWidgets('each answer saves as it is tapped and can change', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(find.text('How did it feel for Maya?'), findsOneWidget);
+    expect(find.text('Did Maya enjoy it?'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Just right'), 100);
+    await tester.ensureVisible(find.text('Just right'));
+    await tester.tap(find.text('Just right'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Loved it'), 100);
+    await tester.ensureVisible(find.text('Loved it'));
+    await tester.tap(find.text('Loved it'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Too hard'));
+    await tester.pumpAndSettle();
+    expect(repo.saves, [
+      ('s-1', 'just_right', null),
+      ('s-1', null, 'high'),
+      ('s-1', 'too_difficult', null),
+    ]);
+    expect(chosen(tester, 'Too hard'), isTrue);
+    expect(chosen(tester, 'Just right'), isFalse);
+    expect(chosen(tester, 'Loved it'), isTrue);
+    await tester.scrollUntilVisible(
+      find.text('Optional. Answers save as you tap.'),
+      100,
+    );
+  });
+
+  testWidgets('a failed save puts the answer back and says so', (tester) async {
+    await open(tester);
+    repo.fails = true;
+    await tester.tap(find.text('Too easy'));
+    await tester.pumpAndSettle();
+    expect(repo.saves, [('s-1', 'too_easy', null)]);
+    expect(
+      find.text("Couldn't save your answer. Please try again."),
+      findsOneWidget,
+    );
+    expect(chosen(tester, 'Too easy'), isFalse);
   });
 }

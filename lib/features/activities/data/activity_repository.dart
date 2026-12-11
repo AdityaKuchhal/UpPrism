@@ -179,6 +179,23 @@ class ActivityCompletion {
       );
 }
 
+/// The two optional answers after an activity (FT-046). Null is unanswered.
+class ActivityFeedback {
+  /// too_easy, just_right or too_difficult.
+  final String? difficulty;
+
+  /// low, moderate or high.
+  final String? engagement;
+
+  const ActivityFeedback({this.difficulty, this.engagement});
+
+  factory ActivityFeedback.fromRow(Map<String, dynamic> row) =>
+      ActivityFeedback(
+        difficulty: row['difficulty'] as String?,
+        engagement: row['engagement'] as String?,
+      );
+}
+
 /// Start was refused because the activity is no longer published.
 class ActivityUnavailableException implements Exception {
   const ActivityUnavailableException();
@@ -209,6 +226,14 @@ abstract class ActivityRepository {
 
   /// Records Finish once; asking again returns the same completion.
   Future<ActivityCompletion> completeSession(String sessionId);
+
+  /// Saves one or both answers for a finished session; an answer left null
+  /// keeps what was saved before.
+  Future<ActivityFeedback> saveFeedback(
+    String sessionId, {
+    String? difficulty,
+    String? engagement,
+  });
 }
 
 class SupabaseActivityRepository implements ActivityRepository {
@@ -312,6 +337,25 @@ class SupabaseActivityRepository implements ActivityRepository {
       params: {'p_session_id': sessionId},
     );
     return ActivityCompletion.fromRow(
+      Map<String, dynamic>.from((rows as List).single as Map),
+    );
+  }
+
+  @override
+  Future<ActivityFeedback> saveFeedback(
+    String sessionId, {
+    String? difficulty,
+    String? engagement,
+  }) async {
+    final rows = await SupabaseService.client.rpc(
+      'save_activity_feedback',
+      params: {
+        'p_session_id': sessionId,
+        'p_difficulty': difficulty,
+        'p_engagement': engagement,
+      },
+    );
+    return ActivityFeedback.fromRow(
       Map<String, dynamic>.from((rows as List).single as Map),
     );
   }

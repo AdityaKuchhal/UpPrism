@@ -16,10 +16,10 @@ import '../../../dashboard/presentation/pages/dashboard_page.dart'
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../data/activity_repository.dart';
 
-/// Shown once Finish is recorded (FT-045): what was done and for how long.
-/// Engagement only, so no scores or progress figures. FT-046 adds the
-/// feedback questions under the summary card.
-class ActivityCompletionPage extends ConsumerWidget {
+/// Shown once Finish is recorded (FT-045): what was done and for how long,
+/// then two optional questions that save as they're tapped (FT-046).
+/// Engagement only, so no scores or progress figures.
+class ActivityCompletionPage extends ConsumerStatefulWidget {
   final String activityId;
   final String? sessionId;
   final Duration? duration;
@@ -32,7 +32,55 @@ class ActivityCompletionPage extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ActivityCompletionPage> createState() =>
+      _ActivityCompletionPageState();
+}
+
+class _ActivityCompletionPageState
+    extends ConsumerState<ActivityCompletionPage> {
+  String? _difficulty;
+  String? _engagement;
+
+  /// Shows the tap at once and saves it; a failed save puts the previous
+  /// answer back and says so.
+  Future<void> _answer({String? difficulty, String? engagement}) async {
+    final sessionId = widget.sessionId;
+    if (sessionId == null) return;
+    final before = (_difficulty, _engagement);
+    setState(() {
+      _difficulty = difficulty ?? _difficulty;
+      _engagement = engagement ?? _engagement;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref
+          .read(activityRepositoryProvider)
+          .saveFeedback(
+            sessionId,
+            difficulty: difficulty,
+            engagement: engagement,
+          );
+    } catch (e) {
+      debugPrint('Saving feedback failed: $e');
+      if (!mounted) return;
+      setState(() {
+        _difficulty = before.$1;
+        _engagement = before.$2;
+      });
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text("Couldn't save your answer. Please try again."),
+          ),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final activityId = widget.activityId;
+    final duration = widget.duration;
     final scheme = ref.watch(activeColorSchemeProvider);
     final activity = ref.watch(activityByIdProvider(activityId)).valueOrNull;
     final childName = ref.watch(childNotifierProvider)?.name;
@@ -228,7 +276,7 @@ class ActivityCompletionPage extends ConsumerWidget {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            _minutes(duration!),
+                            _minutes(duration),
                             style: AppTypography.typeCaption.copyWith(
                               color: scheme.textSecondary,
                             ),
@@ -240,11 +288,141 @@ class ActivityCompletionPage extends ConsumerWidget {
                 ),
               ),
             ],
+            if (widget.sessionId != null) ...[
+              const SizedBox(height: 28),
+              _Question(
+                title: childName == null
+                    ? 'How did it feel?'
+                    : 'How did it feel for $childName?',
+                options: const {
+                  'too_easy': 'Too easy',
+                  'just_right': 'Just right',
+                  'too_difficult': 'Too hard',
+                },
+                chosen: _difficulty,
+                onChosen: (v) => _answer(difficulty: v),
+              ),
+              const SizedBox(height: 28),
+              _Question(
+                title: childName == null
+                    ? 'Did they enjoy it?'
+                    : 'Did $childName enjoy it?',
+                options: const {
+                  'low': 'Not really',
+                  'moderate': 'A bit',
+                  'high': 'Loved it',
+                },
+                chosen: _engagement,
+                onChosen: (v) => _answer(engagement: v),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Optional. Answers save as you tap.',
+                style: AppTypography.typeCaption.copyWith(
+                  color: scheme.textSecondary,
+                ),
+              ),
+            ],
             const SizedBox(height: 28),
             AppButton.primary(label: 'Back to home', onPressed: home),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// One optional question: three equal pills, the chosen one raised.
+class _Question extends ConsumerWidget {
+  final String title;
+  final Map<String, String> options;
+  final String? chosen;
+  final ValueChanged<String> onChosen;
+
+  const _Question({
+    required this.title,
+    required this.options,
+    required this.chosen,
+    required this.onChosen,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final radius = BorderRadius.circular(18);
+    final pills = <Widget>[];
+    for (final MapEntry(key: value, value: label) in options.entries) {
+      final selected = value == chosen;
+      final text = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: AppTypography.typeBodyStrong.copyWith(
+            color: selected ? scheme.onPrimary : scheme.textPrimary,
+          ),
+        ),
+      );
+      if (pills.isNotEmpty) pills.add(const SizedBox(width: 10));
+      pills.add(
+        Expanded(
+          child: Semantics(
+            button: true,
+            selected: selected,
+            label: label,
+            excludeSemantics: true,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 56),
+              child: selected
+                  ? RaisedSurface(
+                      borderRadius: radius,
+                      shadows: AppShadows.raisedLg,
+                      child: Center(child: text),
+                    )
+                  : Material(
+                      color: scheme.surface.withValues(
+                        alpha: scheme.isDark ? 1 : 0.88,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: radius,
+                        side: BorderSide(
+                          color: scheme.isDark
+                              ? scheme.border
+                              : const Color(0xFFD6E5E2),
+                        ),
+                      ),
+                      shadowColor: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: radius,
+                        onTap: () => onChosen(value),
+                        child: Center(child: text),
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            title,
+            style: AppTypography.typeSection.copyWith(
+              color: scheme.textPrimary,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: pills,
+          ),
+        ),
+      ],
     );
   }
 }

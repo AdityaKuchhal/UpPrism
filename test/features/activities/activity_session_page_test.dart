@@ -33,6 +33,13 @@ class _Repo implements ActivityRepository {
   Object? completeError;
 
   @override
+  Future<ActivityFeedback> saveFeedback(
+    String sessionId, {
+    String? difficulty,
+    String? engagement,
+  }) async => throw UnimplementedError();
+
+  @override
   Future<ActivityCompletion> completeSession(String sessionId) async {
     completes.add(sessionId);
     if (completeError != null) throw completeError!;

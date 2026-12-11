@@ -144,6 +144,13 @@ class _FakeBank implements QuestionBankRepository {
 
 class _NoPlan implements ActivityRepository {
   @override
+  Future<ActivityFeedback> saveFeedback(
+    String sessionId, {
+    String? difficulty,
+    String? engagement,
+  }) async => throw UnimplementedError();
+
+  @override
   Future<ActivityCompletion> completeSession(String sessionId) async =>
       throw UnimplementedError();
 
