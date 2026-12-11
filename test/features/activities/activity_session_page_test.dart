@@ -235,5 +235,15 @@ void main() {
     expect(formatElapsed(const Duration(hours: 1, seconds: 5)), '1:00:05');
     expect(splitStep('Clap'), (title: 'Clap', detail: ''));
     expect(splitStep('A — b c').detail, 'B c');
+    // No dash: a long one-sentence step is still a heading.
+    expect(splitStep('High-five your child and celebrate their try'), (
+      title: 'High-five your child and celebrate their try',
+      detail: '',
+    ));
+    // Several sentences: the first is the heading.
+    expect(splitStep('Point to a picture. Say its name slowly.'), (
+      title: 'Point to a picture',
+      detail: 'Say its name slowly.',
+    ));
   });
 }

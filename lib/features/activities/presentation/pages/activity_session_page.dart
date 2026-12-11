@@ -32,8 +32,9 @@ class SessionStepStore {
       (await SharedPreferences.getInstance()).remove(_key(sessionId));
 }
 
-/// Splits "Title — detail" into a short title and the instruction. A step
-/// without a dash is a title when short, otherwise the instruction alone.
+/// Splits "Title — detail" into a title and the instruction. Without a
+/// dash the first sentence is the title and the rest the instruction; a
+/// one-sentence step is all title, so every step has a heading.
 ({String title, String detail}) splitStep(String step) {
   final cut = step.indexOf(' — ');
   if (cut >= 0) {
@@ -45,9 +46,24 @@ class SessionStepStore {
           : detail[0].toUpperCase() + detail.substring(1),
     );
   }
-  return step.length <= 40
-      ? (title: step, detail: '')
-      : (title: '', detail: step);
+  // Every step gets a heading: the first sentence when the step has more
+  // than one, otherwise the whole step.
+  final sentence = RegExp(
+    r'^(.+?[.!?])\s+(\S.*)$',
+    dotAll: true,
+  ).firstMatch(step.trim());
+  if (sentence != null) {
+    final head = sentence.group(1)!;
+    return (
+      title: head.endsWith('.') ? head.substring(0, head.length - 1) : head,
+      detail: sentence.group(2)!.trim(),
+    );
+  }
+  final whole = step.trim();
+  return (
+    title: whole.endsWith('.') ? whole.substring(0, whole.length - 1) : whole,
+    detail: '',
+  );
 }
 
 /// m:ss, or h:mm:ss past an hour.
