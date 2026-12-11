@@ -34,6 +34,10 @@ class _Repo implements ActivityRepository {
   Object? startError;
 
   @override
+  Future<int> completedThisWeek(String childId, String activityId) async =>
+      throw UnimplementedError();
+
+  @override
   Future<ActivityFeedback> saveFeedback(
     String sessionId, {
     String? difficulty,

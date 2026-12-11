@@ -32,6 +32,12 @@ class _Repo implements ActivityRepository {
   final saves = <(String, String?, String?)>[];
   bool fails = false;
 
+  int weekCount = 2;
+
+  @override
+  Future<int> completedThisWeek(String childId, String activityId) async =>
+      weekCount;
+
   @override
   Future<ActivityFeedback> saveFeedback(
     String sessionId, {
@@ -124,6 +130,8 @@ void main() {
     expect(find.text('Nice work with Maya today.'), findsOneWidget);
     expect(find.text('Joining two words'), findsOneWidget);
     expect(find.text('9 min'), findsOneWidget);
+    expect(find.text('1 of 1 step'), findsOneWidget);
+    expect(find.text('2 this week'), findsOneWidget);
     expect(
       find.textContaining(RegExp(r'%|progress|score', caseSensitive: false)),
       findsNothing,
@@ -156,7 +164,8 @@ void main() {
   ) async {
     await open(tester);
     expect(find.text('How did it feel for Maya?'), findsOneWidget);
-    expect(find.text('Did Maya enjoy it?'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('How into it was she?'), 100);
+    expect(find.text('How into it was she?'), findsOneWidget);
 
     await tester.scrollUntilVisible(find.text('Just right'), 100);
     await tester.ensureVisible(find.text('Just right'));
@@ -177,7 +186,9 @@ void main() {
     expect(chosen(tester, 'Just right'), isFalse);
     expect(chosen(tester, 'Loved it'), isTrue);
     await tester.scrollUntilVisible(
-      find.text('Optional. Answers save as you tap.'),
+      find.text(
+        'Optional. Answers save as you tap and help shape what comes next.',
+      ),
       100,
     );
   });

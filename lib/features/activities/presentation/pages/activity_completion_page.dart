@@ -83,7 +83,18 @@ class _ActivityCompletionPageState
     final duration = widget.duration;
     final scheme = ref.watch(activeColorSchemeProvider);
     final activity = ref.watch(activityByIdProvider(activityId)).valueOrNull;
-    final childName = ref.watch(childNotifierProvider)?.name;
+    final child = ref.watch(childNotifierProvider);
+    final childName = child?.name;
+    final weekCount = child == null
+        ? null
+        : ref
+              .watch(
+                completedThisWeekProvider((
+                  childId: child.id,
+                  activityId: activityId,
+                )),
+              )
+              .valueOrNull;
     final top = MediaQuery.paddingOf(context).top;
     final bottom = MediaQuery.paddingOf(context).bottom;
     final body = scheme.isDark
@@ -208,6 +219,7 @@ class _ActivityCompletionPageState
               header: true,
               child: Text(
                 activity == null ? 'Activity done' : '${activity.title}, done',
+                textAlign: TextAlign.center,
                 style: AppTypography.typeTitle.copyWith(
                   color: scheme.textPrimary,
                 ),
@@ -218,6 +230,7 @@ class _ActivityCompletionPageState
               childName == null
                   ? 'Nice work today.'
                   : 'Nice work with $childName today.',
+              textAlign: TextAlign.center,
               style: AppTypography.typeBodyLarge.copyWith(color: body),
             ),
             if (activity != null) ...[
@@ -265,25 +278,38 @@ class _ActivityCompletionPageState
                         color: body,
                       ),
                     ),
-                    if (duration != null) ...[
-                      const SizedBox(height: 14),
-                      Row(
+                    const SizedBox(height: 14),
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: scheme.isDark
+                          ? scheme.border
+                          : const Color(0xFFE6EFEC),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        spacing: 12,
+                        runSpacing: 8,
                         children: [
-                          Icon(
-                            Icons.schedule_rounded,
-                            size: 15,
-                            color: scheme.textSecondary,
+                          if (duration != null)
+                            _Meta(Icons.schedule_rounded, _minutes(duration)),
+                          _Meta(
+                            Icons.check_rounded,
+                            '${activity.steps.length} of '
+                            '${activity.steps.length} '
+                            '${activity.steps.length == 1 ? 'step' : 'steps'}',
                           ),
-                          const SizedBox(width: 6),
-                          Text(
-                            _minutes(duration),
-                            style: AppTypography.typeCaption.copyWith(
-                              color: scheme.textSecondary,
+                          if (weekCount != null)
+                            _Meta(
+                              Icons.calendar_today_outlined,
+                              '$weekCount this week',
                             ),
-                          ),
                         ],
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),
@@ -304,9 +330,11 @@ class _ActivityCompletionPageState
               ),
               const SizedBox(height: 28),
               _Question(
-                title: childName == null
-                    ? 'Did they enjoy it?'
-                    : 'Did $childName enjoy it?',
+                title: switch (child?.gender) {
+                  'girl' => 'How into it was she?',
+                  'boy' => 'How into it was he?',
+                  _ => 'How into it were they?',
+                },
                 options: const {
                   'low': 'Not really',
                   'moderate': 'A bit',
@@ -317,7 +345,7 @@ class _ActivityCompletionPageState
               ),
               const SizedBox(height: 12),
               Text(
-                'Optional. Answers save as you tap.',
+                'Optional. Answers save as you tap and help shape what comes next.',
                 style: AppTypography.typeCaption.copyWith(
                   color: scheme.textSecondary,
                 ),
@@ -379,23 +407,27 @@ class _Question extends ConsumerWidget {
                       shadows: AppShadows.raisedLg,
                       child: Center(child: text),
                     )
-                  : Material(
-                      color: scheme.surface.withValues(
-                        alpha: scheme.isDark ? 1 : 0.88,
-                      ),
-                      shape: RoundedRectangleBorder(
+                  : DecoratedBox(
+                      decoration: BoxDecoration(
                         borderRadius: radius,
-                        side: BorderSide(
-                          color: scheme.isDark
-                              ? scheme.border
-                              : const Color(0xFFD6E5E2),
+                        boxShadow: AppShadows.elevation1(scheme.isDark),
+                      ),
+                      child: Material(
+                        color: scheme.isDark ? scheme.surface : Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: radius,
+                          side: BorderSide(
+                            color: scheme.isDark
+                                ? scheme.border
+                                : const Color(0xFFE1EEEA),
+                          ),
                         ),
-                      ),
-                      shadowColor: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: radius,
-                        onTap: () => onChosen(value),
-                        child: Center(child: text),
+                        shadowColor: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: radius,
+                          onTap: () => onChosen(value),
+                          child: Center(child: text),
+                        ),
                       ),
                     ),
             ),
@@ -420,6 +452,32 @@ class _Question extends ConsumerWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: pills,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One item in the card footer: a small icon and a caption.
+class _Meta extends ConsumerWidget {
+  final IconData icon;
+  final String label;
+
+  const _Meta(this.icon, this.label);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: scheme.textSecondary),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: AppTypography.typeCaption.copyWith(
+            color: scheme.textSecondary,
           ),
         ),
       ],

@@ -227,6 +227,9 @@ abstract class ActivityRepository {
   /// Records Finish once; asking again returns the same completion.
   Future<ActivityCompletion> completeSession(String sessionId);
 
+  /// How many times [activityId] was finished for [childId] since Monday.
+  Future<int> completedThisWeek(String childId, String activityId);
+
   /// Saves one or both answers for a finished session; an answer left null
   /// keeps what was saved before.
   Future<ActivityFeedback> saveFeedback(
@@ -342,6 +345,20 @@ class SupabaseActivityRepository implements ActivityRepository {
   }
 
   @override
+  Future<int> completedThisWeek(String childId, String activityId) async {
+    final now = DateTime.now();
+    final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
+    final rows = await SupabaseService.client
+        .from('activity_sessions')
+        .select('id')
+        .eq('child_id', childId)
+        .eq('activity_id', activityId)
+        .eq('status', 'completed')
+        .gte('completed_at', monday.toUtc().toIso8601String());
+    return rows.length;
+  }
+
+  @override
   Future<ActivityFeedback> saveFeedback(
     String sessionId, {
     String? difficulty,
@@ -369,6 +386,14 @@ final activityRepositoryProvider = Provider<ActivityRepository>(
 final publishedActivitiesProvider = FutureProvider<List<Activity>>(
   (ref) => ref.watch(activityRepositoryProvider).published(),
 );
+
+/// Times an activity was finished this week, for the done screen.
+final completedThisWeekProvider = FutureProvider.autoDispose
+    .family<int, ({String childId, String activityId})>(
+      (ref, key) => ref
+          .watch(activityRepositoryProvider)
+          .completedThisWeek(key.childId, key.activityId),
+    );
 
 /// One activity for the detail screen; null shows the unavailable state.
 final activityByIdProvider = FutureProvider.autoDispose
