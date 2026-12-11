@@ -245,28 +245,34 @@ class _Panel extends ConsumerWidget {
               const SizedBox(width: 44),
             ],
           ),
-          Center(
-            child: ExcludeSemantics(
-              child: Container(
-                width: 200,
-                height: 200,
-                margin: const EdgeInsets.only(top: AppSpacing.space1),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    stops: const [0, 0.68],
-                    colors: [
-                      Colors.white.withValues(
-                        alpha: scheme.isDark ? 0.08 : 0.85,
-                      ),
-                      Colors.white.withValues(alpha: 0),
-                    ],
+          // The halo runs 7pt under the chips, as drawn; its edge is
+          // transparent so the overlap doesn't show.
+          SizedBox(
+            height: 193,
+            child: OverflowBox(
+              alignment: Alignment.topCenter,
+              maxHeight: 200,
+              child: ExcludeSemantics(
+                child: Container(
+                  width: 200,
+                  height: 200,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      stops: const [0, 0.68],
+                      colors: [
+                        Colors.white.withValues(
+                          alpha: scheme.isDark ? 0.08 : 0.85,
+                        ),
+                        Colors.white.withValues(alpha: 0),
+                      ],
+                    ),
                   ),
-                ),
-                child: Icon(
-                  domainIcon(activity.domainCode),
-                  size: 88,
-                  color: color,
+                  child: Icon(
+                    domainIcon(activity.domainCode),
+                    size: 88,
+                    color: color,
+                  ),
                 ),
               ),
             ),
