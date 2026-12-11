@@ -1,15 +1,13 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
-import '../../theme/app_shadows.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
 import '../cards/raised_surface.dart';
+import '../cards/soft_glass.dart';
 
 class AppBottomNavItem {
   final IconData icon;
@@ -93,45 +91,29 @@ class AppBottomNav extends ConsumerWidget {
       minimum: const EdgeInsets.only(bottom: AppSpacing.space2),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space4),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: _barRadius,
-            boxShadow: AppShadows.elevation1(scheme.isDark),
-          ),
-          // Frosted glass over the content scrolling underneath (deck).
-          child: ClipRRect(
-            borderRadius: _barRadius,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: scheme.surface.withValues(alpha: 0.82),
-                  borderRadius: _barRadius,
-                  border: Border.all(color: scheme.border),
-                ),
-                // 66pt at the default text size; grows instead of clipping when
-                // large accessibility text makes the items taller.
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 66),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      for (var i = 0; i < items.length; i++)
-                        // Loose Flexible keeps the natural spaceEvenly layout at the
-                        // default size but caps each item at an equal share of the
-                        // width, so all four tabs stay on screen at large text.
-                        Flexible(
-                          child: _NavItem(
-                            item: items[i],
-                            selected: i == currentIndex,
-                            scheme: scheme,
-                            onTap: () => onTap(i),
-                          ),
-                        ),
-                    ],
+        child: SoftGlass(
+          borderRadius: _barRadius,
+          opacity: 0.75,
+          // 66pt at the default text size; grows instead of clipping when
+          // large accessibility text makes the items taller.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 66),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  // Loose Flexible keeps the natural spaceEvenly layout at the
+                  // default size but caps each item at an equal share of the
+                  // width, so all four tabs stay on screen at large text.
+                  Flexible(
+                    child: _NavItem(
+                      item: items[i],
+                      selected: i == currentIndex,
+                      scheme: scheme,
+                      onTap: () => onTap(i),
+                    ),
                   ),
-                ),
-              ),
+              ],
             ),
           ),
         ),

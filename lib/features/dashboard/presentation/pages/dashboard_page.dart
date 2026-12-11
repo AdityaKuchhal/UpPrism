@@ -14,6 +14,7 @@ import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/feedback/app_skeleton.dart';
 import '../../../assessment/domain/results_sections.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../../core/widgets/cards/soft_glass.dart';
 import '../../../auth/presentation/widgets/auth_layout.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../data/dashboard_repository.dart';
@@ -308,18 +309,18 @@ class _FocusAreas extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    return Container(
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: scheme.border),
-      ),
+    return SoftGlass(
+      borderRadius: BorderRadius.circular(AppRadius.xl),
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (var i = 0; i < focus.length; i++) ...[
-              if (i > 0) VerticalDivider(width: 1, color: scheme.border),
+              if (i > 0)
+                VerticalDivider(
+                  width: 1,
+                  color: scheme.border.withValues(alpha: 0.5),
+                ),
               Expanded(child: _FocusTile(focus: focus[i])),
             ],
           ],
@@ -461,9 +462,16 @@ class _WeekStrip extends ConsumerWidget {
                     decoration: BoxDecoration(
                       color: isToday ? scheme.surface : null,
                       borderRadius: BorderRadius.circular(AppRadius.pill),
-                      border: Border.all(
-                        color: isToday ? scheme.borderStrong : scheme.border,
-                      ),
+                      border: isToday ? null : Border.all(color: scheme.border),
+                      boxShadow: isToday && !scheme.isDark
+                          ? [
+                              BoxShadow(
+                                color: scheme.primary.withValues(alpha: 0.12),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ]
+                          : null,
                     ),
                     child: Column(
                       children: [
@@ -629,24 +637,20 @@ class _ActivityCard extends ConsumerWidget {
     final text = done ? scheme.onPrimary : scheme.textPrimary;
     final sub = done ? scheme.onPrimary : scheme.textSecondary;
     final domain = ResultsSections.nameOf(activity.domainCode);
-    return Semantics(
+    final card = Semantics(
       button: true,
       label:
           '$domain: ${activity.title}, '
           '${done ? 'done' : '${activity.durationMinutes} minutes'}',
       excludeSemantics: true,
       child: Material(
-        color: done ? scheme.primary : scheme.surface,
+        color: done ? scheme.primary : Colors.transparent,
         borderRadius: BorderRadius.circular(AppRadius.xl),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.xl),
           onTap: () => context.push(AppRoutes.activity(activity.activityId)),
           child: Container(
             padding: const EdgeInsets.all(AppSpacing.space4),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.xl),
-              border: done ? null : Border.all(color: scheme.border),
-            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -701,6 +705,12 @@ class _ActivityCard extends ConsumerWidget {
         ),
       ),
     );
+    if (done) return card;
+    return SoftGlass(
+      borderRadius: BorderRadius.circular(AppRadius.xl),
+      opacity: 0.95,
+      child: card,
+    );
   }
 }
 
@@ -720,12 +730,8 @@ class _RecentList extends ConsumerWidget {
       return DateFormat('EEEE, d MMMM').format(d);
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: scheme.border),
-      ),
+    return SoftGlass(
+      borderRadius: BorderRadius.circular(AppRadius.xl),
       child: Column(
         children: [
           for (var i = 0; i < recent.length; i++) ...[
@@ -766,13 +772,9 @@ class _NoPlan extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    return Container(
+    return SoftGlass(
       padding: const EdgeInsets.all(AppSpacing.space5),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: scheme.border),
-      ),
+      borderRadius: BorderRadius.circular(AppRadius.xl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
