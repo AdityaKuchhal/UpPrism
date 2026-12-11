@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../theme/app_colors.dart';
+import '../../theme/app_shadows.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
@@ -37,7 +38,7 @@ class NavBarsIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      CustomPaint(size: const Size.square(24), painter: _BarsPainter(color));
+      CustomPaint(size: const Size.square(22), painter: _BarsPainter(color));
 }
 
 class _BarsPainter extends CustomPainter {
@@ -48,7 +49,7 @@ class _BarsPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = color
-      ..strokeWidth = 1.8
+      ..strokeWidth = 1.75
       ..strokeCap = StrokeCap.round;
     final bottom = size.height * 0.85;
     for (final (x, top) in [(0.2, 0.55), (0.5, 0.18), (0.8, 0.42)]) {
@@ -86,44 +87,44 @@ class AppBottomNav extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
 
-    // Floating frosted bar over the content; the shell sets extendBody so
-    // pages scroll underneath. Four equal slots; the selected one is filled
-    // edge to edge by the pill, with the same 8pt gap all round.
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.only(bottom: AppSpacing.space2),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space3),
-        child: SoftGlass(
-          borderRadius: _barRadius,
-          opacity: 0.92,
-          padding: const EdgeInsets.all(AppSpacing.space2),
-          child: Row(
-            children: [
-              for (var i = 0; i < items.length; i++)
-                Expanded(
-                  child: _NavItem(
-                    item: items[i],
-                    selected: i == currentIndex,
-                    scheme: scheme,
-                    onTap: () => onTap(i),
-                  ),
+    // Floating glass bar over the content (the shell sets extendBody):
+    // 12 from the sides, 14 above the safe area, 8 padding round four
+    // equal slots. Pages pad their scroll content by 112 to clear it.
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        12,
+        0,
+        12,
+        MediaQuery.paddingOf(context).bottom + 14,
+      ),
+      child: SoftGlass(
+        borderRadius: _barRadius,
+        opacity: 0.88,
+        blur: 16,
+        borderColor: const Color(0xE6E1EEEA),
+        shadows: AppShadows.elevFloat,
+        // 8 inside the 1px border, as drawn (366 × 74).
+        padding: const EdgeInsets.all(9),
+        child: Row(
+          children: [
+            for (var i = 0; i < items.length; i++)
+              Expanded(
+                child: _NavItem(
+                  item: items[i],
+                  selected: i == currentIndex,
+                  scheme: scheme,
+                  onTap: () => onTap(i),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );
   }
 }
 
-const _barRadius = BorderRadius.all(Radius.circular(22));
-const _pillRadius = BorderRadius.all(Radius.circular(16));
-
-// Muted teal for the selected tab in light mode: lighter and greyer than
-// the primary button gradient so the bar stays calm.
-const _pillTop = Color(0xFF468277);
-const _pillBottom = Color(0xFF386D64);
+const _barRadius = BorderRadius.all(Radius.circular(28));
+const _pillRadius = BorderRadius.all(Radius.circular(22));
 
 class _NavItem extends StatelessWidget {
   final AppBottomNavItem item;
@@ -144,7 +145,7 @@ class _NavItem extends StatelessWidget {
     final content = Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.space1,
-        vertical: AppSpacing.space2,
+        vertical: 6,
       ),
       child: _NavItemContent(
         item: item,
@@ -155,37 +156,17 @@ class _NavItem extends StatelessWidget {
     );
 
     Widget body = ConstrainedBox(
-      // 58pt slot (74pt bar) at the default size; grows with large text.
-      constraints: const BoxConstraints(minHeight: 58),
+      // 56pt slot (74pt bar) at the default size; grows with large text.
+      constraints: const BoxConstraints(minHeight: 56),
       child: Center(heightFactor: 1, child: content),
     );
     if (selected) {
-      body = scheme.isDark
-          ? RaisedSurface(
-              key: AppBottomNav.pillKey,
-              glow: false,
-              borderRadius: _pillRadius,
-              child: body,
-            )
-          : DecoratedBox(
-              key: AppBottomNav.pillKey,
-              decoration: BoxDecoration(
-                borderRadius: _pillRadius,
-                gradient: const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [_pillTop, _pillBottom],
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: _pillBottom.withValues(alpha: 0.25),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: body,
-            );
+      body = RaisedSurface(
+        key: AppBottomNav.pillKey,
+        borderRadius: _pillRadius,
+        shadows: AppShadows.raisedSm,
+        child: body,
+      );
     }
 
     return Semantics(
@@ -202,6 +183,7 @@ class _NavItem extends StatelessWidget {
 }
 
 const _maxLabelScale = 1.3;
+const _monogramFill = Color(0xFFD3ECE4);
 
 class _NavItemContent extends StatelessWidget {
   final AppBottomNavItem item;
@@ -224,27 +206,35 @@ class _NavItemContent extends StatelessWidget {
       children: [
         if (item.badge != null)
           Container(
-            width: 28,
-            height: 28,
+            width: 26,
+            height: 26,
             alignment: Alignment.center,
-            // Mint circle with a teal initial (deck), on or off.
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: selected ? scheme.onPrimary : scheme.primaryTint,
+              color: scheme.isDark ? scheme.primaryTint : _monogramFill,
             ),
             child: Text(
               item.badge!,
               textScaler: TextScaler.noScaling,
-              style: AppTypography.typeCaption.copyWith(
-                color: scheme.primary,
-                fontWeight: FontWeight.w700,
+              style: AppTypography.typeMonogram.copyWith(
+                color: scheme.isDark ? scheme.primary : scheme.primaryStrong,
               ),
             ),
           )
-        else if (item.iconBuilder != null)
-          item.iconBuilder!(color)
         else
-          Icon(selected ? item.activeIcon : item.icon, color: color, size: 24),
+          // 26pt slot so icons share the monogram's centre line.
+          SizedBox(
+            height: 26,
+            child: Center(
+              child: item.iconBuilder != null
+                  ? item.iconBuilder!(color)
+                  : Icon(
+                      selected ? item.activeIcon : item.icon,
+                      color: color,
+                      size: 22,
+                    ),
+            ),
+          ),
         const SizedBox(height: 2),
         // Tab labels scale with system text up to 1.3x, then shrink to fit
         // their tab if still too wide — keeps all four tabs on one row.
@@ -256,7 +246,12 @@ class _NavItemContent extends StatelessWidget {
             softWrap: false,
             textScaler: MediaQuery.textScalerOf(context)
                 .clamp(maxScaleFactor: _maxLabelScale),
-            style: AppTypography.typeMicro.copyWith(color: color),
+            style: selected
+                ? AppTypography.typeMicroStrong.copyWith(color: color)
+                : AppTypography.typeCaption.copyWith(
+                    fontSize: 12.5,
+                    color: color,
+                  ),
           ),
         ),
       ],

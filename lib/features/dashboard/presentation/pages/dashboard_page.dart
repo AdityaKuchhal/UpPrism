@@ -7,6 +7,7 @@ import '../../../../core/router/app_routes.dart';
 import '../../../../core/services/navigation_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
+import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
@@ -14,6 +15,7 @@ import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/feedback/app_skeleton.dart';
 import '../../../assessment/domain/results_sections.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../../core/widgets/cards/raised_surface.dart';
 import '../../../../core/widgets/cards/soft_glass.dart';
 import '../../../auth/presentation/widgets/auth_layout.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
@@ -134,21 +136,29 @@ class _Home extends ConsumerWidget {
       onRefresh: onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.only(bottom: bottomInset + AppSpacing.space5),
+        // Clears the floating tab bar.
+        padding: EdgeInsets.only(bottom: bottomInset + 112),
         children: [
-          // Deck: one tinted panel from the top through Today's pick.
+          // Soft top panel from the top through Today's pick.
           Container(
             padding: EdgeInsets.fromLTRB(
               AppSpacing.space5,
-              MediaQuery.paddingOf(context).top + AppSpacing.space4,
+              MediaQuery.paddingOf(context).top,
               AppSpacing.space5,
-              AppSpacing.space5,
+              22,
             ),
             decoration: BoxDecoration(
-              color: scheme.primaryTint,
-              borderRadius: const BorderRadius.vertical(
-                bottom: Radius.circular(AppRadius.xl),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: scheme.isDark
+                    ? const [Color(0xFF162829), Color(0xFF1B3031)]
+                    : const [Color(0xFFE5F4F0), Color(0xFFD9EFE8)],
               ),
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(34),
+              ),
+              boxShadow: scheme.isDark ? null : AppShadows.elev3,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -173,19 +183,37 @@ class _Home extends ConsumerWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: AppSpacing.space5),
+                const SizedBox(height: AppSpacing.space6),
                 const _SectionTitle(title: 'Focus areas', action: 'Change'),
-                const SizedBox(height: AppSpacing.space2),
-                _FocusAreas(focus: home.focusAreas),
-                const SizedBox(height: AppSpacing.space4),
-                _WeekStrip(week: home.week, today: today),
-                const SizedBox(height: AppSpacing.space5),
-                Divider(height: 1, color: scheme.border),
-                const SizedBox(height: AppSpacing.space5),
-                if (pick == null)
-                  _NoPlan(onRetry: onRefresh, busy: refreshing)
-                else
-                  _TodaysPick(activity: pick),
+                const SizedBox(height: AppSpacing.space3),
+                // Fixed-width columns: cap text growth so words don't
+                // break mid-way at the largest sizes.
+                MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.3,
+                  child: _FocusAreas(focus: home.focusAreas),
+                ),
+                const SizedBox(height: 18),
+                MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.3,
+                  child: _WeekStrip(week: home.week, today: today),
+                ),
+                const SizedBox(height: 22),
+                // Today's pick block: a faint teal rule above, no card.
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border(
+                      top: BorderSide(
+                        color: scheme.primary.withValues(alpha: 0.14),
+                      ),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 18),
+                    child: pick == null
+                        ? _NoPlan(onRetry: onRefresh, busy: refreshing)
+                        : _TodaysPick(activity: pick),
+                  ),
+                ),
               ],
             ),
           ),
@@ -195,12 +223,12 @@ class _Home extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (others.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.space5),
+                  const SizedBox(height: AppSpacing.space6),
                   _SectionTitle(
                     title: 'Also for today',
                     trailing: '${home.doneToday} of ${home.today.length} done',
                   ),
-                  const SizedBox(height: AppSpacing.space3),
+                  const SizedBox(height: 9),
                   _ActivityGrid(activities: others),
                 ],
                 if (earlier.isNotEmpty) ...[
@@ -279,10 +307,7 @@ class _SectionTitle extends ConsumerWidget {
           ),
         if (trailing != null)
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.space3,
-              vertical: AppSpacing.space1,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
             decoration: BoxDecoration(
               color: scheme.surface,
               borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -366,9 +391,8 @@ class _FocusTile extends ConsumerWidget {
             Text(
               name,
               textAlign: TextAlign.center,
-              style: AppTypography.typeLabel.copyWith(
+              style: AppTypography.typeCardLabel.copyWith(
                 color: scheme.textPrimary,
-                fontWeight: FontWeight.w600,
               ),
             ),
             if (level != null) ...[
@@ -420,10 +444,7 @@ class _LevelDots extends ConsumerWidget {
         ),
         Text(
           level,
-          style: AppTypography.typeCaption.copyWith(
-            color: scheme.primary,
-            fontWeight: FontWeight.w600,
-          ),
+          style: AppTypography.typeMicro.copyWith(color: scheme.primary),
         ),
       ],
     );
@@ -455,22 +476,22 @@ class _WeekStrip extends ConsumerWidget {
                       '${done > 0 ? ', $done done' : ''}',
                   excludeSemantics: true,
                   child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    constraints: const BoxConstraints(minHeight: 70),
                     padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
                       vertical: AppSpacing.space2,
                     ),
                     decoration: BoxDecoration(
                       color: isToday ? scheme.surface : null,
                       borderRadius: BorderRadius.circular(AppRadius.pill),
-                      border: isToday ? null : Border.all(color: scheme.border),
+                      border: Border.all(
+                        color: isToday
+                            ? scheme.surface
+                            : scheme.primary.withValues(alpha: 0.16),
+                      ),
                       boxShadow: isToday && !scheme.isDark
-                          ? [
-                              BoxShadow(
-                                color: scheme.primary.withValues(alpha: 0.12),
-                                blurRadius: 16,
-                                offset: const Offset(0, 6),
-                              ),
-                            ]
+                          ? AppShadows.elev2
                           : null,
                     ),
                     child: Column(
@@ -481,13 +502,14 @@ class _WeekStrip extends ConsumerWidget {
                             color: isToday ? scheme.primary : text,
                           ),
                         ),
+                        const SizedBox(height: 3),
                         Text(
                           '${day.day}',
-                          style: AppTypography.typeSection.copyWith(
+                          style: AppTypography.typeNumeral.copyWith(
                             color: text,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 3),
                         Container(
                           width: 5,
                           height: 5,
@@ -559,18 +581,10 @@ class _TodaysPick extends ConsumerWidget {
                   ],
                 )
               else
-                Align(
-                  alignment: Alignment.centerLeft,
-                  // AppButton fills loose width; size it to its label here.
-                  child: IntrinsicWidth(
-                    child: AppButton.primary(
-                      label: 'Start · ${activity.durationMinutes} min',
-                      icon: Icons.play_arrow_rounded,
-                      expand: false,
-                      onPressed: () =>
-                          context.push(AppRoutes.activity(activity.activityId)),
-                    ),
-                  ),
+                _StartPill(
+                  label: 'Start · ${activity.durationMinutes} min',
+                  onTap: () =>
+                      context.push(AppRoutes.activity(activity.activityId)),
                 ),
             ],
           ),
@@ -595,6 +609,71 @@ class _TodaysPick extends ConsumerWidget {
     );
   }
 }
+
+/// Today's pick Start: a 40pt raised pill sized to its label.
+class _StartPill extends ConsumerWidget {
+  final String label;
+  final VoidCallback onTap;
+
+  const _StartPill({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final on = ref.watch(activeColorSchemeProvider).onPrimary;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: RaisedSurface(
+          shadows: AppShadows.raisedMd,
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: AppRadius.pillRadius,
+            child: InkWell(
+              borderRadius: AppRadius.pillRadius,
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 40),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 6, 16, 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.play_arrow_rounded, size: 20, color: on),
+                      const SizedBox(width: AppSpacing.space2),
+                      Flexible(
+                        child: Text(
+                          label,
+                          style: AppTypography.typeLabel.copyWith(
+                            color: on,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opaque white card with a soft ink shadow (elev-1), for content on the
+/// plain background below the panel.
+BoxDecoration _whiteCard(AppColorScheme scheme) => BoxDecoration(
+  color: scheme.surface,
+  borderRadius: BorderRadius.circular(AppRadius.xl),
+  border: Border.all(
+    color: scheme.isDark ? scheme.border : const Color(0xFFE1EEEA),
+  ),
+  boxShadow: scheme.isDark ? null : AppShadows.elev1,
+);
 
 class _ActivityGrid extends StatelessWidget {
   final List<DashboardActivity> activities;
@@ -644,13 +723,13 @@ class _ActivityCard extends ConsumerWidget {
           '${done ? 'done' : '${activity.durationMinutes} minutes'}',
       excludeSemantics: true,
       child: Material(
-        color: done ? scheme.primary : Colors.transparent,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(AppRadius.xl),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.xl),
           onTap: () => context.push(AppRoutes.activity(activity.activityId)),
           child: Container(
-            padding: const EdgeInsets.all(AppSpacing.space4),
+            padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -705,12 +784,15 @@ class _ActivityCard extends ConsumerWidget {
         ),
       ),
     );
-    if (done) return card;
-    return SoftGlass(
-      borderRadius: BorderRadius.circular(AppRadius.xl),
-      opacity: 0.95,
-      child: card,
-    );
+    if (done) {
+      return RaisedSurface(
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        shadows: AppShadows.raisedLg,
+        borderColor: Colors.white.withValues(alpha: 0.08),
+        child: card,
+      );
+    }
+    return DecoratedBox(decoration: _whiteCard(scheme), child: card);
   }
 }
 
@@ -730,8 +812,8 @@ class _RecentList extends ConsumerWidget {
       return DateFormat('EEEE, d MMMM').format(d);
     }
 
-    return SoftGlass(
-      borderRadius: BorderRadius.circular(AppRadius.xl),
+    return DecoratedBox(
+      decoration: _whiteCard(scheme),
       child: Column(
         children: [
           for (var i = 0; i < recent.length; i++) ...[
@@ -772,9 +854,9 @@ class _NoPlan extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    return SoftGlass(
+    return Container(
       padding: const EdgeInsets.all(AppSpacing.space5),
-      borderRadius: BorderRadius.circular(AppRadius.xl),
+      decoration: _whiteCard(scheme),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -135,6 +135,39 @@ class AppTypography {
     height: 16 / 12.5,
   );
 
+  /// type.microStrong — Inter 700, 12.5/16. Active tab label.
+  static const typeMicroStrong = TextStyle(
+    fontFamily: inter,
+    fontSize: 12.5,
+    fontWeight: FontWeight.w700,
+    height: 16 / 12.5,
+  );
+
+  /// type.cardLabel — Manrope 700, 13.5/18, -0.01em. Focus card names.
+  static const typeCardLabel = TextStyle(
+    fontFamily: manrope,
+    fontSize: 13.5,
+    fontWeight: FontWeight.w700,
+    height: 18 / 13.5,
+    letterSpacing: -0.01 * 13.5,
+  );
+
+  /// type.numeral — Manrope 800, 18/24. Week strip dates.
+  static const typeNumeral = TextStyle(
+    fontFamily: manrope,
+    fontSize: 18,
+    fontWeight: FontWeight.w800,
+    height: 24 / 18,
+  );
+
+  /// type.monogram — Manrope 800, 13/16. Child initial in the tab bar.
+  static const typeMonogram = TextStyle(
+    fontFamily: manrope,
+    fontSize: 13,
+    fontWeight: FontWeight.w800,
+    height: 16 / 13,
+  );
+
   /// type.overline — Inter 600, 12/16, 0.14em. Only the questionnaire
   /// header. Never a section label.
   static const typeOverline = TextStyle(
