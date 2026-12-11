@@ -196,11 +196,7 @@ void main() {
   ) async {
     await open(tester);
     expect(repo.reads, 1);
-    await tester.fling(
-      find.text('Focus areas'),
-      const Offset(0, 400),
-      1000,
-    );
+    await tester.fling(find.text('Focus areas'), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
     expect(repo.reads, 2);
     expect(plan.made, 0);
@@ -223,11 +219,7 @@ void main() {
   ) async {
     await open(tester);
     repo.fails = true;
-    await tester.fling(
-      find.text('Focus areas'),
-      const Offset(0, 400),
-      1000,
-    );
+    await tester.fling(find.text('Focus areas'), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
     expect(find.text("Couldn't refresh"), findsOneWidget);
     expect(find.text('Story time together'), findsOneWidget);
@@ -247,5 +239,11 @@ void main() {
     await open(tester, textScale: 1.6);
     expect(tester.takeException(), isNull);
     expect(find.text('Story time together'), findsOneWidget);
+    // Cards stack one per row so titles don't break mid-word.
+    await tester.scrollUntilVisible(find.text('Animal names'), 200);
+    final pair = tester.getTopLeft(find.text('Find the pair'));
+    final animals = tester.getTopLeft(find.text('Animal names'));
+    expect(animals.dx, pair.dx);
+    expect(animals.dy, greaterThan(pair.dy));
   });
 }
