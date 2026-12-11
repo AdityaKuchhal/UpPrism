@@ -8,7 +8,7 @@ import '../../../assessment/data/assessment_repository.dart';
 import '../../../assessment/data/questionnaire_draft_store.dart';
 import '../../../assessment/presentation/providers/priority_selection_provider.dart';
 import '../../../assessment/presentation/providers/questionnaire_provider.dart';
-import '../../../dashboard/presentation/providers/dashboard_provider.dart';
+import '../../../dashboard/data/dashboard_repository.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import 'auth_provider.dart';
 
@@ -25,7 +25,7 @@ void clearUserScope(Ref ref) {
   ref.invalidate(childNotifierProvider);
   ref.invalidate(parentNotifierProvider);
   ref.invalidate(onboardingNotifierProvider);
-  ref.invalidate(dashboardNotifierProvider);
+  ref.invalidate(dashboardHomeProvider);
   ref.invalidate(questionnaireNotifierProvider);
   ref.invalidate(questionsProvider);
   ref.invalidate(prioritySelectionNotifierProvider);

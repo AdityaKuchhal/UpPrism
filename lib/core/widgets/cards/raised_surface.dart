@@ -22,12 +22,21 @@ class RaisedSurface extends ConsumerWidget {
   /// surface sits inside another raised element or a tight row.
   final bool glow;
 
+  /// Light-theme outer shadow in place of the default glow, e.g.
+  /// [AppShadows.raisedLg]. Ignored in dark themes and when [glow] is off.
+  final List<BoxShadow>? shadows;
+
+  /// Optional 1px edge, e.g. white 8% on cards beside white cards.
+  final Color? borderColor;
+
   const RaisedSurface({
     super.key,
     required this.child,
     this.borderRadius = AppRadius.pillRadius,
     this.padding,
     this.glow = true,
+    this.shadows,
+    this.borderColor,
   });
 
   @override
@@ -39,14 +48,19 @@ class RaisedSurface extends ConsumerWidget {
       decoration: BoxDecoration(
         gradient: AppShadows.raisedGradient(scheme),
         borderRadius: borderRadius,
-        boxShadow: glow ? AppShadows.raisedGlow(scheme) : const [],
+        border: borderColor == null ? null : Border.all(color: borderColor!),
+        boxShadow: !glow || scheme.isDark
+            ? const []
+            : shadows ?? AppShadows.raisedGlow(scheme),
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
           gradient: AppShadows.raisedSheen(scheme),
           borderRadius: borderRadius,
         ),
-        child: padding == null ? child : Padding(padding: padding!, child: child),
+        child: padding == null
+            ? child
+            : Padding(padding: padding!, child: child),
       ),
     );
   }

@@ -7,23 +7,71 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
 import '../cards/raised_surface.dart';
+import '../cards/soft_glass.dart';
 
 class AppBottomNavItem {
   final IconData icon;
   final IconData activeIcon;
   final String label;
 
+  /// Shown in a small circle in place of the icon, e.g. the child's
+  /// initial on Profile (deck). Null shows [icon].
+  final String? badge;
+
+  /// Draws the icon in [Color] in place of [icon], for glyphs no icon font
+  /// has (e.g. the deck's thin Progress bars).
+  final Widget Function(Color color)? iconBuilder;
+
   const AppBottomNavItem({
     required this.icon,
     required this.activeIcon,
     required this.label,
+    this.badge,
+    this.iconBuilder,
   });
 }
 
+/// Three thin rounded bars (short, tall, medium): the deck's Progress icon.
+class NavBarsIcon extends StatelessWidget {
+  final Color color;
+  const NavBarsIcon({super.key, required this.color});
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: const Size.square(22), painter: _BarsPainter(color));
+}
+
+class _BarsPainter extends CustomPainter {
+  final Color color;
+  _BarsPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.75
+      ..strokeCap = StrokeCap.round;
+    final bottom = size.height * 0.85;
+    for (final (x, top) in [(0.2, 0.55), (0.5, 0.18), (0.8, 0.42)]) {
+      canvas.drawLine(
+        Offset(size.width * x, bottom),
+        Offset(size.width * x, size.height * top),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BarsPainter old) => old.color != color;
+}
+
 /// The single persistent bottom nav bar for the authenticated+onboarded
-/// group (Home/Search/Progress/Profile) — rendered once by AppShell, not
+/// group (Home/Activities/Progress/Profile) — rendered once by AppShell, not
 /// duplicated per screen. See lib/core/router/app_shell.dart.
 class AppBottomNav extends ConsumerWidget {
+  /// On the selected tab's pill, for tests.
+  static const pillKey = ValueKey('app-bottom-nav-pill');
+
   final int currentIndex;
   final ValueChanged<int> onTap;
   final List<AppBottomNavItem> items;
@@ -39,40 +87,72 @@ class AppBottomNav extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        border: Border(top: BorderSide(color: scheme.border, width: 1)),
-        boxShadow: AppShadows.elevation1(scheme.isDark),
-      ),
-      child: SafeArea(
-        top: false,
-        // 60pt at the default text size; grows instead of clipping when
-        // large accessibility text makes the items taller.
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 60),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              for (var i = 0; i < items.length; i++)
-                // Loose Flexible keeps the natural spaceEvenly layout at the
-                // default size but caps each item at an equal share of the
-                // width, so all four tabs stay on screen at large text.
-                Flexible(
-                  child: _NavItem(
-                    item: items[i],
-                    selected: i == currentIndex,
-                    scheme: scheme,
-                    onTap: () => onTap(i),
-                  ),
+    // Floating glass bar over the content (the shell sets extendBody):
+    // 12 from the sides, 14 above the safe area, 8 padding round four
+    // equal slots. Pages pad their scroll content by 112 to clear it.
+    // A fade behind the bar so content scrolling past it, and through the
+    // gap below it, softens into the background instead of cutting off.
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0, 0.6, 1],
+                  colors: [
+                    scheme.background.withValues(alpha: 0),
+                    scheme.background.withValues(alpha: 0.85),
+                    scheme.background,
+                  ],
                 ),
-            ],
+              ),
+            ),
           ),
+        ),
+        _bar(context, scheme),
+      ],
+    );
+  }
+
+  Widget _bar(BuildContext context, AppColorScheme scheme) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        12,
+        0,
+        12,
+        MediaQuery.paddingOf(context).bottom + 14,
+      ),
+      child: SoftGlass(
+        borderRadius: _barRadius,
+        opacity: 0.88,
+        blur: 16,
+        borderColor: const Color(0xE6E1EEEA),
+        shadows: AppShadows.elevFloat,
+        // 8 inside the 1px border, as drawn (366 × 74).
+        padding: const EdgeInsets.all(9),
+        child: Row(
+          children: [
+            for (var i = 0; i < items.length; i++)
+              Expanded(
+                child: _NavItem(
+                  item: items[i],
+                  selected: i == currentIndex,
+                  scheme: scheme,
+                  onTap: () => onTap(i),
+                ),
+              ),
+          ],
         ),
       ),
     );
   }
 }
+
+const _barRadius = BorderRadius.all(Radius.circular(28));
+const _pillRadius = BorderRadius.all(Radius.circular(22));
 
 class _NavItem extends StatelessWidget {
   final AppBottomNavItem item;
@@ -90,6 +170,32 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected ? scheme.onPrimary : scheme.textSecondary;
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.space1,
+        vertical: 6,
+      ),
+      child: _NavItemContent(
+        item: item,
+        selected: selected,
+        color: color,
+        scheme: scheme,
+      ),
+    );
+
+    Widget body = ConstrainedBox(
+      // 56pt slot (74pt bar) at the default size; grows with large text.
+      constraints: const BoxConstraints(minHeight: 56),
+      child: Center(heightFactor: 1, child: content),
+    );
+    if (selected) {
+      body = RaisedSurface(
+        key: AppBottomNav.pillKey,
+        borderRadius: _pillRadius,
+        shadows: AppShadows.raisedSm,
+        child: body,
+      );
+    }
 
     return Semantics(
       button: true,
@@ -97,51 +203,27 @@ class _NavItem extends StatelessWidget {
       label: item.label,
       child: Material(
         color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            // Full bar height at the default size, as before; taller items
-            // at large text grow the bar instead.
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 60),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space2),
-              child: Center(
-                // Size to the content, not the (now unbounded) bar height or
-                // the item's full width share.
-                widthFactor: 1,
-                heightFactor: 1,
-                // Active item: raised teal pill with icon and label; inactive
-                // labels stay visible (Frontend Spec v3 §5.4).
-                child: selected
-                    ? RaisedSurface(
-                        glow: false,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.space3,
-                          vertical: AppSpacing.space1,
-                        ),
-                        child: _NavItemContent(item: item, selected: true, color: color),
-                      )
-                    : _NavItemContent(item: item, selected: false, color: color),
-              ),
-            ),
-          ),
-        ),
+        borderRadius: _pillRadius,
+        child: InkWell(borderRadius: _pillRadius, onTap: onTap, child: body),
       ),
     );
   }
 }
 
 const _maxLabelScale = 1.3;
+const _monogramFill = Color(0xFFD3ECE4);
 
 class _NavItemContent extends StatelessWidget {
   final AppBottomNavItem item;
   final bool selected;
   final Color color;
+  final AppColorScheme scheme;
 
   const _NavItemContent({
     required this.item,
     required this.selected,
     required this.color,
+    required this.scheme,
   });
 
   @override
@@ -150,7 +232,37 @@ class _NavItemContent extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(selected ? item.activeIcon : item.icon, color: color, size: 22),
+        if (item.badge != null)
+          Container(
+            width: 26,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: scheme.isDark ? scheme.primaryTint : _monogramFill,
+            ),
+            child: Text(
+              item.badge!,
+              textScaler: TextScaler.noScaling,
+              style: AppTypography.typeMonogram.copyWith(
+                color: scheme.isDark ? scheme.primary : scheme.primaryStrong,
+              ),
+            ),
+          )
+        else
+          // 26pt slot so icons share the monogram's centre line.
+          SizedBox(
+            height: 26,
+            child: Center(
+              child: item.iconBuilder != null
+                  ? item.iconBuilder!(color)
+                  : Icon(
+                      selected ? item.activeIcon : item.icon,
+                      color: color,
+                      size: 22,
+                    ),
+            ),
+          ),
         const SizedBox(height: 2),
         // Tab labels scale with system text up to 1.3x, then shrink to fit
         // their tab if still too wide — keeps all four tabs on one row.
@@ -160,8 +272,14 @@ class _NavItemContent extends StatelessWidget {
             item.label,
             maxLines: 1,
             softWrap: false,
-            textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: _maxLabelScale),
-            style: AppTypography.typeMicro.copyWith(color: color),
+            textScaler: MediaQuery.textScalerOf(context)
+                .clamp(maxScaleFactor: _maxLabelScale),
+            style: selected
+                ? AppTypography.typeMicroStrong.copyWith(color: color)
+                : AppTypography.typeCaption.copyWith(
+                    fontSize: 12.5,
+                    color: color,
+                  ),
           ),
         ),
       ],
