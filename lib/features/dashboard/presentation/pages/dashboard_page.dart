@@ -585,7 +585,11 @@ class _TodaysPick extends ConsumerWidget {
                 _StartPill(
                   label: 'Start · ${activity.durationMinutes} min',
                   onTap: () => context.push(
-                    AppRoutes.activity(activity.activityId, todaysPick: true),
+                    AppRoutes.activity(
+                      activity.activityId,
+                      todaysPick: true,
+                      recommendationId: activity.recommendationId,
+                    ),
                   ),
                 ),
             ],
@@ -749,7 +753,12 @@ class _ActivityCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(AppRadius.xl),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.xl),
-          onTap: () => context.push(AppRoutes.activity(activity.activityId)),
+          onTap: () => context.push(
+            AppRoutes.activity(
+              activity.activityId,
+              recommendationId: activity.recommendationId,
+            ),
+          ),
           child: Container(
             padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
             child: Column(

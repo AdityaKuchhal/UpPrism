@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../../core/services/supabase_service.dart';
 
@@ -123,6 +124,38 @@ class RecommendedActivity {
       );
 }
 
+/// An open activity session (FT-043).
+class ActivitySession {
+  final String id;
+  final String activityId;
+  final String? recommendationId;
+  final DateTime startedAt;
+
+  /// True when Start was tapped again and the open session came back.
+  final bool resumed;
+
+  const ActivitySession({
+    required this.id,
+    required this.activityId,
+    required this.recommendationId,
+    required this.startedAt,
+    required this.resumed,
+  });
+
+  factory ActivitySession.fromRow(Map<String, dynamic> row) => ActivitySession(
+    id: row['session_id'] as String,
+    activityId: row['activity_id'] as String,
+    recommendationId: row['recommendation_id'] as String?,
+    startedAt: DateTime.parse(row['started_at'] as String),
+    resumed: row['resumed'] as bool,
+  );
+}
+
+/// Start was refused because the activity is no longer published.
+class ActivityUnavailableException implements Exception {
+  const ActivityUnavailableException();
+}
+
 abstract class ActivityRepository {
   /// Every published activity, by area, then youngest age, then title.
   /// Drafts and retired versions never come back (RLS, FT-005).
@@ -135,6 +168,16 @@ abstract class ActivityRepository {
   /// The child's picks for [day] (today by default), in slot order. Made
   /// once per day on the server; asking again returns the same ones.
   Future<List<RecommendedActivity>> todaysPlan(String childId, {DateTime? day});
+
+  /// Opens a session for [childId] doing [activityId], linked to the pick
+  /// it came from when known. Tapping again (or a retry) returns the same
+  /// open session. Throws [ActivityUnavailableException] when the activity
+  /// isn't published any more.
+  Future<ActivitySession> startSession(
+    String childId,
+    String activityId, {
+    String? recommendationId,
+  });
 }
 
 class SupabaseActivityRepository implements ActivityRepository {
@@ -188,6 +231,32 @@ class SupabaseActivityRepository implements ActivityRepository {
       for (final r in rows as List)
         RecommendedActivity.fromRow(Map<String, dynamic>.from(r as Map)),
     ]..sort((a, b) => a.slot.compareTo(b.slot));
+  }
+
+  @override
+  Future<ActivitySession> startSession(
+    String childId,
+    String activityId, {
+    String? recommendationId,
+  }) async {
+    try {
+      final rows = await SupabaseService.client.rpc(
+        'start_activity_session',
+        params: {
+          'p_child_id': childId,
+          'p_activity_id': activityId,
+          'p_recommendation_id': recommendationId,
+        },
+      );
+      return ActivitySession.fromRow(
+        Map<String, dynamic>.from((rows as List).single as Map),
+      );
+    } on PostgrestException catch (e) {
+      if (e.message == 'activity not available') {
+        throw const ActivityUnavailableException();
+      }
+      rethrow;
+    }
   }
 }
 

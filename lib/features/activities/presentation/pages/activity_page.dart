@@ -13,6 +13,7 @@ import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/cards/raised_surface.dart';
 import '../../../../core/widgets/layout/status_bar_backing.dart';
 import '../../../assessment/domain/results_sections.dart';
+import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../../dashboard/presentation/pages/dashboard_page.dart'
     show domainIcon;
 import '../../data/activity_repository.dart';
@@ -27,10 +28,14 @@ class ActivityPage extends ConsumerWidget {
   /// Opened from Today's pick on Home; labels the top bar.
   final bool todaysPick;
 
+  /// The pick this was opened from, if any; the session links to it.
+  final String? recommendationId;
+
   const ActivityPage({
     super.key,
     required this.activityId,
     this.todaysPick = false,
+    this.recommendationId,
   });
 
   @override
@@ -43,7 +48,11 @@ class ActivityPage extends ConsumerWidget {
         data: (a) => a == null
             ? const _Unavailable()
             : StatusBarBacking(
-                child: _Detail(activity: a, todaysPick: todaysPick),
+                child: _Detail(
+                  activity: a,
+                  todaysPick: todaysPick,
+                  recommendationId: recommendationId,
+                ),
               ),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => _LoadFailed(
@@ -84,8 +93,13 @@ String _capitalised(String s) =>
 class _Detail extends ConsumerWidget {
   final Activity activity;
   final bool todaysPick;
+  final String? recommendationId;
 
-  const _Detail({required this.activity, required this.todaysPick});
+  const _Detail({
+    required this.activity,
+    required this.todaysPick,
+    required this.recommendationId,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -183,12 +197,9 @@ class _Detail extends ConsumerWidget {
               ),
               Padding(
                 padding: EdgeInsets.fromLTRB(20, 36, 20, pad.bottom + 12),
-                child: AppButton.primary(
-                  label: 'Start activity',
-                  trailingIcon: Icons.arrow_forward_rounded,
-                  // FT-043/044 replace this with the guided session.
-                  onPressed: () =>
-                      context.push(AppRoutes.activityCompletion(activity.id)),
+                child: _StartButton(
+                  activity: activity,
+                  recommendationId: recommendationId,
                 ),
               ),
             ],
@@ -197,6 +208,65 @@ class _Detail extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Opens a session on the server, then moves on. Taps while it's working
+/// are ignored, and the server returns the same session for any repeat.
+class _StartButton extends ConsumerStatefulWidget {
+  final Activity activity;
+  final String? recommendationId;
+
+  const _StartButton({required this.activity, this.recommendationId});
+
+  @override
+  ConsumerState<_StartButton> createState() => _StartButtonState();
+}
+
+class _StartButtonState extends ConsumerState<_StartButton> {
+  bool _starting = false;
+
+  Future<void> _start() async {
+    if (_starting) return;
+    final child = ref.read(childNotifierProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    if (child == null) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text("Couldn't start. Try again.")),
+      );
+      return;
+    }
+    setState(() => _starting = true);
+    try {
+      await ref
+          .read(activityRepositoryProvider)
+          .startSession(
+            child.id,
+            widget.activity.id,
+            recommendationId: widget.recommendationId,
+          );
+      if (!mounted) return;
+      // FT-044 replaces this with the guided session.
+      context.push(AppRoutes.activityCompletion(widget.activity.id));
+    } on ActivityUnavailableException {
+      // Unpublished since it was opened: show the unavailable state.
+      ref.invalidate(activityByIdProvider(widget.activity.id));
+    } catch (e) {
+      debugPrint('Starting the activity failed: $e');
+      messenger.showSnackBar(
+        const SnackBar(content: Text("Couldn't start. Try again.")),
+      );
+    } finally {
+      if (mounted) setState(() => _starting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AppButton.primary(
+    label: 'Start activity',
+    trailingIcon: Icons.arrow_forward_rounded,
+    isLoading: _starting,
+    onPressed: _start,
+  );
 }
 
 class _Panel extends ConsumerWidget {
