@@ -16,10 +16,10 @@ import '../../../dashboard/presentation/pages/dashboard_page.dart'
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../data/activity_repository.dart';
 
-/// Shown once Finish is recorded (FT-045): what was done and for how long.
-/// Engagement only, so no scores or progress figures. FT-046 adds the
-/// feedback questions under the summary card.
-class ActivityCompletionPage extends ConsumerWidget {
+/// Shown once Finish is recorded (FT-045): what was done and for how long,
+/// then two optional questions that save as they're tapped (FT-046).
+/// Engagement only, so no scores or progress figures.
+class ActivityCompletionPage extends ConsumerStatefulWidget {
   final String activityId;
   final String? sessionId;
   final Duration? duration;
@@ -32,10 +32,69 @@ class ActivityCompletionPage extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ActivityCompletionPage> createState() =>
+      _ActivityCompletionPageState();
+}
+
+class _ActivityCompletionPageState
+    extends ConsumerState<ActivityCompletionPage> {
+  String? _difficulty;
+  String? _engagement;
+
+  /// Shows the tap at once and saves it; a failed save puts the previous
+  /// answer back and says so.
+  Future<void> _answer({String? difficulty, String? engagement}) async {
+    final sessionId = widget.sessionId;
+    if (sessionId == null) return;
+    final before = (_difficulty, _engagement);
+    setState(() {
+      _difficulty = difficulty ?? _difficulty;
+      _engagement = engagement ?? _engagement;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref
+          .read(activityRepositoryProvider)
+          .saveFeedback(
+            sessionId,
+            difficulty: difficulty,
+            engagement: engagement,
+          );
+    } catch (e) {
+      debugPrint('Saving feedback failed: $e');
+      if (!mounted) return;
+      setState(() {
+        _difficulty = before.$1;
+        _engagement = before.$2;
+      });
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text("Couldn't save your answer. Please try again."),
+          ),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final activityId = widget.activityId;
+    final duration = widget.duration;
     final scheme = ref.watch(activeColorSchemeProvider);
     final activity = ref.watch(activityByIdProvider(activityId)).valueOrNull;
-    final childName = ref.watch(childNotifierProvider)?.name;
+    final child = ref.watch(childNotifierProvider);
+    final childName = child?.name;
+    final weekCount = child == null
+        ? null
+        : ref
+              .watch(
+                completedThisWeekProvider((
+                  childId: child.id,
+                  activityId: activityId,
+                )),
+              )
+              .valueOrNull;
     final top = MediaQuery.paddingOf(context).top;
     final bottom = MediaQuery.paddingOf(context).bottom;
     final body = scheme.isDark
@@ -160,6 +219,7 @@ class ActivityCompletionPage extends ConsumerWidget {
               header: true,
               child: Text(
                 activity == null ? 'Activity done' : '${activity.title}, done',
+                textAlign: TextAlign.center,
                 style: AppTypography.typeTitle.copyWith(
                   color: scheme.textPrimary,
                 ),
@@ -170,6 +230,7 @@ class ActivityCompletionPage extends ConsumerWidget {
               childName == null
                   ? 'Nice work today.'
                   : 'Nice work with $childName today.',
+              textAlign: TextAlign.center,
               style: AppTypography.typeBodyLarge.copyWith(color: body),
             ),
             if (activity != null) ...[
@@ -217,26 +278,76 @@ class ActivityCompletionPage extends ConsumerWidget {
                         color: body,
                       ),
                     ),
-                    if (duration != null) ...[
-                      const SizedBox(height: 14),
-                      Row(
+                    const SizedBox(height: 14),
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: scheme.isDark
+                          ? scheme.border
+                          : const Color(0xFFE6EFEC),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        spacing: 12,
+                        runSpacing: 8,
                         children: [
-                          Icon(
-                            Icons.schedule_rounded,
-                            size: 15,
-                            color: scheme.textSecondary,
+                          if (duration != null)
+                            _Meta(Icons.schedule_rounded, _minutes(duration)),
+                          _Meta(
+                            Icons.check_rounded,
+                            '${activity.steps.length} of '
+                            '${activity.steps.length} '
+                            '${activity.steps.length == 1 ? 'step' : 'steps'}',
                           ),
-                          const SizedBox(width: 6),
-                          Text(
-                            _minutes(duration!),
-                            style: AppTypography.typeCaption.copyWith(
-                              color: scheme.textSecondary,
+                          if (weekCount != null)
+                            _Meta(
+                              Icons.calendar_today_outlined,
+                              '$weekCount this week',
                             ),
-                          ),
                         ],
                       ),
-                    ],
+                    ),
                   ],
+                ),
+              ),
+            ],
+            if (widget.sessionId != null) ...[
+              const SizedBox(height: 28),
+              _Question(
+                title: childName == null
+                    ? 'How did it feel?'
+                    : 'How did it feel for $childName?',
+                options: const {
+                  'too_easy': 'Too easy',
+                  'just_right': 'Just right',
+                  'too_difficult': 'Too hard',
+                },
+                chosen: _difficulty,
+                onChosen: (v) => _answer(difficulty: v),
+              ),
+              const SizedBox(height: 28),
+              _Question(
+                title: switch (child?.gender) {
+                  'girl' => 'How into it was she?',
+                  'boy' => 'How into it was he?',
+                  _ => 'How into it were they?',
+                },
+                options: const {
+                  'low': 'Not really',
+                  'moderate': 'A bit',
+                  'high': 'Loved it',
+                },
+                chosen: _engagement,
+                onChosen: (v) => _answer(engagement: v),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Optional. Answers save as you tap and help shape what comes next.',
+                style: AppTypography.typeCaption.copyWith(
+                  color: scheme.textSecondary,
                 ),
               ),
             ],
@@ -245,6 +356,131 @@ class ActivityCompletionPage extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// One optional question: three equal pills, the chosen one raised.
+class _Question extends ConsumerWidget {
+  final String title;
+  final Map<String, String> options;
+  final String? chosen;
+  final ValueChanged<String> onChosen;
+
+  const _Question({
+    required this.title,
+    required this.options,
+    required this.chosen,
+    required this.onChosen,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final radius = BorderRadius.circular(18);
+    final pills = <Widget>[];
+    for (final MapEntry(key: value, value: label) in options.entries) {
+      final selected = value == chosen;
+      final text = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: AppTypography.typeBodyStrong.copyWith(
+            color: selected ? scheme.onPrimary : scheme.textPrimary,
+          ),
+        ),
+      );
+      if (pills.isNotEmpty) pills.add(const SizedBox(width: 10));
+      pills.add(
+        Expanded(
+          child: Semantics(
+            button: true,
+            selected: selected,
+            label: label,
+            excludeSemantics: true,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 56),
+              child: selected
+                  ? RaisedSurface(
+                      borderRadius: radius,
+                      shadows: AppShadows.raisedLg,
+                      child: Center(child: text),
+                    )
+                  : DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: radius,
+                        boxShadow: AppShadows.elevation1(scheme.isDark),
+                      ),
+                      child: Material(
+                        color: scheme.isDark ? scheme.surface : Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: radius,
+                          side: BorderSide(
+                            color: scheme.isDark
+                                ? scheme.border
+                                : const Color(0xFFE1EEEA),
+                          ),
+                        ),
+                        shadowColor: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: radius,
+                          onTap: () => onChosen(value),
+                          child: Center(child: text),
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            title,
+            style: AppTypography.typeSection.copyWith(
+              color: scheme.textPrimary,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: pills,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One item in the card footer: a small icon and a caption.
+class _Meta extends ConsumerWidget {
+  final IconData icon;
+  final String label;
+
+  const _Meta(this.icon, this.label);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: scheme.textSecondary),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: AppTypography.typeCaption.copyWith(
+            color: scheme.textSecondary,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -67,6 +67,17 @@ class _Repo implements ActivityRepository {
   }) async => const [];
 
   @override
+  Future<int> completedThisWeek(String childId, String activityId) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<ActivityFeedback> saveFeedback(
+    String sessionId, {
+    String? difficulty,
+    String? engagement,
+  }) async => throw UnimplementedError();
+
+  @override
   Future<ActivityCompletion> completeSession(String sessionId) async =>
       throw UnimplementedError();
 
