@@ -26,6 +26,9 @@ Map<String, dynamic> _row({
 };
 
 class _FakeActivities implements ActivityRepository {
+  @override
+  Future<Activity?> byId(String id) async => null;
+
   int loads = 0;
 
   @override

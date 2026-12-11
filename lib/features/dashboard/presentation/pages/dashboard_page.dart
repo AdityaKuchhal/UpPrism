@@ -13,6 +13,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/feedback/app_skeleton.dart';
+import '../../../../core/widgets/layout/status_bar_backing.dart';
 import '../../../assessment/domain/results_sections.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../../core/widgets/cards/raised_surface.dart';
@@ -42,15 +43,6 @@ class DashboardPage extends ConsumerStatefulWidget {
 class _DashboardPageState extends ConsumerState<DashboardPage> {
   bool _loadingChild = false;
   bool _childFailed = false;
-
-  /// True once the page is scrolled; shows the status-bar fade.
-  final _scrolled = ValueNotifier(false);
-
-  @override
-  void dispose() {
-    _scrolled.dispose();
-    super.dispose();
-  }
 
   @override
   void initState() {
@@ -98,55 +90,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           ? SafeArea(child: _HomeError(onRetry: refresh))
           : const SafeArea(child: _HomeLoading());
     }
-    final top = MediaQuery.paddingOf(context).top;
     return Scaffold(
       backgroundColor: scheme.background,
-      body: AuthBackground(
-        child: Stack(
-          children: [
-            NotificationListener<ScrollNotification>(
-              onNotification: (n) {
-                if (n.depth == 0) _scrolled.value = n.metrics.pixels > 4;
-                return false;
-              },
-              child: body,
-            ),
-            // Fade under the status bar once scrolled, so content passing
-            // under it doesn't clash with the clock and battery.
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: top + AppSpacing.space4,
-              child: IgnorePointer(
-                child: ValueListenableBuilder<bool>(
-                  valueListenable: _scrolled,
-                  builder: (context, scrolled, child) => AnimatedOpacity(
-                    opacity: scrolled ? 1 : 0,
-                    duration: const Duration(milliseconds: 150),
-                    child: child,
-                  ),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        // Solid behind the status bar, then soft over 16pt.
-                        stops: [0, top / (top + AppSpacing.space4), 1],
-                        colors: [
-                          scheme.background,
-                          scheme.background,
-                          scheme.background.withValues(alpha: 0),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      body: AuthBackground(child: StatusBarBacking(child: body)),
     );
   }
 }
@@ -638,8 +584,9 @@ class _TodaysPick extends ConsumerWidget {
               else
                 _StartPill(
                   label: 'Start · ${activity.durationMinutes} min',
-                  onTap: () =>
-                      context.push(AppRoutes.activity(activity.activityId)),
+                  onTap: () => context.push(
+                    AppRoutes.activity(activity.activityId, todaysPick: true),
+                  ),
                 ),
             ],
           ),

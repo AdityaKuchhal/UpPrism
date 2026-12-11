@@ -128,6 +128,10 @@ abstract class ActivityRepository {
   /// Drafts and retired versions never come back (RLS, FT-005).
   Future<List<Activity>> published();
 
+  /// One published activity, or null when it doesn't exist, isn't
+  /// published (any more) or its content is incomplete.
+  Future<Activity?> byId(String id);
+
   /// The child's picks for [day] (today by default), in slot order. Made
   /// once per day on the server; asking again returns the same ones.
   Future<List<RecommendedActivity>> todaysPlan(String childId, {DateTime? day});
@@ -146,6 +150,22 @@ class SupabaseActivityRepository implements ActivityRepository {
         .order('age_min_months')
         .order('title');
     return [for (final r in rows) Activity.fromRow(r)];
+  }
+
+  @override
+  Future<Activity?> byId(String id) async {
+    final row = await SupabaseService.client
+        .from('activities')
+        .select(Activity.columns)
+        .eq('id', id)
+        .eq('status', 'published')
+        .maybeSingle();
+    if (row == null) return null;
+    try {
+      return Activity.fromRow(row);
+    } on FormatException {
+      return null;
+    }
   }
 
   @override
@@ -179,3 +199,9 @@ final activityRepositoryProvider = Provider<ActivityRepository>(
 final publishedActivitiesProvider = FutureProvider<List<Activity>>(
   (ref) => ref.watch(activityRepositoryProvider).published(),
 );
+
+/// One activity for the detail screen; null shows the unavailable state.
+final activityByIdProvider = FutureProvider.autoDispose
+    .family<Activity?, String>(
+      (ref, id) => ref.watch(activityRepositoryProvider).byId(id),
+    );

@@ -135,6 +135,22 @@ class AppTypography {
     height: 16 / 12.5,
   );
 
+  /// type.bodyStrong — Inter 600, 15/22. Bar titles, emphasised body.
+  static const typeBodyStrong = TextStyle(
+    fontFamily: inter,
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
+    height: 22 / 15,
+  );
+
+  /// type.captionStrong — Inter 600, 13/18. Chips.
+  static const typeCaptionStrong = TextStyle(
+    fontFamily: inter,
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+    height: 18 / 13,
+  );
+
   /// type.microStrong — Inter 700, 12.5/16. Active tab label.
   static const typeMicroStrong = TextStyle(
     fontFamily: inter,

@@ -140,7 +140,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         name: 'activity',
         builder: (context, state) {
           final activityId = state.pathParameters['activityId']!;
-          return ActivityPage(activityId: activityId);
+          return ActivityPage(
+            activityId: activityId,
+            todaysPick: state.uri.queryParameters['from'] == 'pick',
+          );
         },
       ),
       GoRoute(
