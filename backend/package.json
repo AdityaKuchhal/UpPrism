@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "ai-safety": "tsx scripts/ai-safety.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
