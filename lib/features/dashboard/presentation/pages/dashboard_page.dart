@@ -131,10 +131,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        stops: const [0, 0.7, 1],
+                        // Solid behind the status bar, then soft over 16pt.
+                        stops: [0, top / (top + AppSpacing.space4), 1],
                         colors: [
                           scheme.background,
-                          scheme.background.withValues(alpha: 0.85),
+                          scheme.background,
                           scheme.background.withValues(alpha: 0),
                         ],
                       ),
