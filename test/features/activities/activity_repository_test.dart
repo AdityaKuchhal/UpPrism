@@ -27,6 +27,10 @@ Map<String, dynamic> _row({
 
 class _FakeActivities implements ActivityRepository {
   @override
+  Future<ActivityCompletion> completeSession(String sessionId) async =>
+      throw UnimplementedError();
+
+  @override
   Future<ActivitySession> startSession(
     String childId,
     String activityId, {

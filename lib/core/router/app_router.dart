@@ -164,7 +164,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         name: 'activity-completion',
         builder: (context, state) {
           final activityId = state.pathParameters['activityId']!;
-          return ActivityCompletionPage(activityId: activityId);
+          final secs = int.tryParse(state.uri.queryParameters['secs'] ?? '');
+          return ActivityCompletionPage(
+            activityId: activityId,
+            sessionId: state.uri.queryParameters['session'],
+            duration: secs == null ? null : Duration(seconds: secs),
+          );
         },
       ),
 

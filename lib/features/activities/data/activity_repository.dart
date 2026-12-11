@@ -151,6 +151,34 @@ class ActivitySession {
   );
 }
 
+/// A finished session (FT-045). Engagement only, never a score.
+class ActivityCompletion {
+  final String sessionId;
+  final String activityId;
+  final DateTime completedAt;
+  final Duration duration;
+
+  /// True when Finish had already been recorded (a retry or second tap).
+  final bool alreadyCompleted;
+
+  const ActivityCompletion({
+    required this.sessionId,
+    required this.activityId,
+    required this.completedAt,
+    required this.duration,
+    required this.alreadyCompleted,
+  });
+
+  factory ActivityCompletion.fromRow(Map<String, dynamic> row) =>
+      ActivityCompletion(
+        sessionId: row['session_id'] as String,
+        activityId: row['activity_id'] as String,
+        completedAt: DateTime.parse(row['completed_at'] as String),
+        duration: Duration(seconds: (row['duration_seconds'] as num).toInt()),
+        alreadyCompleted: row['already_completed'] as bool,
+      );
+}
+
 /// Start was refused because the activity is no longer published.
 class ActivityUnavailableException implements Exception {
   const ActivityUnavailableException();
@@ -178,6 +206,9 @@ abstract class ActivityRepository {
     String activityId, {
     String? recommendationId,
   });
+
+  /// Records Finish once; asking again returns the same completion.
+  Future<ActivityCompletion> completeSession(String sessionId);
 }
 
 class SupabaseActivityRepository implements ActivityRepository {
@@ -272,6 +303,17 @@ class SupabaseActivityRepository implements ActivityRepository {
       }
       rethrow;
     }
+  }
+
+  @override
+  Future<ActivityCompletion> completeSession(String sessionId) async {
+    final rows = await SupabaseService.client.rpc(
+      'complete_activity_session',
+      params: {'p_session_id': sessionId},
+    );
+    return ActivityCompletion.fromRow(
+      Map<String, dynamic>.from((rows as List).single as Map),
+    );
   }
 }
 

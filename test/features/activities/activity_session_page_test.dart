@@ -29,6 +29,22 @@ const _story = Activity(
 );
 
 class _Repo implements ActivityRepository {
+  final completes = <String>[];
+  Object? completeError;
+
+  @override
+  Future<ActivityCompletion> completeSession(String sessionId) async {
+    completes.add(sessionId);
+    if (completeError != null) throw completeError!;
+    return ActivityCompletion(
+      sessionId: sessionId,
+      activityId: 'a-1',
+      completedAt: DateTime(2026, 12, 11),
+      duration: const Duration(minutes: 9),
+      alreadyCompleted: false,
+    );
+  }
+
   @override
   Future<Activity?> byId(String id) async => _story;
   @override
@@ -47,6 +63,9 @@ class _Repo implements ActivityRepository {
 }
 
 void main() {
+  late _Repo repo;
+  setUp(() => repo = _Repo());
+
   Future<void> open(
     WidgetTester tester, {
     Map<String, Object> prefs = const {},
@@ -59,7 +78,7 @@ void main() {
     final started = DateTime.now().subtract(const Duration(minutes: 4));
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [activityRepositoryProvider.overrideWithValue(_Repo())],
+        overrides: [activityRepositoryProvider.overrideWithValue(repo)],
         child: MediaQuery(
           data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
           child: MaterialApp.router(
@@ -80,7 +99,10 @@ void main() {
                     ),
                     GoRoute(
                       path: 'completion',
-                      builder: (_, __) => const Text('Completion'),
+                      builder: (_, s) => Text(
+                        'Completion ${s.uri.queryParameters['session']} '
+                        '${s.uri.queryParameters['secs']}',
+                      ),
                     ),
                   ],
                 ),
@@ -127,7 +149,27 @@ void main() {
     expect(find.text('Let them turn the page'), findsOneWidget);
     await tester.tap(find.text('Finish activity'));
     await tester.pumpAndSettle();
-    expect(find.text('Completion'), findsOneWidget);
+    expect(repo.completes, ['s-1']);
+    expect(find.text('Completion s-1 540'), findsOneWidget);
+    expect(await SessionStepStore.read('s-1'), 0, reason: 'step cleared');
+  });
+
+  testWidgets('a failed Finish keeps the session open with Try again', (
+    tester,
+  ) async {
+    repo.completeError = Exception('offline');
+    await open(tester, prefs: {'activity_session_step_s-1': 2});
+    await tester.tap(find.text('Finish activity'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text("Couldn't save. Check your connection."), findsOneWidget);
+    expect(find.text('Step 3 of 3'), findsOneWidget);
+    expect(find.textContaining('Completion'), findsNothing);
+
+    repo.completeError = null;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Completion s-1 540'), findsOneWidget);
   });
 
   testWidgets('Exit asks first; Keep going stays, Leave goes back', (
@@ -146,7 +188,8 @@ void main() {
     await tester.tap(find.text('Leave'));
     await tester.pumpAndSettle();
     expect(find.text('Detail'), findsOneWidget);
-    expect(find.text('Completion'), findsNothing);
+    expect(find.textContaining('Completion'), findsNothing);
+    expect(repo.completes, isEmpty);
   });
 
   testWidgets('the system back gesture asks too', (tester) async {

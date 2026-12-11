@@ -69,8 +69,18 @@ class AppRoutes {
     return '/activity/$activityId${query.isEmpty ? '' : '?${query.join('&')}'}';
   }
 
-  static String activityCompletion(String activityId) =>
-      '/activity/$activityId/completion';
+  static String activityCompletion(
+    String activityId, {
+    String? sessionId,
+    Duration? duration,
+  }) {
+    final query = [
+      if (sessionId != null) 'session=$sessionId',
+      if (duration != null) 'secs=${duration.inSeconds}',
+    ];
+    return '/activity/$activityId/completion'
+        '${query.isEmpty ? '' : '?${query.join('&')}'}';
+  }
 
   /// Guided session (FT-044); [startedAt] drives the timer.
   static String activitySession(
