@@ -1,233 +1,256 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/constants/app_constants.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radius.dart';
+import '../../../../core/theme/app_shadows.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/buttons/app_button.dart';
+import '../../../../core/widgets/cards/raised_surface.dart';
+import '../../../assessment/domain/results_sections.dart';
+import '../../../dashboard/presentation/pages/dashboard_page.dart'
+    show domainIcon;
+import '../../../onboarding/presentation/providers/onboarding_provider.dart';
+import '../../data/activity_repository.dart';
 
-class ActivityCompletionPage extends StatelessWidget {
+/// Shown once Finish is recorded (FT-045): what was done and for how long.
+/// Engagement only, so no scores or progress figures. FT-046 adds the
+/// feedback questions under the summary card.
+class ActivityCompletionPage extends ConsumerWidget {
   final String activityId;
-  
+  final String? sessionId;
+  final Duration? duration;
+
   const ActivityCompletionPage({
     super.key,
     required this.activityId,
+    this.sessionId,
+    this.duration,
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.backgroundPrimary,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(AppConstants.defaultPadding),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Success Animation
-              Container(
-                width: 120,
-                height: 120,
-                decoration: BoxDecoration(
-                  color: AppColors.success,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.success.withOpacity(0.3),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.check,
-                  size: 60,
-                  color: AppColors.white,
-                ),
-              ),
-              
-              const SizedBox(height: 32),
-              
-              // Completion Message
-              Text(
-                'Activity Completed!',
-                style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.bold,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              
-              const SizedBox(height: 16),
-              
-              Text(
-                'Great job! You\'ve completed the Fine Motor Skills practice activity.',
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: AppColors.textSecondary,
-                  height: 1.4,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              
-              const SizedBox(height: 48),
-              
-              // Stats Card
-              Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: AppColors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: AppColors.border,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final activity = ref.watch(activityByIdProvider(activityId)).valueOrNull;
+    final childName = ref.watch(childNotifierProvider)?.name;
+    final top = MediaQuery.paddingOf(context).top;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final body = scheme.isDark
+        ? const Color(0xFFC9D6D4)
+        : const Color(0xFF3E5656);
+    final accent = activity == null
+        ? scheme.primary
+        : AppColors.domainColorFor(
+                ResultsSections.nameOf(activity.domainCode),
+                isDark: scheme.isDark,
+              ) ??
+              scheme.primary;
+    void home() => context.go(AppRoutes.home);
+
+    return PopScope(
+      // Back goes home: the session is finished.
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) home();
+      },
+      child: Scaffold(
+        backgroundColor: scheme.background,
+        body: ListView(
+          padding: EdgeInsets.fromLTRB(20, top + 8, 20, bottom + 24),
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: Semantics(
+                button: true,
+                label: 'Close',
+                excludeSemantics: true,
+                child: Material(
+                  color: scheme.surface.withValues(
+                    alpha: scheme.isDark ? 1 : 0.85,
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.shadow,
-                      blurRadius: 8,
-                      offset: const Offset(0, 4),
+                  shape: CircleBorder(
+                    side: BorderSide(
+                      color: scheme.isDark
+                          ? scheme.border
+                          : const Color(0xFFD6E5E2),
                     ),
-                  ],
+                  ),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: home,
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 20,
+                        color: scheme.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: ExcludeSemantics(
+                child: SizedBox(
+                  width: 210,
+                  height: 210,
+                  child: Stack(
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            stops: const [0.45, 0.68],
+                            colors: [
+                              const Color(
+                                0xFF99CABC,
+                              ).withValues(alpha: scheme.isDark ? 0.18 : 0.45),
+                              const Color(0xFF99CABC).withValues(alpha: 0),
+                            ],
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          activity == null
+                              ? Icons.check_rounded
+                              : domainIcon(activity.domainCode),
+                          size: 92,
+                          color: accent,
+                        ),
+                      ),
+                      Positioned(
+                        right: 36,
+                        bottom: 36,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: scheme.background,
+                              width: 3,
+                            ),
+                          ),
+                          child: RaisedSurface(
+                            borderRadius: BorderRadius.circular(27),
+                            shadows: AppShadows.raisedLg,
+                            child: SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: Icon(
+                                Icons.check_rounded,
+                                size: 24,
+                                color: scheme.onPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 28),
+            Semantics(
+              header: true,
+              child: Text(
+                activity == null ? 'Activity done' : '${activity.title}, done',
+                style: AppTypography.typeTitle.copyWith(
+                  color: scheme.textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              childName == null
+                  ? 'Nice work today.'
+                  : 'Nice work with $childName today.',
+              style: AppTypography.typeBodyLarge.copyWith(color: body),
+            ),
+            if (activity != null) ...[
+              const SizedBox(height: 24),
+              Container(
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+                decoration: BoxDecoration(
+                  color: scheme.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                  border: Border.all(
+                    color: scheme.isDark
+                        ? scheme.border
+                        : const Color(0xFFE1EEEA),
+                  ),
+                  boxShadow: scheme.isDark ? null : AppShadows.elev3,
                 ),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _buildStatItem(
-                          context,
-                          'Duration',
-                          '15 min',
-                          Icons.access_time,
-                          AppColors.info,
-                        ),
-                        _buildStatItem(
-                          context,
-                          'Difficulty',
-                          'Easy',
-                          Icons.star,
-                          AppColors.warning,
-                        ),
-                        _buildStatItem(
-                          context,
-                          'Progress',
-                          '+10%',
-                          Icons.trending_up,
-                          AppColors.success,
-                        ),
-                      ],
+                    Text(
+                      ResultsSections.nameOf(activity.domainCode),
+                      style: AppTypography.typeMicro.copyWith(
+                        color:
+                            !scheme.isDark &&
+                                activity.domainCode == 'communication'
+                            ? const Color(0xFF4E4A8C)
+                            : accent,
+                      ),
                     ),
+                    const SizedBox(height: 6),
+                    Text(
+                      activity.targetSkill,
+                      style: AppTypography.typeNumeral.copyWith(
+                        fontSize: 19,
+                        letterSpacing: -0.01 * 19,
+                        color: scheme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      activity.benefits,
+                      style: AppTypography.typeBody.copyWith(
+                        fontSize: 14.5,
+                        height: 21 / 14.5,
+                        color: body,
+                      ),
+                    ),
+                    if (duration != null) ...[
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.schedule_rounded,
+                            size: 15,
+                            color: scheme.textSecondary,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            _minutes(duration!),
+                            style: AppTypography.typeCaption.copyWith(
+                              color: scheme.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
-              ),
-              
-              const SizedBox(height: 32),
-              
-              // Encouragement Message
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: AppColors.primaryLight.withOpacity(0.3),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.celebration,
-                      color: AppColors.primary,
-                      size: 24,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Your child is making great progress! Keep up the excellent work.',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              
-              const SizedBox(height: 48),
-              
-              // Action Buttons
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () {
-                        context.go(AppRoutes.home);
-                      },
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Text('Back to Dashboard'),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () {
-                        // TODO: Navigate to next activity
-                        context.go(AppRoutes.home);
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: AppColors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Text('Next Activity'),
-                    ),
-                  ),
-                ],
               ),
             ],
-          ),
+            const SizedBox(height: 28),
+            AppButton.primary(label: 'Back to home', onPressed: home),
+          ],
         ),
       ),
     );
   }
+}
 
-  Widget _buildStatItem(
-    BuildContext context,
-    String label,
-    String value,
-    IconData icon,
-    Color color,
-  ) {
-    return Column(
-      children: [
-        Icon(
-          icon,
-          color: color,
-          size: 24,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          value,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            color: color,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: AppColors.textSecondary,
-          ),
-        ),
-      ],
-    );
-  }
+/// "9 min", at least 1.
+String _minutes(Duration d) {
+  final m = (d.inSeconds / 60).round();
+  return '${m < 1 ? 1 : m} min';
 }

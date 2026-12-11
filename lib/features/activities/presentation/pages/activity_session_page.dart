@@ -12,6 +12,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../assessment/domain/results_sections.dart';
+import '../../../dashboard/data/dashboard_repository.dart';
 import '../../../dashboard/presentation/pages/dashboard_page.dart'
     show domainIcon;
 import '../../data/activity_repository.dart';
@@ -26,6 +27,9 @@ class SessionStepStore {
 
   static Future<void> write(String sessionId, int step) async =>
       (await SharedPreferences.getInstance()).setInt(_key(sessionId), step);
+
+  static Future<void> clear(String sessionId) async =>
+      (await SharedPreferences.getInstance()).remove(_key(sessionId));
 }
 
 /// Splits "Title — detail" into a short title and the instruction. A step
@@ -159,9 +163,39 @@ class _RunState extends ConsumerState<_Run> {
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
-  void _finish() {
-    // FT-045 records the completion on the next screen.
-    context.push(AppRoutes.activityCompletion(widget.activity.id));
+  bool _finishing = false;
+
+  /// Records Finish (FT-045), then shows the done screen in place of this
+  /// one. On failure the session stays open on this step with a retry.
+  Future<void> _finish() async {
+    if (_finishing) return;
+    setState(() => _finishing = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final done = await ref
+          .read(activityRepositoryProvider)
+          .completeSession(widget.sessionId);
+      await SessionStepStore.clear(widget.sessionId);
+      ref.invalidate(dashboardHomeProvider);
+      if (!mounted) return;
+      context.pushReplacement(
+        AppRoutes.activityCompletion(
+          widget.activity.id,
+          sessionId: done.sessionId,
+          duration: done.duration,
+        ),
+      );
+    } catch (e) {
+      debugPrint('Finishing the activity failed: $e');
+      if (!mounted) return;
+      setState(() => _finishing = false);
+      messenger.showSnackBar(
+        SnackBar(
+          content: const Text("Couldn't save. Check your connection."),
+          action: SnackBarAction(label: 'Try again', onPressed: _finish),
+        ),
+      );
+    }
   }
 
   Future<void> _confirmExit() async {
@@ -352,6 +386,7 @@ class _RunState extends ConsumerState<_Run> {
                             key: const ValueKey('finish'),
                             label: 'Finish activity',
                             trailingIcon: Icons.check_rounded,
+                            isLoading: _finishing,
                             onPressed: _finish,
                           )
                         : AppButton.primary(
