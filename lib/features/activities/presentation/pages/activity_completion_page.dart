@@ -13,6 +13,7 @@ import '../../../../core/widgets/cards/raised_surface.dart';
 import '../../../assessment/domain/results_sections.dart';
 import '../../../dashboard/presentation/pages/dashboard_page.dart'
     show domainIcon;
+import '../../../dashboard/data/dashboard_repository.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../data/activity_repository.dart';
 
@@ -108,6 +109,18 @@ class _ActivityCompletionPageState
               ) ??
               scheme.primary;
     void home() => context.go(AppRoutes.home);
+
+    // FT-048: the next of today's picks not done yet, other than this one.
+    // None (or the plan not loaded) leaves only Back to home.
+    final plan = child == null
+        ? null
+        : ref.watch(dashboardHomeProvider(child.id)).valueOrNull;
+    final next = (plan?.today ?? const <DashboardActivity>[])
+        .where((a) => !a.done && a.activityId != widget.activityId)
+        .fold<DashboardActivity?>(
+          null,
+          (best, a) => best == null || a.slot < best.slot ? a : best,
+        );
 
     return PopScope(
       // Back goes home: the session is finished.
@@ -353,6 +366,20 @@ class _ActivityCompletionPageState
             ],
             const SizedBox(height: 28),
             AppButton.primary(label: 'Back to home', onPressed: home),
+            if (next != null) ...[
+              const SizedBox(height: 10),
+              _NextButton(
+                title: next.title,
+                // Replaces the stack, so Back on the next activity goes home.
+                onPressed: () => context.go(
+                  AppRoutes.activity(
+                    next.activityId,
+                    todaysPick: next.slot == 1,
+                    recommendationId: next.recommendationId,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -489,4 +516,60 @@ class _Meta extends ConsumerWidget {
 String _minutes(Duration d) {
   final m = (d.inSeconds / 60).round();
   return '${m < 1 ? 1 : m} min';
+}
+
+/// "Next: <title>" under Back to home: a quiet outlined pill.
+class _NextButton extends ConsumerWidget {
+  final String title;
+  final VoidCallback onPressed;
+
+  const _NextButton({required this.title, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final ink = scheme.primaryStrong;
+    return Semantics(
+      button: true,
+      label: 'Next: $title',
+      excludeSemantics: true,
+      child: Material(
+        color: scheme.isDark
+            ? scheme.surface
+            : Colors.white.withValues(alpha: 0.88),
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: scheme.isDark ? scheme.border : const Color(0xFFD1E4DE),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 54),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      'Next: $title',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.typeButton.copyWith(
+                        fontSize: 16,
+                        color: ink,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(Icons.arrow_forward_rounded, size: 18, color: ink),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

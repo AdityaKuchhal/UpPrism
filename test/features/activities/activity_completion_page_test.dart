@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:upprism/features/activities/data/activity_repository.dart';
 import 'package:upprism/features/activities/presentation/pages/activity_completion_page.dart';
+import 'package:upprism/features/dashboard/data/dashboard_repository.dart';
 import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
 
@@ -69,16 +70,78 @@ class _Repo implements ActivityRepository {
   }) async => throw UnimplementedError();
 }
 
+Map<String, dynamic> _pick(int slot, String id, String title, bool done) => {
+  'recommendation_id': 'r-$slot',
+  'activity_id': id,
+  'activity_key': 'k-$slot',
+  'title': title,
+  'domain_code': 'cognitive',
+  'reason_code': 'priority_domain',
+  'slot': slot,
+  'duration_minutes': 10,
+  'difficulty': 'easy',
+  'done': done,
+};
+
+class _Dashboard implements DashboardRepository {
+  // a-1 is the activity just finished; a-2 is done; a-3 is next.
+  List<Map<String, dynamic>> picks = [
+    _pick(1, 'a-1', 'Story time together', true),
+    _pick(2, 'a-2', 'Animal names', true),
+    _pick(3, 'a-3', 'Find the pair', false),
+    _pick(4, 'a-4', 'Stack the cups', false),
+  ];
+
+  @override
+  Future<DashboardHome> home(String childId, {DateTime? day}) async {
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    return DashboardHome.fromJson({
+      'child': {
+        'id': 'c-1',
+        'name': 'Maya',
+        'gender': 'girl',
+        'age_months': 32,
+      },
+      'focus_areas': [
+        {
+          'domain_code': 'communication',
+          'rank': 1,
+          'display_level': 'Emerging',
+        },
+        {'domain_code': 'cognitive', 'rank': 2, 'display_level': 'Emerging'},
+        {'domain_code': 'daily_living', 'rank': 3, 'display_level': 'Building'},
+      ],
+      'today': {
+        'date': today,
+        'planned': true,
+        'activities': picks,
+        'done': picks.where((p) => p['done'] == true).length,
+        'total': picks.length,
+      },
+      'week': <Map<String, dynamic>>[],
+      'recent': <Map<String, dynamic>>[],
+      'stats': {'completed_this_week': 2, 'completed_total': 2},
+    });
+  }
+}
+
 void main() {
   late _Repo repo;
-  setUp(() => repo = _Repo());
+  late _Dashboard dashboard;
+  setUp(() {
+    repo = _Repo();
+    dashboard = _Dashboard();
+  });
 
   Future<void> open(WidgetTester tester, {double textScale = 1}) async {
     tester.view.physicalSize = const Size(1179, 2556);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final container = ProviderContainer(
-      overrides: [activityRepositoryProvider.overrideWithValue(repo)],
+      overrides: [
+        activityRepositoryProvider.overrideWithValue(repo),
+        dashboardRepositoryProvider.overrideWithValue(dashboard),
+      ],
     );
     addTearDown(container.dispose);
     container
@@ -105,6 +168,11 @@ void main() {
               initialLocation: '/done',
               routes: [
                 GoRoute(path: '/home', builder: (_, __) => const Text('Home')),
+                GoRoute(
+                  path: '/activity/:id',
+                  builder: (_, s) =>
+                      Text('Activity ${s.pathParameters['id']} ${s.uri.query}'),
+                ),
                 GoRoute(
                   path: '/done',
                   builder: (_, __) => const ActivityCompletionPage(
@@ -204,5 +272,26 @@ void main() {
       findsOneWidget,
     );
     expect(chosen(tester, 'Too easy'), isFalse);
+  });
+
+  testWidgets('Next opens the next of today\'s picks not done yet', (
+    tester,
+  ) async {
+    await open(tester);
+    final next = find.text('Next: Find the pair');
+    await tester.scrollUntilVisible(next, 100);
+    await tester.ensureVisible(next);
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(find.text('Activity a-3 rec=r-3'), findsOneWidget);
+  });
+
+  testWidgets('with nothing left today only Back to home shows', (
+    tester,
+  ) async {
+    dashboard.picks = [_pick(1, 'a-1', 'Story time together', true)];
+    await open(tester);
+    await tester.scrollUntilVisible(find.text('Back to home'), 100);
+    expect(find.textContaining('Next:'), findsNothing);
   });
 }
