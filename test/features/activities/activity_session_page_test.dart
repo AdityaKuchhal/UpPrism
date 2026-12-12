@@ -30,6 +30,7 @@ const _story = Activity(
 
 class _Repo implements ActivityRepository {
   final completes = <String>[];
+  final sentSeconds = <int?>[];
   Object? completeError;
 
   @override
@@ -44,8 +45,12 @@ class _Repo implements ActivityRepository {
   }) async => throw UnimplementedError();
 
   @override
-  Future<ActivityCompletion> completeSession(String sessionId) async {
+  Future<ActivityCompletion> completeSession(
+    String sessionId, {
+    int? activeSeconds,
+  }) async {
     completes.add(sessionId);
+    sentSeconds.add(activeSeconds);
     if (completeError != null) throw completeError!;
     return ActivityCompletion(
       sessionId: sessionId,
@@ -86,7 +91,8 @@ void main() {
     tester.view.physicalSize = const Size(1179, 2556);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    final started = DateTime.now().subtract(const Duration(minutes: 4));
+    // Opened hours ago and left: only time on the steps counts.
+    final started = DateTime.now().subtract(const Duration(hours: 3));
     await tester.pumpWidget(
       ProviderScope(
         overrides: [activityRepositoryProvider.overrideWithValue(repo)],
@@ -137,7 +143,7 @@ void main() {
     expect(find.text('Step 1 of 3'), findsOneWidget);
     expect(find.text('Get comfy'), findsOneWidget);
     expect(find.text('Sit close with the book'), findsOneWidget);
-    expect(find.textContaining('4:0'), findsOneWidget, reason: 'elapsed time');
+    expect(find.text('0:00'), findsOneWidget, reason: 'no step time yet');
 
     await tester.tap(find.text('Next step'));
     await tester.pump();
@@ -209,6 +215,35 @@ void main() {
     await nav.maybePop();
     await tester.pumpAndSettle();
     expect(find.text('Leave the activity?'), findsOneWidget);
+  });
+
+  testWidgets('the clock counts step time only and Finish sends it', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      prefs: {'activity_session_step_s-1': 2, 'activity_session_secs_s-1': 245},
+    );
+    expect(find.text('4:05'), findsOneWidget, reason: 'not 3 hours');
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('4:07'), findsOneWidget);
+
+    // In the background the clock stops.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump(const Duration(seconds: 30));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(find.text('4:07'), findsOneWidget, reason: 'paused while away');
+    expect(await SessionStepStore.readSeconds('s-1'), 247);
+
+    await tester.tap(find.text('Finish activity'));
+    await tester.pumpAndSettle();
+    expect(repo.sentSeconds, [247]);
+    expect(await SessionStepStore.readSeconds('s-1'), 0, reason: 'cleared');
   });
 
   testWidgets('reopening the session restores its step', (tester) async {

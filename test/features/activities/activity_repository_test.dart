@@ -38,7 +38,10 @@ class _FakeActivities implements ActivityRepository {
   }) async => throw UnimplementedError();
 
   @override
-  Future<ActivityCompletion> completeSession(String sessionId) async =>
+  Future<ActivityCompletion> completeSession(
+    String sessionId, {
+    int? activeSeconds,
+  }) async =>
       throw UnimplementedError();
 
   @override

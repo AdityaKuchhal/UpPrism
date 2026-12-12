@@ -28,8 +28,25 @@ class SessionStepStore {
   static Future<void> write(String sessionId, int step) async =>
       (await SharedPreferences.getInstance()).setInt(_key(sessionId), step);
 
-  static Future<void> clear(String sessionId) async =>
-      (await SharedPreferences.getInstance()).remove(_key(sessionId));
+  static String _secsKey(String sessionId) =>
+      'activity_session_secs_$sessionId';
+
+  /// Seconds spent on the steps so far. Counts only while the steps are on
+  /// screen, so a session left open and resumed later doesn't count the gap.
+  static Future<int> readSeconds(String sessionId) async =>
+      (await SharedPreferences.getInstance()).getInt(_secsKey(sessionId)) ?? 0;
+
+  static Future<void> writeSeconds(String sessionId, int seconds) async =>
+      (await SharedPreferences.getInstance()).setInt(
+        _secsKey(sessionId),
+        seconds,
+      );
+
+  static Future<void> clear(String sessionId) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_key(sessionId));
+    await prefs.remove(_secsKey(sessionId));
+  }
 }
 
 /// Splits "Title — detail" into a title and the instruction. Without a
@@ -75,7 +92,7 @@ String formatElapsed(Duration d) {
 }
 
 /// Guided activity (FT-044): one step at a time with Back and Next, a
-/// progress bar and the time since the session started. Finish only shows
+/// progress bar and the time spent on the steps. Finish only shows
 /// on the last step. Leaving asks first and never completes the session.
 class ActivitySessionPage extends ConsumerWidget {
   final String activityId;
@@ -140,11 +157,15 @@ class _Run extends ConsumerStatefulWidget {
   ConsumerState<_Run> createState() => _RunState();
 }
 
-class _RunState extends ConsumerState<_Run> {
+class _RunState extends ConsumerState<_Run> with WidgetsBindingObserver {
   int _step = 0;
   bool _restored = false;
-  late Duration _elapsed;
   Timer? _tick;
+
+  /// Seconds on the steps: one per tick while the app is in front.
+  int _secs = 0;
+  bool _foreground = true;
+  Duration get _elapsed => Duration(seconds: _secs);
   final _scroll = ScrollController();
 
   int get _count => widget.activity.steps.length;
@@ -153,9 +174,15 @@ class _RunState extends ConsumerState<_Run> {
   @override
   void initState() {
     super.initState();
-    _elapsed = DateTime.now().difference(widget.startedAt);
+    WidgetsBinding.instance.addObserver(this);
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      setState(() => _elapsed = DateTime.now().difference(widget.startedAt));
+      if (!_foreground || _finishing) return;
+      setState(() => _secs++);
+      // Saved every few seconds too, in case the app is killed.
+      if (_secs % 5 == 0) _save();
+    });
+    SessionStepStore.readSeconds(widget.sessionId).then((secs) {
+      if (mounted) setState(() => _secs += secs);
     });
     SessionStepStore.read(widget.sessionId).then((step) {
       if (!mounted) return;
@@ -166,8 +193,24 @@ class _RunState extends ConsumerState<_Run> {
     });
   }
 
+  void _save() {
+    if (_finished) return;
+    SessionStepStore.writeSeconds(widget.sessionId, _elapsed.inSeconds);
+  }
+
+  /// Stops the clock while the app is in the background.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final front = state == AppLifecycleState.resumed;
+    if (front == _foreground) return;
+    _foreground = front;
+    if (!front) _save();
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _save();
     _tick?.cancel();
     _scroll.dispose();
     super.dispose();
@@ -180,6 +223,7 @@ class _RunState extends ConsumerState<_Run> {
   }
 
   bool _finishing = false;
+  bool _finished = false;
 
   /// Records Finish (FT-045), then shows the done screen in place of this
   /// one. On failure the session stays open on this step with a retry.
@@ -190,7 +234,8 @@ class _RunState extends ConsumerState<_Run> {
     try {
       final done = await ref
           .read(activityRepositoryProvider)
-          .completeSession(widget.sessionId);
+          .completeSession(widget.sessionId, activeSeconds: _elapsed.inSeconds);
+      _finished = true;
       await SessionStepStore.clear(widget.sessionId);
       ref.invalidate(dashboardHomeProvider);
       if (!mounted) return;
