@@ -225,7 +225,12 @@ abstract class ActivityRepository {
   });
 
   /// Records Finish once; asking again returns the same completion.
-  Future<ActivityCompletion> completeSession(String sessionId);
+  /// [activeSeconds] is the time spent on the steps, which the server saves
+  /// as the duration (never more than the time since the session started).
+  Future<ActivityCompletion> completeSession(
+    String sessionId, {
+    int? activeSeconds,
+  });
 
   /// How many times [activityId] was finished for [childId] since Monday.
   Future<int> completedThisWeek(String childId, String activityId);
@@ -334,10 +339,13 @@ class SupabaseActivityRepository implements ActivityRepository {
   }
 
   @override
-  Future<ActivityCompletion> completeSession(String sessionId) async {
+  Future<ActivityCompletion> completeSession(
+    String sessionId, {
+    int? activeSeconds,
+  }) async {
     final rows = await SupabaseService.client.rpc(
       'complete_activity_session',
-      params: {'p_session_id': sessionId},
+      params: {'p_session_id': sessionId, 'p_active_seconds': activeSeconds},
     );
     return ActivityCompletion.fromRow(
       Map<String, dynamic>.from((rows as List).single as Map),

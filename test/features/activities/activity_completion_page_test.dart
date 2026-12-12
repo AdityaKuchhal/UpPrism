@@ -60,7 +60,10 @@ class _Repo implements ActivityRepository {
     DateTime? day,
   }) async => const [];
   @override
-  Future<ActivityCompletion> completeSession(String sessionId) async =>
+  Future<ActivityCompletion> completeSession(
+    String sessionId, {
+    int? activeSeconds,
+  }) async =>
       throw UnimplementedError();
   @override
   Future<ActivitySession> startSession(
