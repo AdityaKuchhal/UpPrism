@@ -9,7 +9,9 @@ import 'package:go_router/go_router.dart';
 import 'package:upprism/features/dashboard/data/dashboard_repository.dart';
 import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
+import 'package:upprism/features/assessment/presentation/pages/domain_detail_page.dart';
 import 'package:upprism/features/progress/data/activity_history_repository.dart';
+import 'package:upprism/features/progress/data/assessment_history_repository.dart';
 import 'package:upprism/features/progress/presentation/pages/progress_page.dart';
 
 final _now = DateTime.now();
@@ -46,6 +48,69 @@ class _History implements ActivityHistoryRepository {
   }
 }
 
+const _codes = [
+  'communication',
+  'cognitive',
+  'daily_living',
+  'attention_play',
+  'fine_motor',
+  'sensory',
+  'social_emotional',
+  'gross_motor',
+];
+
+Map<String, dynamic> _record(int number, DateTime at, {String? oddLevel}) => {
+  'assessment_id': 'as-$number',
+  'number': number,
+  'submitted_at': at.toUtc().toIso8601String(),
+  'completed_at': at.toUtc().toIso8601String(),
+  'question_bank_version': 'qb-$number',
+  'scoring_version': 'sc-$number',
+  'domains': [
+    for (var i = 0; i < 8; i++)
+      {
+        'domain_code': _codes[i],
+        'raw_score': i,
+        'max_score': 8,
+        'percentage': i * 12.5,
+        'display_level': i == 0 && oddLevel != null
+            ? oddLevel
+            : i < 2
+            ? 'Emerging'
+            : i < 5
+            ? 'Building'
+            : 'Consistent',
+        'explanation': 'stored',
+      },
+  ],
+  'strongest': ['gross_motor', 'sensory', 'social_emotional'],
+  'focus': ['communication', 'cognitive', 'daily_living'],
+};
+
+class _Questionnaires implements AssessmentHistoryRepository {
+  Map<String, dynamic> reply = {
+    'scored': [
+      _record(2, DateTime(2026, 12, 10)),
+      _record(1, DateTime(2026, 12, 3), oddLevel: 'Consistent'),
+    ],
+    'unfinished': [
+      {
+        'assessment_id': 'as-3',
+        'status': 'in_progress',
+        'started_at': DateTime(2026, 12, 12).toUtc().toIso8601String(),
+        'answered': 5,
+      },
+    ],
+  };
+  bool fails = false;
+
+  @override
+  Future<AssessmentHistory> history(String childId) async {
+    if (fails) throw Exception('offline');
+    return AssessmentHistory.fromJson(reply);
+  }
+}
+
 class _NoDashboard implements DashboardRepository {
   @override
   Future<DashboardHome> home(String childId, {DateTime? day}) =>
@@ -54,7 +119,11 @@ class _NoDashboard implements DashboardRepository {
 
 void main() {
   late _History repo;
-  setUp(() => repo = _History());
+  late _Questionnaires questionnaires;
+  setUp(() {
+    repo = _History();
+    questionnaires = _Questionnaires();
+  });
 
   Future<void> open(WidgetTester tester, {double textScale = 1}) async {
     tester.view.physicalSize = const Size(1179, 2556);
@@ -64,6 +133,7 @@ void main() {
       overrides: [
         activityHistoryRepositoryProvider.overrideWithValue(repo),
         dashboardRepositoryProvider.overrideWithValue(_NoDashboard()),
+        assessmentHistoryRepositoryProvider.overrideWithValue(questionnaires),
       ],
     );
     addTearDown(container.dispose);
@@ -209,11 +279,87 @@ void main() {
     await open(tester, textScale: 2);
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Development'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('Questionnaires'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Development lists questionnaires newest first, kept apart '
+      'from the unfinished one, then where the child is now', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Development'));
+    await tester.pumpAndSettle();
     expect(
-      find.text('Your check-in results will show here soon.'),
+      find.text(
+        "What you've seen Maya do, from her questionnaires. "
+        "Practice doesn't change these.",
+      ),
       findsOneWidget,
     );
-    expect(tester.takeException(), isNull);
+    final second = tester.getTopLeft(find.text('Second questionnaire'));
+    final first = tester.getTopLeft(find.text('First questionnaire'));
+    expect(second.dy, lessThan(first.dy));
+    expect(find.text('10 December 2026'), findsOneWidget);
+    expect(
+      find.text(
+        'Strongest in Gross Motor, Sensory and Social & Emotional. '
+        'Focusing on Communication, Cognitive and Daily Living.',
+      ),
+      findsNWidgets(2),
+    );
+    await tester.scrollUntilVisible(find.text('Not finished'), 200);
+    expect(find.text('Started 12 December 2026'), findsOneWidget);
+    expect(
+      find.text("5 questions answered. It's added here once it's finished."),
+      findsOneWidget,
+    );
+    await tester.scrollUntilVisible(find.text('Gross Motor'), 200);
+    expect(find.text('Where Maya is now'), findsOneWidget);
+    expect(find.text('Consistent'), findsNWidgets(3));
+    expect(
+      find.textContaining(
+        RegExp(r'improv|score|%|gain|better', caseSensitive: false),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('a past questionnaire shows what was stored, and its versions', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.text('Development'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('First questionnaire'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 December 2026'), findsOneWidget);
+    expect(find.text('What you saw then'), findsOneWidget);
+    // Stored as Consistent even though it's the lowest: shown as stored.
+    expect(find.bySemanticsLabel('Communication, Consistent'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('question set qb-1 and scoring sc-1'),
+      200,
+    );
+    final row = find.descendant(
+      of: find.byType(QuestionnaireRecordPage),
+      matching: find.bySemanticsLabel('Communication, Consistent'),
+    );
+    await tester.scrollUntilVisible(row, -200);
+    await tester.tap(row);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(DomainDetailPage), findsOneWidget);
+  });
+
+  testWidgets('a failed questionnaire load offers Try again', (tester) async {
+    questionnaires.fails = true;
+    await open(tester);
+    await tester.tap(find.text('Development'));
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't load the questionnaires"), findsOneWidget);
+    questionnaires.fails = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('First questionnaire'), findsOneWidget);
   });
 }

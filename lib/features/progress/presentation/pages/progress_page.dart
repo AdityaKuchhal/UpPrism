@@ -11,10 +11,13 @@ import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/buttons/app_back_button.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/layout/status_bar_backing.dart';
 import '../../../../core/widgets/overlays/app_bottom_sheet.dart';
+import '../../../assessment/data/assessment_repository.dart';
 import '../../../assessment/domain/results_sections.dart';
+import '../../../assessment/presentation/pages/domain_detail_page.dart';
 import '../../../auth/presentation/widgets/auth_layout.dart';
 import '../../../dashboard/data/dashboard_repository.dart';
 import '../../../dashboard/presentation/pages/dashboard_page.dart'
@@ -23,6 +26,9 @@ import '../../../onboarding/data/child_repository.dart';
 import '../../../onboarding/domain/models/child_model.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../data/activity_history_repository.dart';
+import '../../data/assessment_history_repository.dart';
+
+part 'development_view.dart';
 
 /// Progress tab (V2 deck slide 8, spec 10.7.4/10.7.5). Practice lists the
 /// activities finished with the child, newest first, a page at a time
@@ -144,7 +150,15 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
 
     final List<Widget> content;
     if (!_practice) {
-      content = const [_DevelopmentSoon()];
+      content = [
+        if (child == null)
+          const Padding(
+            padding: EdgeInsets.only(top: 80),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else
+          _Development(child: child),
+      ];
     } else if (_entries.isNotEmpty) {
       content = [
         const _SectionTitle('Recent'),
@@ -227,7 +241,11 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
               ? list
               : RefreshIndicator(
                   color: scheme.primary,
-                  onRefresh: () => _reload(child.id),
+                  onRefresh: () => _practice
+                      ? _reload(child.id)
+                      : ref
+                            .refresh(assessmentHistoryProvider(child.id).future)
+                            .then((_) {}, onError: (Object _) {}),
                   child: list,
                 ),
         ),
@@ -372,7 +390,9 @@ class _Panel extends ConsumerWidget {
             practice
                 ? 'Time you spend practising with $name. This shows effort, '
                       'not developmental change.'
-                : 'How $name is doing in each area, from your check-ins.',
+                : "What you've seen $name do, from "
+                      '${_possessive(c?.gender ?? '')} questionnaires. '
+                      "Practice doesn't change these.",
             style: AppTypography.typeCaption.copyWith(
               fontSize: 14,
               height: 20 / 14,
@@ -798,10 +818,15 @@ class _OutlinedPill extends ConsumerWidget {
 }
 
 class _LoadFailed extends ConsumerWidget {
+  final String title;
   final bool busy;
   final VoidCallback onRetry;
 
-  const _LoadFailed({required this.busy, required this.onRetry});
+  const _LoadFailed({
+    this.title = "Couldn't load your activities",
+    required this.busy,
+    required this.onRetry,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -813,7 +838,7 @@ class _LoadFailed extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            "Couldn't load your activities",
+            title,
             style: AppTypography.typeCardTitle.copyWith(
               color: scheme.textPrimary,
             ),
@@ -830,26 +855,6 @@ class _LoadFailed extends ConsumerWidget {
             onPressed: onRetry,
           ),
         ],
-      ),
-    );
-  }
-}
-
-// ─── Development ──────────────────────────────────────────────────────────
-
-/// Placeholder until check-in history lands (FT-050/FT-051).
-class _DevelopmentSoon extends ConsumerWidget {
-  const _DevelopmentSoon();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = ref.watch(activeColorSchemeProvider);
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.space5),
-      decoration: _whiteCard(scheme),
-      child: Text(
-        'Your check-in results will show here soon.',
-        style: AppTypography.typeBody.copyWith(color: scheme.textSecondary),
       ),
     );
   }
