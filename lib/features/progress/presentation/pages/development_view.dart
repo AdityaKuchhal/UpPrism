@@ -89,7 +89,177 @@ class _Development extends ConsumerWidget {
           _SectionTitle('Where ${child.name} is now'),
           _LevelList(domains: latest.domains),
         ],
+        const SizedBox(height: 26),
+        _CheckInAgain(child: child, history: loaded),
       ],
+    );
+  }
+}
+
+/// Take the questionnaire again (FT-052): any time, never blocked by dates.
+/// An unfinished one is picked up instead of starting another.
+class _CheckInAgain extends ConsumerWidget {
+  final ChildModel child;
+  final AssessmentHistory history;
+
+  const _CheckInAgain({required this.child, required this.history});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final draft = history.unfinished
+        .where((u) => u.status == 'in_progress')
+        .isNotEmpty;
+    final note = draft
+        ? 'Your answers so far are kept.'
+        : history.scored.length < 2
+        ? 'Any time. Changes show once there are two to compare.'
+        : 'Any time.';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Material(
+          color: scheme.isDark
+              ? scheme.surface
+              : Colors.white.withValues(alpha: 0.9),
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: scheme.isDark ? scheme.border : const Color(0xFFD1E4DE),
+            ),
+          ),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: () async {
+              if (!draft && await _confirm(context, child) != true) return;
+              if (context.mounted) context.go(AppRoutes.checkIn);
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 54),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.refresh_rounded,
+                      size: 18,
+                      color: scheme.primaryStrong,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        draft
+                            ? 'Continue the questionnaire'
+                            : 'Take the questionnaire again',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.typeBodyStrong.copyWith(
+                          fontSize: 16,
+                          color: scheme.primaryStrong,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          note,
+          textAlign: TextAlign.center,
+          style: AppTypography.typeCaption.copyWith(
+            color: scheme.textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  static Future<bool?> _confirm(BuildContext context, ChildModel child) {
+    final they = switch (child.gender) {
+      'girl' => ('her', 'she'),
+      'boy' => ('his', 'he'),
+      _ => ('their', 'they'),
+    };
+    return showAppBottomSheet<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (context) =>
+          _AgainSheet(name: child.name, possessive: they.$1, subject: they.$2),
+    );
+  }
+}
+
+class _AgainSheet extends ConsumerWidget {
+  final String name;
+  final String possessive;
+  final String subject;
+
+  const _AgainSheet({
+    required this.name,
+    required this.possessive,
+    required this.subject,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                'Take the questionnaire again',
+                style: AppTypography.typeSection.copyWith(
+                  color: scheme.textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'The questions follow $name\'s age today, so some may be new '
+              'or a step harder than last time. That\'s expected as '
+              '$subject grows.',
+              style: AppTypography.typeBody.copyWith(
+                color: scheme.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Earlier results stay as they were. You can stop part way and '
+              'pick up later.',
+              style: AppTypography.typeBody.copyWith(
+                color: scheme.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 22),
+            AppButton.primary(
+              label: 'Start',
+              onPressed: () => Navigator.of(context).pop(true),
+            ),
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(
+                'Not now',
+                style: AppTypography.typeBodyStrong.copyWith(
+                  color: scheme.primaryStrong,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

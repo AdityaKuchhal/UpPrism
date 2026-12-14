@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../dashboard/data/dashboard_repository.dart';
+import '../../../progress/data/assessment_history_repository.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
@@ -33,7 +35,10 @@ final chosenFocusAreasProvider = StateProvider<List<String>?>((ref) => null);
 /// a domain from Still building onto a focus area to swap them, and goes
 /// on with Build the plan.
 class ResultsPage extends ConsumerStatefulWidget {
-  const ResultsPage({super.key});
+  /// After a repeat check-in (FT-052).
+  final bool repeat;
+
+  const ResultsPage({super.key, this.repeat = false});
 
   @override
   ConsumerState<ResultsPage> createState() => _ResultsPageState();
@@ -141,6 +146,11 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
       // Long enough to see the last step tick over.
       await Future<void>.delayed(const Duration(milliseconds: 600));
       if (!mounted) return;
+      if (widget.repeat) {
+        // Home and Progress stay alive under the tabs: show the new plan.
+        ref.invalidate(assessmentHistoryProvider);
+        ref.invalidate(dashboardHomeProvider);
+      }
       context.go(AppRoutes.home);
     } catch (e) {
       debugPrint('Building the plan failed at $_planStep: $e');

@@ -140,6 +140,10 @@ final assessmentHistoryRepositoryProvider =
       (_) => const SupabaseAssessmentHistoryRepository(),
     );
 
+/// Set when leaving a repeat check-in part way, so Progress opens on
+/// Development, where it was started.
+final progressOpensDevelopmentProvider = StateProvider<bool>((_) => false);
+
 final assessmentHistoryProvider = FutureProvider.autoDispose
     .family<AssessmentHistory, String>(
       (ref, childId) =>

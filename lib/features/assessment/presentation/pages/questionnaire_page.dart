@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../progress/data/assessment_history_repository.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/services/navigation_service.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -31,7 +32,11 @@ import '../widgets/communication_alert.dart';
 /// The questionnaire, one question per screen (FT-024, Frontend Spec v3
 /// Questionnaire, V2 deck slide 3 "Question 1").
 class QuestionnairePage extends ConsumerStatefulWidget {
-  const QuestionnairePage({super.key});
+  /// A check-in after the first (FT-052): no intro sheet, Close goes back
+  /// to Progress, and the results open outside onboarding.
+  final bool repeat;
+
+  const QuestionnairePage({super.key, this.repeat = false});
 
   @override
   ConsumerState<QuestionnairePage> createState() => _QuestionnairePageState();
@@ -111,6 +116,12 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
     if (child == null) {
       setState(() => _failed = true);
       return false;
+    }
+    if (widget.repeat) {
+      // A new check-in, or the unfinished one: never the scored one.
+      ref.read(activeAssessmentProvider.notifier).state = null;
+      await beginCheckIn(ref, child.id);
+      return mounted;
     }
     if (await AssessmentIntroSeen.get(child.id)) {
       // Start was tapped before: pick up that check-in.
@@ -291,6 +302,7 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
   /// app has nowhere else to go until the first check-in is done, so this
   /// signs out like Not now, and signing in again resumes here.
   Future<void> _close() async {
+    if (widget.repeat) return _leave();
     await _save();
     await _flush();
     if (_pending.isNotEmpty && mounted) {
@@ -320,6 +332,43 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
       }
     }
     await _signOut();
+  }
+
+  /// Repeat check-in: answers are kept, so just go back to Progress, where
+  /// it shows as not finished.
+  Future<void> _leave() async {
+    await _save();
+    await _flush();
+    if (_pending.isNotEmpty && mounted) {
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Some answers aren\'t saved yet'),
+          content: const Text(
+            'Check your connection and try again. If you leave now, your '
+            'last answers won\'t be kept.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Leave anyway'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Try again'),
+            ),
+          ],
+        ),
+      );
+      if (leave != true) {
+        _flush();
+        return;
+      }
+    }
+    ref.read(activeAssessmentProvider.notifier).state = null;
+    ref.invalidate(assessmentHistoryProvider);
+    ref.read(progressOpensDevelopmentProvider.notifier).state = true;
+    if (mounted) context.go(AppRoutes.progress);
   }
 
   Future<void> _signOut() async {
@@ -443,7 +492,11 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
       }
       if (!mounted) return;
       ref.read(questionnaireNotifierProvider.notifier).resetQuestionnaire();
-      context.go(AppRoutes.onboardingPriorities);
+      context.go(
+        widget.repeat
+            ? AppRoutes.checkInResults
+            : AppRoutes.onboardingPriorities,
+      );
     } catch (e) {
       debugPrint('Preparing the results failed at $_prep: $e');
       if (!mounted) return;
@@ -484,6 +537,7 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
                   gender: ChildGender.fromValue(child?.gender),
                   onContinue: () => setState(() => _welcome = false),
                   onNotNow: _close,
+                  repeat: widget.repeat,
                 )
               : flow != null && _paused
               ? _Paused(
@@ -526,7 +580,10 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
                   onRetrySave: _flush,
                 )
               : _failed
-              ? _LoadFailed(onRetry: _load, onClose: _signOut)
+              ? _LoadFailed(
+                  onRetry: _load,
+                  onClose: widget.repeat ? _leave : _signOut,
+                )
               : const Center(child: CircularProgressIndicator()),
         ),
       ),
@@ -1516,6 +1573,9 @@ class _WelcomeBack extends ConsumerWidget {
   final VoidCallback onContinue;
   final VoidCallback onNotNow;
 
+  /// A check-in after the first: the plan and dashboard are already open.
+  final bool repeat;
+
   const _WelcomeBack({
     required this.flow,
     required this.parentName,
@@ -1523,6 +1583,7 @@ class _WelcomeBack extends ConsumerWidget {
     required this.gender,
     required this.onContinue,
     required this.onNotNow,
+    this.repeat = false,
   });
 
   @override
@@ -1647,8 +1708,11 @@ class _WelcomeBack extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSpacing.space4),
                 Text(
-                  '$pronoun plan and dashboard open once the questionnaire '
-                  'and focus areas are done.',
+                  repeat
+                      ? 'Earlier results stay as they were until this one '
+                            'is finished.'
+                      : '$pronoun plan and dashboard open once the '
+                            'questionnaire and focus areas are done.',
                   textAlign: TextAlign.center,
                   style: AppTypography.typeLabel.copyWith(
                     color: scheme.textSecondary,

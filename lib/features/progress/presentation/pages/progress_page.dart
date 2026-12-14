@@ -45,7 +45,7 @@ class ProgressPage extends ConsumerStatefulWidget {
 }
 
 class _ProgressPageState extends ConsumerState<ProgressPage> {
-  var _practice = true;
+  late var _practice = !ref.read(progressOpensDevelopmentProvider);
 
   final _entries = <HistoryEntry>[];
   String? _childId;
@@ -60,6 +60,7 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
     super.initState();
     // setState isn't allowed until the first frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(progressOpensDevelopmentProvider.notifier).state = false;
       if (!mounted) return;
       final child = ref.read(childNotifierProvider);
       if (child == null) {
@@ -136,6 +137,14 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
   Widget build(BuildContext context) {
     final scheme = ref.watch(activeColorSchemeProvider);
     final child = ref.watch(childNotifierProvider);
+
+    ref.listen<bool>(progressOpensDevelopmentProvider, (_, open) {
+      if (!open) return;
+      setState(() => _practice = false);
+      Future.microtask(
+        () => ref.read(progressOpensDevelopmentProvider.notifier).state = false,
+      );
+    });
 
     ref.listen<ChildModel?>(childNotifierProvider, (_, next) {
       if (next != null && next.id != _childId) _reload(next.id);

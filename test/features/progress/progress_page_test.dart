@@ -49,6 +49,12 @@ class _History implements ActivityHistoryRepository {
   }
 }
 
+final _vertical = find
+    .byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+    )
+    .first;
+
 const _codes = [
   'communication',
   'cognitive',
@@ -184,6 +190,10 @@ void main() {
               initialLocation: '/progress',
               routes: [
                 GoRoute(path: '/home', builder: (_, __) => const Text('Home')),
+                GoRoute(
+                  path: '/check-in',
+                  builder: (_, __) => const Text('Questionnaire'),
+                ),
                 GoRoute(
                   path: '/progress',
                   builder: (_, __) => const ProgressPage(),
@@ -425,5 +435,53 @@ void main() {
     await tester.tap(find.text("Couldn't load this week. Try again"));
     await tester.pumpAndSettle();
     expect(find.text('2 activities'), findsOneWidget);
+  });
+
+  testWidgets('Take the questionnaire again explains first, then starts', (
+    tester,
+  ) async {
+    questionnaires.reply = {
+      'scored': [_record(1, DateTime(2026, 12, 3))],
+      'unfinished': <Map<String, dynamic>>[],
+    };
+    await open(tester);
+    await tester.tap(find.text('Development'));
+    await tester.pumpAndSettle();
+    final again = find.text('Take the questionnaire again');
+    await tester.dragUntilVisible(again, _vertical, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Any time. Changes show once there are two to compare.'),
+      findsOneWidget,
+    );
+    await tester.tap(again);
+    await tester.pumpAndSettle();
+    expect(find.textContaining("follow Maya's age today"), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    expect(find.text('Questionnaire'), findsNothing);
+    await tester.tap(again);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+    expect(find.text('Questionnaire'), findsOneWidget);
+  });
+
+  testWidgets('an unfinished questionnaire is continued, no sheet', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.text('Development'));
+    await tester.pumpAndSettle();
+    final go = find.text('Continue the questionnaire');
+    await tester.dragUntilVisible(go, _vertical, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    debugPrint(
+      'DBG ${tester.getCenter(go)} ${tester.state<ScrollableState>(_vertical).position.pixels} ${tester.state<ScrollableState>(_vertical).position.maxScrollExtent}',
+    );
+    expect(find.text('Your answers so far are kept.'), findsOneWidget);
+    await tester.tap(go);
+    await tester.pumpAndSettle();
+    expect(find.text('Questionnaire'), findsOneWidget);
   });
 }
