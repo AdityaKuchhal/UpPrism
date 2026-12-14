@@ -44,6 +44,14 @@ class _FakeChildren implements ChildRepository {
     updated.add(child);
     if (fail) throw Exception('timeout');
   }
+
+  final List<String> deleted = [];
+
+  @override
+  Future<void> delete(String childId) async {
+    deleted.add(childId);
+    if (fail) throw Exception('timeout');
+  }
 }
 
 class _FakeAssessments implements AssessmentRepository {
@@ -124,6 +132,7 @@ class _Host {
           path: AppRoutes.profile,
           builder: (_, _) => const Text('PROFILE'),
         ),
+        GoRoute(path: AppRoutes.home, builder: (_, _) => const Text('HOME')),
         GoRoute(
           path: AppRoutes.onboardingAssessment,
           builder: (_, _) => const Text('CHECK-IN INTRO'),
@@ -482,6 +491,65 @@ void main() {
       );
       expect(find.text('Mia'), findsOneWidget);
       expect(host.container.read(childNotifierProvider)!.name, 'Maya');
+    });
+
+    testWidgets(
+      'Delete asks for the name, then deletes and forgets the child',
+      (tester) async {
+        final host = _Host()..editing = maya();
+        await tester.pumpWidget(host.build());
+        await tester.pumpAndSettle();
+
+        await _tap(tester, find.byKey(const ValueKey('delete-child')));
+        expect(find.text("Delete Maya's profile?"), findsOneWidget);
+        expect(find.textContaining("can't be undone"), findsOneWidget);
+
+        // Not until the name is typed.
+        await tester.tap(find.byKey(const ValueKey('delete-child-go')));
+        await tester.pumpAndSettle();
+        expect(host.children.deleted, isEmpty);
+
+        await tester.enterText(
+          find.descendant(
+            of: find.byKey(const ValueKey('delete-child-confirm')),
+            matching: find.byType(EditableText),
+          ),
+          ' maya ',
+        );
+        await tester.pump();
+        await _tap(tester, find.byKey(const ValueKey('delete-child-go')));
+
+        expect(host.children.deleted, ['child-1']);
+        expect(host.container.read(childNotifierProvider), isNull);
+        expect(find.text('HOME'), findsOneWidget);
+      },
+    );
+
+    testWidgets('Cancel and a failed delete keep the child', (tester) async {
+      final host = _Host()..editing = maya();
+      await tester.pumpWidget(host.build());
+      await tester.pumpAndSettle();
+
+      await _tap(tester, find.byKey(const ValueKey('delete-child')));
+      await _tap(tester, find.text('Cancel'));
+      expect(host.children.deleted, isEmpty);
+
+      host.children.fail = true;
+      await _tap(tester, find.byKey(const ValueKey('delete-child')));
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('delete-child-confirm')),
+          matching: find.byType(EditableText),
+        ),
+        'Maya',
+      );
+      await tester.pump();
+      await _tap(tester, find.byKey(const ValueKey('delete-child-go')));
+      expect(
+        find.textContaining("Couldn't delete the profile"),
+        findsOneWidget,
+      );
+      expect(host.container.read(childNotifierProvider)?.id, 'child-1');
     });
 
     testWidgets('a legacy relationship must be chosen again', (tester) async {

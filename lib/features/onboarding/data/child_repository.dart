@@ -141,6 +141,10 @@ abstract class ChildRepository {
   /// Saves edits to an existing child (FT-020). Past check-ins keep the
   /// age they started with.
   Future<void> update(NewChild child);
+
+  /// Deletes the child and everything recorded about them (FT-054). Owner
+  /// only; the server refuses anyone else.
+  Future<void> delete(String childId);
 }
 
 /// supabase/migrations/20261207000000_create_child_profile.sql
@@ -162,6 +166,15 @@ class SupabaseChildRepository implements ChildRepository {
     await SupabaseService.client.rpc(
       'update_child_profile',
       params: _params(child),
+    );
+  }
+
+  /// supabase/migrations/20261231000000_delete_child.sql
+  @override
+  Future<void> delete(String childId) async {
+    await SupabaseService.client.rpc(
+      'delete_child',
+      params: {'p_child_id': childId},
     );
   }
 
