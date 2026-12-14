@@ -17,6 +17,10 @@ import '../../../../core/widgets/buttons/app_back_button.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/chips/app_chip.dart';
 import '../../../../core/widgets/inputs/app_text_field.dart';
+import '../../../../core/services/navigation_service.dart';
+import '../../../../core/widgets/overlays/app_bottom_sheet.dart';
+import '../../../assessment/data/assessment_repository.dart';
+import '../../../assessment/data/questionnaire_draft_store.dart';
 import '../../../assessment/presentation/widgets/assessment_intro_sheet.dart';
 import '../../../auth/data/auth_gateway.dart';
 import '../../../auth/presentation/widgets/auth_layout.dart';
@@ -24,6 +28,7 @@ import '../../../auth/presentation/widgets/auth_step_scaffold.dart';
 import '../../data/child_repository.dart';
 import '../../domain/models/child_model.dart';
 import '../providers/onboarding_provider.dart';
+import '../widgets/delete_child_sheet.dart';
 
 typedef DatePicker = Future<DateTime?> Function(
   BuildContext context,
@@ -255,6 +260,33 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
     if (saved && mounted) await _offerIntro(child);
   }
 
+  /// FT-054: confirm, delete on the server, then forget the child on this
+  /// device and go home. The guard sends a parent with no child left to
+  /// create one.
+  Future<void> _confirmDelete() async {
+    final child = _original;
+    if (child == null) return;
+    final deleted = await showAppBottomSheet<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (_) => DeleteChildSheet(childId: child.id, name: child.name),
+    );
+    if (deleted != true || !mounted) return;
+    await QuestionnaireDraftStore.clear(child.id);
+    await ref
+        .read(themeNotifierProvider.notifier)
+        .setFamilyOverride(child.id, null);
+    if (!mounted) return;
+    ref.read(activeAssessmentProvider.notifier).state = null;
+    ref.read(childNotifierProvider.notifier).clearChild();
+    final userId = ref.read(authGatewayProvider).currentUserId;
+    if (userId != null) {
+      ref.read(onboardingCompleteCacheProvider.notifier).invalidate(userId);
+    }
+    await NavigationService.loadActiveChildIfAny(ref);
+    if (mounted) context.go(AppRoutes.home);
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = ref.watch(activeColorSchemeProvider);
@@ -404,13 +436,42 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
                   AppSpacing.space6,
                   AppSpacing.space4,
                 ),
-                child: AppButton.primary(
-                  label: widget.editing ? 'Save changes' : 'Continue',
-                  trailingIcon: widget.editing
-                      ? null
-                      : Icons.arrow_forward_rounded,
-                  isLoading: _saving,
-                  onPressed: _saving ? null : _continue,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppButton.primary(
+                      label: widget.editing ? 'Save changes' : 'Continue',
+                      trailingIcon: widget.editing
+                          ? null
+                          : Icons.arrow_forward_rounded,
+                      isLoading: _saving,
+                      onPressed: _saving ? null : _continue,
+                    ),
+                    if (widget.editing && _original != null) ...[
+                      const SizedBox(height: AppSpacing.space2),
+                      Semantics(
+                        button: true,
+                        label: "Delete ${_original!.name}'s profile",
+                        excludeSemantics: true,
+                        child: TextButton(
+                          key: const ValueKey('delete-child'),
+                          onPressed: _saving ? null : _confirmDelete,
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size.fromHeight(48),
+                            foregroundColor: AppColors.error,
+                          ),
+                          child: Text(
+                            "Delete ${_original!.name}'s profile",
+                            textAlign: TextAlign.center,
+                            style: AppTypography.typeButton.copyWith(
+                              color: AppColors.error,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],

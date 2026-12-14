@@ -25,6 +25,10 @@ class QuestionnaireDraftStore {
       (await SharedPreferences.getInstance())
           .setString(_key(childId), jsonEncode(json));
 
+  /// Drops one child's draft on this device.
+  static Future<void> clear(String childId) async =>
+      (await SharedPreferences.getInstance()).remove(_key(childId));
+
   /// Drops every child's draft on this device.
   static Future<void> clearAll() async {
     final prefs = await SharedPreferences.getInstance();
