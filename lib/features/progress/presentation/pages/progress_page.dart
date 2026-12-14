@@ -27,8 +27,10 @@ import '../../../onboarding/domain/models/child_model.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../data/activity_history_repository.dart';
 import '../../data/assessment_history_repository.dart';
+import '../../data/practice_week_repository.dart';
 
 part 'development_view.dart';
+part 'practice_week_view.dart';
 
 /// Progress tab (V2 deck slide 8, spec 10.7.4/10.7.5). Practice lists the
 /// activities finished with the child, newest first, a page at a time
@@ -81,6 +83,7 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
   /// Starts again from the newest entry.
   Future<void> _reload(String childId) async {
     final gen = ++_generation;
+    ref.invalidate(practiceWeekProvider(childId));
     setState(() {
       _childId = childId;
       _loading = true;
@@ -161,6 +164,7 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
       ];
     } else if (_entries.isNotEmpty) {
       content = [
+        if (child != null) _PracticeWeekSection(childId: child.id),
         const _SectionTitle('Recent'),
         _HistoryList(entries: _entries, onOpen: _open),
         if (_moreFailed)

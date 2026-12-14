@@ -12,6 +12,7 @@ import 'package:upprism/features/onboarding/presentation/providers/onboarding_pr
 import 'package:upprism/features/assessment/presentation/pages/domain_detail_page.dart';
 import 'package:upprism/features/progress/data/activity_history_repository.dart';
 import 'package:upprism/features/progress/data/assessment_history_repository.dart';
+import 'package:upprism/features/progress/data/practice_week_repository.dart';
 import 'package:upprism/features/progress/presentation/pages/progress_page.dart';
 
 final _now = DateTime.now();
@@ -111,6 +112,25 @@ class _Questionnaires implements AssessmentHistoryRepository {
   }
 }
 
+class _Week implements PracticeWeekRepository {
+  bool fails = false;
+
+  @override
+  Future<PracticeWeek> week(String childId, DateTime day) async {
+    if (fails) throw Exception('offline');
+    final today = DateTime(day.year, day.month, day.day);
+    final monday = today.subtract(Duration(days: today.weekday - 1));
+    final days = List.filled(7, 0)..[today.weekday - 1] = 2;
+    return PracticeWeek(
+      monday: monday,
+      days: days,
+      completed: 2,
+      seconds: 17 * 60,
+      focusAreas: const [('communication', 1), ('cognitive', 0)],
+    );
+  }
+}
+
 class _NoDashboard implements DashboardRepository {
   @override
   Future<DashboardHome> home(String childId, {DateTime? day}) =>
@@ -120,9 +140,11 @@ class _NoDashboard implements DashboardRepository {
 void main() {
   late _History repo;
   late _Questionnaires questionnaires;
+  late _Week week;
   setUp(() {
     repo = _History();
     questionnaires = _Questionnaires();
+    week = _Week();
   });
 
   Future<void> open(WidgetTester tester, {double textScale = 1}) async {
@@ -134,6 +156,7 @@ void main() {
         activityHistoryRepositoryProvider.overrideWithValue(repo),
         dashboardRepositoryProvider.overrideWithValue(_NoDashboard()),
         assessmentHistoryRepositoryProvider.overrideWithValue(questionnaires),
+        practiceWeekRepositoryProvider.overrideWithValue(week),
       ],
     );
     addTearDown(container.dispose);
@@ -361,5 +384,46 @@ void main() {
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(find.text('First questionnaire'), findsOneWidget);
+  });
+
+  testWidgets('Practice shows this week and by focus area, counts only', (
+    tester,
+  ) async {
+    repo.all = [_entry(0)];
+    await open(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('This week'), findsOneWidget);
+    expect(find.text('2 activities'), findsOneWidget);
+    expect(find.text('17 min together'), findsOneWidget);
+    expect(find.text('Mo'), findsOneWidget);
+    expect(find.text('Su'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Not yet'), 200);
+    expect(find.text('By focus area'), findsOneWidget);
+    expect(find.text('1 this week'), findsOneWidget);
+    expect(find.text('Cognitive'), findsOneWidget);
+    expect(
+      find.textContaining(
+        RegExp(r'improv|%|gain|better|score', caseSensitive: false),
+      ),
+      findsNothing,
+    );
+    final week = tester.getTopLeft(find.text('This week'));
+    final recent = tester.getTopLeft(find.text('Recent'));
+    expect(week.dy, lessThan(recent.dy));
+  });
+
+  testWidgets('a failed week load keeps Recent and offers Try again', (
+    tester,
+  ) async {
+    repo.all = [_entry(0)];
+    week.fails = true;
+    await open(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Recent'), findsOneWidget);
+    expect(find.text("Couldn't load this week. Try again"), findsOneWidget);
+    week.fails = false;
+    await tester.tap(find.text("Couldn't load this week. Try again"));
+    await tester.pumpAndSettle();
+    expect(find.text('2 activities'), findsOneWidget);
   });
 }
