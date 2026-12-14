@@ -1,23 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
-import '../../../../core/constants/app_constants.dart';
 import '../../../../core/monitoring/analytics_event.dart';
 import '../../../../core/monitoring/analytics_service.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/overlays/app_bottom_sheet.dart';
+import '../../../assessment/domain/results_sections.dart';
+import '../../../auth/data/auth_gateway.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../dashboard/data/dashboard_repository.dart';
 import '../../../onboarding/data/child_repository.dart';
 import '../../../onboarding/domain/models/child_model.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../progress/data/assessment_history_repository.dart';
 
-// Bottom-nav tab (see lib/core/router/app_shell.dart) — no back button.
-// Sign-out below doesn't need an explicit navigation call: route_guards.dart
-// redirects to /sign-in the instant authProvider flips to unauthenticated.
+// Profile tab (FT-053, spec 10.7.8/10.7.9). Bottom-nav tab, no back
+// button. Sign-out needs no navigation: route_guards.dart sends the user to
+// /sign-in the moment authProvider flips to signed out.
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
 
@@ -25,131 +31,614 @@ class ProfilePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
     final child = ref.watch(childNotifierProvider);
+    final theme = ref.watch(themeNotifierProvider);
+    final email = ref.watch(authGatewayProvider).currentUserEmail;
+    final focus = child == null
+        ? null
+        : ref.watch(dashboardHomeProvider(child.id)).valueOrNull?.focusAreas;
+    final history = child == null
+        ? null
+        : ref.watch(assessmentHistoryProvider(child.id)).valueOrNull;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+
     return Scaffold(
       backgroundColor: scheme.background,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(AppConstants.defaultPadding),
-          child: Column(
-            children: [
-              // Child card (FT-020). The rest of this screen is rebuilt to
-              // the V2 deck in FT-053.
-              Semantics(
-                header: true,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Profile',
-                    style: AppTypography.typeDisplay.copyWith(
-                      color: scheme.textPrimary,
-                    ),
+      body: ListView(
+        padding: EdgeInsets.only(bottom: bottom + 112),
+        children: [
+          _Header(child: child),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (child != null) ...[
+                  _SectionTitle(child.name),
+                  _Group(
+                    rows: [
+                      _Row(
+                        icon: Icons.track_changes_rounded,
+                        title: 'Focus areas',
+                        value: focus == null ? null : '${focus.length} chosen',
+                        onTap: focus == null || focus.isEmpty
+                            ? null
+                            : () => _showFocus(context, child, focus),
+                      ),
+                      _Row(
+                        icon: Icons.history_rounded,
+                        title: 'Questionnaire history',
+                        value: history == null
+                            ? null
+                            : '${history.scored.length}',
+                        onTap: () {
+                          ref
+                                  .read(
+                                    progressOpensDevelopmentProvider.notifier,
+                                  )
+                                  .state =
+                              true;
+                          context.go(AppRoutes.progress);
+                        },
+                      ),
+                    ],
                   ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.space4),
-              if (child != null) _ChildCard(child: child),
-
-              const SizedBox(height: 24),
-
-              // Profile Options
-              Expanded(
-                child: ListView(
-                  children: [
-                    _buildProfileOption(
-                      context,
-                      'Assessment History',
-                      Icons.history,
-                      () {},
+                  const SizedBox(height: 26),
+                ],
+                const _SectionTitle('Your account'),
+                _Group(
+                  rows: [
+                    _Row(
+                      icon: Icons.mail_outline_rounded,
+                      title: 'Email',
+                      value: email,
                     ),
-                    _buildProfileOption(
-                      context,
-                      'Settings',
-                      Icons.settings,
-                      () {},
+                    _Row(
+                      icon: Icons.lock_outline_rounded,
+                      title: 'Password',
+                      onTap: email == null
+                          ? null
+                          : () => _showPassword(context, ref, email),
                     ),
-                    _buildProfileOption(
-                      context,
-                      'Help & Support',
-                      Icons.help_outline,
-                      () {},
-                    ),
-                    _buildProfileOption(
-                      context,
-                      'Privacy Policy',
-                      Icons.privacy_tip,
-                      () {},
-                    ),
-                    _buildProfileOption(
-                      context,
-                      'Terms of Service',
-                      Icons.description,
-                      () {},
-                    ),
-                    const SizedBox(height: 24),
-                    _buildProfileOption(
-                      context,
-                      'Sign Out',
-                      Icons.logout,
-                      () {
-                        // Fired synchronously before the async signOut()
-                        // call, not after — route_guards.dart redirects to
-                        // /sign-in the instant authProvider flips
-                        // unauthenticated, which can tear this widget down
-                        // before an awaited post-signOut callback runs.
-                        ref.read(analyticsServiceProvider).capture(const SignoutCompleted());
-                        ref.read(analyticsServiceProvider).reset();
-                        ref.read(authProvider.notifier).signOut();
-                      },
-                      isDestructive: true,
+                    _Row(
+                      icon: Icons.light_mode_outlined,
+                      title: 'Appearance',
+                      value: _modeName(theme.themeMode),
+                      onTap: () => _showAppearance(context),
                     ),
                   ],
                 ),
+                const SizedBox(height: 26),
+                const _SectionTitle('Help'),
+                _Group(
+                  rows: [
+                    _Row(
+                      icon: Icons.info_outline_rounded,
+                      title: 'About UpPrism',
+                      onTap: () => _showAbout(context),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 26),
+                _SignOut(
+                  onPressed: () {
+                    // Fired before the async signOut(): the guard can tear
+                    // this widget down as soon as auth flips.
+                    ref
+                        .read(analyticsServiceProvider)
+                        .capture(const SignoutCompleted());
+                    ref.read(analyticsServiceProvider).reset();
+                    ref.read(authProvider.notifier).signOut();
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _modeName(AppThemeMode mode) => switch (mode) {
+    AppThemeMode.light => 'Light',
+    AppThemeMode.dark => 'Dark',
+    AppThemeMode.system => 'System',
+  };
+
+  void _showFocus(
+    BuildContext context,
+    ChildModel child,
+    List<DashboardFocus> focus,
+  ) {
+    showAppBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      builder: (context) => _Sheet(
+        title: "${child.name}'s focus areas",
+        children: [
+          for (final f in focus)
+            _SheetLine(
+              '${f.rank}. ${ResultsSections.nameOf(f.domainCode)}'
+              '${f.displayLevel == null ? '' : ' · ${f.displayLevel}'}',
+            ),
+          const SizedBox(height: 8),
+          const _SheetNote(
+            'They come from the latest questionnaire. Take it again from '
+            'Progress, Development to choose new ones.',
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showPassword(BuildContext context, WidgetRef ref, String email) {
+    showAppBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      builder: (_) => _PasswordSheet(email: email),
+    );
+  }
+
+  void _showAppearance(BuildContext context) {
+    showAppBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      builder: (_) => const _AppearanceSheet(),
+    );
+  }
+
+  Future<void> _showAbout(BuildContext context) async {
+    String version = '';
+    try {
+      final info = await PackageInfo.fromPlatform();
+      version = 'Version ${info.version} (${info.buildNumber})';
+    } catch (_) {}
+    if (!context.mounted) return;
+    showAppBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      builder: (_) => _Sheet(
+        title: 'About UpPrism',
+        children: [
+          const _SheetNote(
+            'UpPrism helps you notice what your child is doing and practise '
+            'together at home. It is not a diagnosis and does not replace a '
+            'professional.',
+          ),
+          if (version.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _SheetNote(version),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Header extends ConsumerWidget {
+  final ChildModel? child;
+
+  const _Header({required this.child});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final top = MediaQuery.paddingOf(context).top;
+    return Container(
+      padding: EdgeInsets.fromLTRB(20, top + 18, 20, 24),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: scheme.isDark
+              ? const [Color(0xFF162829), Color(0xFF1B3031)]
+              : const [Color(0xFFE5F4F0), Color(0xFFD9EFE8)],
+        ),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(34)),
+        boxShadow: scheme.isDark ? null : AppShadows.elev3,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              'Profile',
+              style: AppTypography.typeDisplay.copyWith(
+                color: scheme.textPrimary,
+              ),
+            ),
+          ),
+          if (child != null) ...[
+            const SizedBox(height: 18),
+            _ChildCard(child: child!),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends ConsumerWidget {
+  final String title;
+
+  const _SectionTitle(this.title);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Padding(
+      padding: const EdgeInsets.only(left: 2, bottom: 10),
+      child: Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: AppTypography.typeSection.copyWith(color: scheme.textPrimary),
+        ),
+      ),
+    );
+  }
+}
+
+class _Group extends ConsumerWidget {
+  final List<Widget> rows;
+
+  const _Group({required this.rows});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final divider = scheme.isDark ? scheme.border : const Color(0xFFE8F0EE);
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: scheme.isDark ? scheme.border : const Color(0xFFE1EEEA),
+        ),
+        boxShadow: scheme.isDark ? null : AppShadows.elev1,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) Divider(height: 1, thickness: 1, color: divider),
+              rows[i],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Row extends ConsumerWidget {
+  final IconData icon;
+  final String title;
+  final String? value;
+  final VoidCallback? onTap;
+
+  const _Row({required this.icon, required this.title, this.value, this.onTap});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    // Large text: the value goes under the title.
+    final stacked = MediaQuery.textScalerOf(context).scale(16) > 24;
+    final valueText = value == null
+        ? null
+        : Text(
+            value!,
+            maxLines: stacked ? 2 : 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.typeBody.copyWith(color: scheme.textSecondary),
+          );
+    final titleText = Text(
+      title,
+      style: AppTypography.typeBody.copyWith(
+        fontWeight: FontWeight.w500,
+        color: scheme.textPrimary,
+      ),
+    );
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 55),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Icon(icon, size: 22, color: scheme.primary),
+            const SizedBox(width: 14),
+            if (stacked && valueText != null)
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [titleText, valueText],
+                ),
+              )
+            else if (valueText != null) ...[
+              Flexible(flex: 0, child: titleText),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: valueText,
+                ),
+              ),
+            ] else
+              Expanded(child: titleText),
+            if (onTap != null) ...[
+              const SizedBox(width: 6),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: scheme.textSecondary,
               ),
             ],
+          ],
+        ),
+      ),
+    );
+    return Semantics(
+      button: onTap != null,
+      label: value == null ? title : '$title, $value',
+      excludeSemantics: true,
+      child: onTap == null ? row : InkWell(onTap: onTap, child: row),
+    );
+  }
+}
+
+class _SignOut extends ConsumerWidget {
+  final VoidCallback onPressed;
+
+  const _SignOut({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Material(
+      color: scheme.isDark
+          ? scheme.surface
+          : Colors.white.withValues(alpha: 0.9),
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: scheme.isDark ? scheme.border : const Color(0xFFD1E4DE),
+        ),
+      ),
+      child: InkWell(
+        key: const ValueKey('sign-out'),
+        customBorder: const StadiumBorder(),
+        onTap: onPressed,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 54),
+          child: Center(
+            child: Text(
+              'Sign out',
+              style: AppTypography.typeBodyStrong.copyWith(
+                fontSize: 16,
+                color: scheme.textPrimary,
+              ),
+            ),
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildProfileOption(
-    BuildContext context,
-    String title,
-    IconData icon,
-    VoidCallback onTap, {
-    bool isDestructive = false,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: AppColors.border,
-        ),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: ListTile(
-        leading: Icon(
-          icon,
-          color: isDestructive ? AppColors.error : AppColors.primary,
-        ),
-        title: Text(
-          title,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: isDestructive ? AppColors.error : AppColors.textPrimary,
-                fontWeight: FontWeight.w500,
+class _Sheet extends ConsumerWidget {
+  final String title;
+  final List<Widget> children;
+
+  const _Sheet({required this.title, required this.children});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: AppTypography.typeSection.copyWith(
+                  color: scheme.textPrimary,
+                ),
               ),
+            ),
+            const SizedBox(height: 12),
+            ...children,
+          ],
         ),
-        trailing: Icon(
-          Icons.arrow_forward_ios,
-          size: 16,
-          color: AppColors.textSecondary,
+      ),
+    );
+  }
+}
+
+class _SheetLine extends ConsumerWidget {
+  final String text;
+
+  const _SheetLine(this.text);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Text(
+        text,
+        style: AppTypography.typeBody.copyWith(
+          fontWeight: FontWeight.w500,
+          color: scheme.textPrimary,
         ),
-        onTap: onTap,
       ),
-      ),
+    );
+  }
+}
+
+class _SheetNote extends ConsumerWidget {
+  final String text;
+
+  const _SheetNote(this.text);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Text(
+      text,
+      style: AppTypography.typeBody.copyWith(color: scheme.textSecondary),
+    );
+  }
+}
+
+/// Light, Dark or System. System is the default; the look stays Sprout.
+class _AppearanceSheet extends ConsumerWidget {
+  const _AppearanceSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final mode = ref.watch(themeNotifierProvider).themeMode;
+    return _Sheet(
+      title: 'Appearance',
+      children: [
+        for (final m in const [
+          AppThemeMode.system,
+          AppThemeMode.light,
+          AppThemeMode.dark,
+        ])
+          Semantics(
+            inMutuallyExclusiveGroup: true,
+            checked: m == mode,
+            button: true,
+            label: ProfilePage._modeName(m),
+            excludeSemantics: true,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () =>
+                  ref.read(themeNotifierProvider.notifier).setThemeMode(m),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 52),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            ProfilePage._modeName(m),
+                            style: AppTypography.typeBody.copyWith(
+                              fontWeight: FontWeight.w500,
+                              color: scheme.textPrimary,
+                            ),
+                          ),
+                          if (m == AppThemeMode.system)
+                            Text(
+                              'Follows your phone',
+                              style: AppTypography.typeCaption.copyWith(
+                                color: scheme.textSecondary,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      m == mode
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      color: m == mode ? scheme.primary : scheme.textSecondary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Sends a link to change the password to the parent's own email.
+class _PasswordSheet extends ConsumerStatefulWidget {
+  final String email;
+
+  const _PasswordSheet({required this.email});
+
+  @override
+  ConsumerState<_PasswordSheet> createState() => _PasswordSheetState();
+}
+
+class _PasswordSheetState extends ConsumerState<_PasswordSheet> {
+  bool _sending = false;
+  bool _sent = false;
+  bool _failed = false;
+
+  Future<void> _send() async {
+    setState(() {
+      _sending = true;
+      _failed = false;
+    });
+    try {
+      await ref
+          .read(authGatewayProvider)
+          .sendPasswordReset(email: widget.email);
+      if (mounted) setState(() => _sent = true);
+    } catch (e) {
+      debugPrint('Sending the password link failed: $e');
+      if (mounted) setState(() => _failed = true);
+    }
+    if (mounted) setState(() => _sending = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return _Sheet(
+      title: 'Change your password',
+      children: [
+        _SheetNote(
+          _sent
+              ? 'Link sent to ${widget.email}. Open it on this phone to set a '
+                    'new password.'
+              : "We'll email a link to ${widget.email} to set a new password.",
+        ),
+        if (_failed) ...[
+          const SizedBox(height: 8),
+          Text(
+            "Couldn't send the link. Check your connection and try again.",
+            style: AppTypography.typeCaption.copyWith(color: AppColors.error),
+          ),
+        ],
+        const SizedBox(height: 20),
+        FilledButton(
+          onPressed: _sending
+              ? null
+              : _sent
+              ? () => Navigator.of(context).pop()
+              : _send,
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(54),
+            backgroundColor: scheme.primary,
+            shape: const StadiumBorder(),
+          ),
+          child: Text(
+            _sending
+                ? 'Sending…'
+                : _sent
+                ? 'Done'
+                : 'Send the link',
+            style: AppTypography.typeBodyStrong.copyWith(
+              color: scheme.onPrimary,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -163,8 +652,9 @@ class _ChildCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
     final age = ChildAge.of(child.dateOfBirth, DateTime.now());
-    final initial =
-        child.name.isEmpty ? '?' : child.name.characters.first.toUpperCase();
+    final initial = child.name.isEmpty
+        ? '?'
+        : child.name.characters.first.toUpperCase();
     return Row(
       children: [
         ExcludeSemantics(
