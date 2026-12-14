@@ -55,6 +55,11 @@ class AppRoutes {
   static const profile = '/profile';
   static const editChild = '/child/edit';
 
+  /// A repeat check-in (FT-052), outside onboarding: the questionnaire,
+  /// then its results.
+  static const checkIn = '/check-in';
+  static const checkInResults = '/check-in/results';
+
   /// [todaysPick] labels the detail screen "Today's pick";
   /// [recommendationId] links the session to the pick it came from.
   static String activity(

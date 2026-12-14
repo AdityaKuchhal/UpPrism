@@ -132,6 +132,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // simpler of the two options GoRouter supports here (see FT-003
       // report for the tradeoff).
       GoRoute(
+        path: AppRoutes.checkIn,
+        name: 'check-in',
+        builder: (context, state) => const QuestionnairePage(repeat: true),
+      ),
+      GoRoute(
+        path: AppRoutes.checkInResults,
+        name: 'check-in-results',
+        builder: (context, state) => const ResultsPage(repeat: true),
+      ),
+      GoRoute(
         path: AppRoutes.editChild,
         name: 'edit-child',
         builder: (context, state) => const ChildProfilePage(editing: true),
