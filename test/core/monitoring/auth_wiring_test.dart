@@ -58,10 +58,14 @@ void main() {
 
       // The button lives inside a ListView further down the profile
       // screen — scroll it into view before tapping.
-      await tester.scrollUntilVisible(find.text('Sign Out'), 200);
+      await tester.dragUntilVisible(
+        find.byKey(const ValueKey('sign-out')),
+        find.byType(ListView),
+        const Offset(0, -300),
+      );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Sign Out'));
+      await tester.tap(find.byKey(const ValueKey('sign-out')));
       // The tap handler's subsequent authProvider.notifier.signOut() read
       // throws synchronously (no live Supabase in this headless test —
       // the same environment limitation documented throughout this

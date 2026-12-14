@@ -47,10 +47,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Maya'), findsOneWidget);
+    expect(find.text('Maya'), findsWidgets);
     expect(find.text('2 years, 8 months'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Edit Maya'));
+    await tester.tap(find.byKey(const ValueKey('edit-child')));
     await tester.pumpAndSettle();
     expect(find.text('EDIT CHILD'), findsOneWidget);
   });

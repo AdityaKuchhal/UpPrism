@@ -90,6 +90,9 @@ abstract class AuthGateway {
   /// The parent's first name from their profile, for greetings. Null when
   /// unknown.
   String? get currentUserFirstName;
+
+  /// The signed-in parent's email, for Profile. Null when unknown.
+  String? get currentUserEmail;
 }
 
 final authGatewayProvider = Provider<AuthGateway>((_) => SupabaseAuthGateway());
@@ -397,6 +400,15 @@ class SupabaseAuthGateway implements AuthGateway {
   String? get currentUserId {
     try {
       return SupabaseService.currentUser?.id;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  String? get currentUserEmail {
+    try {
+      return SupabaseService.currentUser?.email;
     } catch (_) {
       return null;
     }
