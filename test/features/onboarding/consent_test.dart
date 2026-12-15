@@ -14,6 +14,12 @@ import 'package:upprism/features/onboarding/presentation/pages/consent_page.dart
 import '../auth/fake_auth_gateway.dart';
 
 class _FakeConsents implements ConsentRepository {
+  @override
+  Future<List<ConsentRecord>> history(String userId) async => const [];
+
+  @override
+  Future<void> setOptional(String type, {required bool on}) async {}
+
   Set<String> stored = {};
   final List<Set<String>> accepted = [];
   bool fail = false;

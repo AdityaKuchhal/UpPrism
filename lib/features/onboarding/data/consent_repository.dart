@@ -20,6 +20,36 @@ class ConsentDocument {
 
   /// The optional "Plain-language summaries" opt-in.
   static const aiProcessing = 'ai_processing';
+
+  /// The optional anonymous usage analytics opt-in (FT-056). Off until the
+  /// parent turns it on in Privacy and consent.
+  static const analytics = 'analytics';
+}
+
+/// One stored acceptance, as Privacy and consent lists it.
+class ConsentRecord {
+  final String type;
+  final String documentVersion;
+  final DateTime acceptedAt;
+  final DateTime? revokedAt;
+
+  const ConsentRecord({
+    required this.type,
+    required this.documentVersion,
+    required this.acceptedAt,
+    this.revokedAt,
+  });
+
+  bool get isActive => revokedAt == null;
+
+  factory ConsentRecord.fromRow(Map<String, dynamic> row) => ConsentRecord(
+    type: row['consent_type'] as String,
+    documentVersion: row['document_version'] as String,
+    acceptedAt: DateTime.parse(row['accepted_at'] as String).toLocal(),
+    revokedAt: row['revoked_at'] == null
+        ? null
+        : DateTime.parse(row['revoked_at'] as String).toLocal(),
+  );
 }
 
 abstract class ConsentRepository {
@@ -29,6 +59,14 @@ abstract class ConsentRepository {
 
   /// One row per type, all stamped with [ConsentDocument.version].
   Future<void> accept(String userId, Set<String> types);
+
+  /// Every acceptance this parent has made, newest first, revoked ones
+  /// included (FT-056).
+  Future<List<ConsentRecord>> history(String userId);
+
+  /// Turns an optional consent ([ConsentDocument.aiProcessing] or
+  /// [ConsentDocument.analytics]) on or off. Off keeps the record, revoked.
+  Future<void> setOptional(String type, {required bool on});
 }
 
 /// Direct Supabase under RLS: parents read and insert only their own rows
@@ -57,6 +95,32 @@ class SupabaseConsentRepository implements ConsentRepository {
           'document_version': ConsentDocument.version,
         },
     ]);
+  }
+
+  @override
+  Future<List<ConsentRecord>> history(String userId) async {
+    final rows = await SupabaseService.client
+        .from('user_consents')
+        .select('consent_type, document_version, accepted_at, revoked_at')
+        .eq('user_id', userId)
+        .order('accepted_at', ascending: false);
+    return [
+      for (final row in rows)
+        ConsentRecord.fromRow(Map<String, dynamic>.from(row)),
+    ];
+  }
+
+  /// supabase/migrations/20270102000000_optional_consents.sql
+  @override
+  Future<void> setOptional(String type, {required bool on}) async {
+    await SupabaseService.client.rpc(
+      'set_optional_consent',
+      params: {
+        'p_type': type,
+        'p_document_version': ConsentDocument.version,
+        'p_on': on,
+      },
+    );
   }
 }
 

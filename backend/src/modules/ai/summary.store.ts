@@ -28,6 +28,18 @@ export const supabaseSummaryStore: SummaryStore = {
     return (data ?? []).length > 0;
   },
 
+  async hasAiConsent(userId) {
+    const { data, error } = await supabaseAdmin
+      .from('user_consents')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('consent_type', 'ai_processing')
+      .is('revoked_at', null)
+      .limit(1);
+    fail(error);
+    return (data ?? []).length > 0;
+  },
+
   async loadFacts(childId) {
     const [child, assessment, focus] = await Promise.all([
       supabaseAdmin.from('children').select('date_of_birth').eq('id', childId).single(),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +21,8 @@ import '../../features/dashboard/presentation/pages/dashboard_page.dart';
 import '../../features/onboarding/presentation/pages/child_profile_page.dart';
 import '../../features/onboarding/presentation/pages/consent_page.dart';
 import '../../features/onboarding/presentation/pages/intro_page.dart';
+import '../../features/profile/data/analytics_consent.dart';
+import '../../features/profile/presentation/pages/privacy_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/progress/presentation/pages/progress_page.dart';
 import '../../features/splash/presentation/pages/splash_page.dart';
@@ -40,6 +44,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   ref.listen(authProvider, (previous, next) {
     clearOnboardingCacheOnSignOut(ref, next);
     clearUserScopeOnUserChange(ref, previous, next);
+    if (previous?.user?.id != next.user?.id) {
+      unawaited(syncAnalyticsConsent(ref, next.user?.id));
+    }
   });
 
   return GoRouter(
@@ -131,6 +138,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // bottom nav chrome simply isn't part of this screen's tree — the
       // simpler of the two options GoRouter supports here (see FT-003
       // report for the tradeoff).
+      GoRoute(
+        path: AppRoutes.privacy,
+        name: 'privacy',
+        builder: (context, state) => const PrivacyPage(),
+      ),
       GoRoute(
         path: AppRoutes.checkIn,
         name: 'check-in',

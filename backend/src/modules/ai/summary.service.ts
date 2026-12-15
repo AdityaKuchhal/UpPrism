@@ -15,6 +15,8 @@ import {
 
 export interface SummaryStore {
   canAccess(userId: string, childId: string): Promise<boolean>;
+  /** The parent has an active 'ai_processing' consent (FT-056). */
+  hasAiConsent(userId: string): Promise<boolean>;
   /** Latest scored check-in with focus areas chosen, or null. */
   loadFacts(childId: string): Promise<{ assessmentId: string; facts: SummaryFacts } | null>;
   /** Runs for this check-in since a time, newest first (status and start only). */
@@ -99,6 +101,12 @@ export async function getSummary(
     );
   }
   const input = buildSummaryInput(loaded.facts);
+
+  // Summaries are opt-in: without consent nothing goes to the provider and
+  // the parent gets the pre-written wording.
+  if (!(await store.hasAiConsent(userId))) {
+    return fallback(input, false);
+  }
 
   const saved = await store.latestCompletedRun(
     loaded.assessmentId,
