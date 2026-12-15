@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +11,7 @@ import 'package:upprism/core/theme/theme_provider.dart';
 import 'package:upprism/features/auth/data/auth_gateway.dart';
 import 'package:upprism/features/auth/domain/auth_failure.dart';
 import 'package:upprism/features/profile/data/account_repository.dart';
+import 'package:upprism/features/profile/data/child_export.dart';
 import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
 import 'package:upprism/features/profile/presentation/pages/profile_page.dart';
@@ -28,17 +31,46 @@ class _FakeAccount implements AccountRepository {
   }
 }
 
+class _FakeExport implements ChildExportRepository {
+  final asked = <String>[];
+  Object? failure;
+
+  @override
+  Future<Map<String, dynamic>> export(String childId) async {
+    asked.add(childId);
+    if (failure != null) throw failure!;
+    return {
+      'format': 'upprism.child_export.v1',
+      'child': {'name': 'Maya'},
+      'questionnaires': [],
+      'activities': [],
+    };
+  }
+}
+
 void main() {
   late FakeAuthGateway auth;
   late _FakeAccount account;
+  late _FakeExport exporter;
+  late List<(String, Map<String, dynamic>)> shared;
 
   Future<ProviderContainer> pump(WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
     final now = DateTime.now();
     auth = FakeAuthGateway();
     account = _FakeAccount();
+    exporter = _FakeExport();
+    shared = [];
     final container = ProviderContainer(
       overrides: [
+        childExportRepositoryProvider.overrideWithValue(exporter),
+        shareFileProvider.overrideWithValue((bytes, name, origin) async {
+          shared.add((
+            name,
+            jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>,
+          ));
+          return true;
+        }),
         authGatewayProvider.overrideWithValue(auth),
         accountRepositoryProvider.overrideWithValue(account),
         assessmentHistoryProvider.overrideWith(
@@ -154,6 +186,61 @@ void main() {
     );
     await tester.pump();
   }
+
+  group('Download data (FT-077)', () {
+    Future<void> tapDownload(WidgetTester tester) async {
+      final row = find.byKey(const ValueKey('download-data'));
+      await tester.dragUntilVisible(
+        row,
+        find.byType(ListView).first,
+        const Offset(0, -200),
+      );
+      await tester.drag(find.byType(ListView).first, const Offset(0, -150));
+      await tester.pumpAndSettle();
+      expect(find.text("Download Maya's data"), findsOneWidget);
+      await tester.tap(find.text("Download Maya's data"));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('exports this child and hands the file to the share sheet', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tapDownload(tester);
+      expect(exporter.asked, ['child-1']);
+      expect(shared, hasLength(1));
+      expect(
+        shared.single.$1,
+        matches(RegExp(r'^upprism-maya-\d{4}-\d{2}-\d{2}\.json$')),
+      );
+      expect(shared.single.$2['child'], {'name': 'Maya'});
+    });
+
+    testWidgets('a failed export shares nothing and says so', (tester) async {
+      await pump(tester);
+      exporter.failure = Exception('offline');
+      await tapDownload(tester);
+      expect(shared, isEmpty);
+      expect(
+        find.text(
+          "We couldn't create your export right now. Please try again later.",
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  test('file names are safe and dated', () {
+    expect(
+      exportFileName('Maya', DateTime(2026, 12, 15)),
+      'upprism-maya-2026-12-15.json',
+    );
+    expect(
+      exportFileName(' Zoë Ann ', DateTime(2026, 1, 2)),
+      'upprism-zo-ann-2026-01-02.json',
+    );
+    expect(exportFileName('', DateTime(2026, 1, 2)), 'upprism-2026-01-02.json');
+  });
 
   testWidgets('Delete account signs in again with the password, then deletes', (
     tester,
