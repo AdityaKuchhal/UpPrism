@@ -5,12 +5,14 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../../core/monitoring/analytics_event.dart';
 import '../../../../core/monitoring/analytics_service.dart';
+import '../../../../core/network/error_catalogue.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/feedback/app_snackbar.dart';
 import '../../../../core/widgets/overlays/app_bottom_sheet.dart';
 import '../../../assessment/domain/results_sections.dart';
 import '../../../auth/data/auth_gateway.dart';
@@ -20,6 +22,7 @@ import '../../../onboarding/data/child_repository.dart';
 import '../../../onboarding/domain/models/child_model.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../../progress/data/assessment_history_repository.dart';
+import '../../data/child_export.dart';
 import '../widgets/delete_account_sheet.dart';
 
 // Profile tab (FT-053, spec 10.7.8/10.7.9). Bottom-nav tab, no back
@@ -122,6 +125,7 @@ class ProfilePage extends ConsumerWidget {
                           title: 'Privacy and consent',
                           onTap: () => context.push(AppRoutes.privacy),
                         ),
+                        if (child != null) _DownloadRow(child: child),
                       ],
                     ),
                     const SizedBox(height: 26),
@@ -379,6 +383,64 @@ class _Group extends ConsumerWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Download the child's data (FT-077): fetched from the server, then handed
+/// to the share sheet as a JSON file.
+class _DownloadRow extends ConsumerStatefulWidget {
+  final ChildModel child;
+  const _DownloadRow({required this.child});
+
+  @override
+  ConsumerState<_DownloadRow> createState() => _DownloadRowState();
+}
+
+class _DownloadRowState extends ConsumerState<_DownloadRow> {
+  bool _busy = false;
+
+  Future<void> _download() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box == null
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
+    try {
+      final export = await ref
+          .read(childExportRepositoryProvider)
+          .export(widget.child.id);
+      await ref.read(shareFileProvider)(
+        encodeExport(export),
+        exportFileName(widget.child.name, DateTime.now()),
+        origin,
+      );
+    } catch (e) {
+      debugPrint('Downloading the child data failed: $e');
+      if (mounted) {
+        showAppSnackbar(
+          context,
+          message: ErrorCatalogue.p06.message!,
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = widget.child.name.trim();
+    return KeyedSubtree(
+      key: const ValueKey('download-data'),
+      child: _Row(
+        icon: Icons.download_outlined,
+        title: name.isEmpty ? 'Download data' : "Download $name's data",
+        value: _busy ? 'Preparing' : null,
+        onTap: _busy ? null : _download,
       ),
     );
   }
