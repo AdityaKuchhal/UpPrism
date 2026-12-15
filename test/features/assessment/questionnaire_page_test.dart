@@ -18,6 +18,7 @@ import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
 
 import '../auth/fake_auth_gateway.dart';
+import '../../helpers/a11y.dart';
 
 class _Saved {
   final String assessmentId;
@@ -237,6 +238,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('FT-059 a11y probe', (tester) async {
+    mockDeviceStorage();
+    await open(tester);
+    await tester.pumpAndSettle();
+    await expectAccessible(tester);
+  });
   testWidgets('Next with no answer says why and moves nowhere', (tester) async {
     await open(tester);
     expect(find.text('Does Maya stack blocks 0?'), findsOneWidget);

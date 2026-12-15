@@ -15,6 +15,7 @@ import 'package:upprism/features/profile/presentation/pages/profile_page.dart';
 import 'package:upprism/features/progress/data/assessment_history_repository.dart';
 
 import '../auth/fake_auth_gateway.dart';
+import '../../helpers/a11y.dart';
 
 class _FakeAccount implements AccountRepository {
   int calls = 0;
@@ -84,6 +85,12 @@ void main() {
     return container;
   }
 
+  testWidgets('FT-059 a11y probe', (tester) async {
+    mockDeviceStorage();
+    await pump(tester);
+    await tester.pumpAndSettle();
+    await expectAccessible(tester);
+  });
   testWidgets('shows the sections, email and appearance', (tester) async {
     await pump(tester);
     expect(find.text('Your account'), findsOneWidget);

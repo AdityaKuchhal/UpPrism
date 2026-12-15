@@ -13,6 +13,8 @@ import 'package:upprism/features/dashboard/presentation/pages/dashboard_page.dar
 import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
 
+import '../../helpers/a11y.dart';
+
 final _today = DateUtils.dateOnly(DateTime.now());
 String _d(DateTime d) => d.toIso8601String().substring(0, 10);
 
@@ -187,6 +189,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('FT-059 a11y probe', (tester) async {
+    mockDeviceStorage();
+    await open(tester);
+    await tester.pumpAndSettle();
+    await expectAccessible(tester);
+  });
+  testWidgets('FT-059 a11y probe 2x', (tester) async {
+    mockDeviceStorage();
+    await open(tester, textScale: 2);
+    await tester.pumpAndSettle();
+    await expectAccessible(tester);
+  });
   testWidgets('shows focus areas, Today\'s pick and the rest of today', (
     tester,
   ) async {

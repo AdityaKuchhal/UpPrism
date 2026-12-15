@@ -15,6 +15,8 @@ import 'package:upprism/features/progress/data/assessment_history_repository.dar
 import 'package:upprism/features/progress/data/practice_week_repository.dart';
 import 'package:upprism/features/progress/presentation/pages/progress_page.dart';
 
+import '../../helpers/a11y.dart';
+
 final _now = DateTime.now();
 
 HistoryEntry _entry(int i, {String? difficulty, String? engagement}) =>
@@ -215,6 +217,18 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets('FT-059 a11y probe', (tester) async {
+    mockDeviceStorage();
+    await open(tester);
+    await tester.pumpAndSettle();
+    await expectAccessible(tester);
+  });
+  testWidgets('FT-059 a11y probe 2x', (tester) async {
+    mockDeviceStorage();
+    await open(tester, textScale: 2);
+    await tester.pumpAndSettle();
+    await expectAccessible(tester);
+  });
   testWidgets('lists finished activities newest first, effort only', (
     tester,
   ) async {

@@ -605,9 +605,8 @@ class _CheckRow extends ConsumerWidget {
               color: scheme.surface,
               borderRadius: radius,
               border: Border.all(
-                color: scheme.isDark
-                    ? scheme.borderStrong
-                    : const Color(0xFFB9CFCA),
+                // Control outline at 3:1 or more (spec 12).
+                color: scheme.borderStrong,
               ),
             ),
           );

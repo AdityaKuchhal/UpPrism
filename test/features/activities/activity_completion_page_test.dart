@@ -13,6 +13,8 @@ import 'package:upprism/features/dashboard/data/dashboard_repository.dart';
 import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
 
+import '../../helpers/a11y.dart';
+
 const _story = Activity(
   id: 'a-1',
   key: 'k',
@@ -193,6 +195,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('FT-059 a11y probe', (tester) async {
+    mockDeviceStorage();
+    await open(tester);
+    await tester.pumpAndSettle();
+    await expectAccessible(tester);
+  });
+  testWidgets('FT-059 a11y probe 2x', (tester) async {
+    mockDeviceStorage();
+    await open(tester, textScale: 2);
+    await tester.pumpAndSettle();
+    await expectAccessible(tester);
+  });
   testWidgets('says what was done and for how long, with no scores', (
     tester,
   ) async {
