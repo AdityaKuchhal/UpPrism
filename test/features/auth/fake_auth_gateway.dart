@@ -141,4 +141,9 @@ class FakeAuthGateway implements AuthGateway {
 
   @override
   String? get currentUserEmail => email;
+
+  String? provider = 'email';
+
+  @override
+  String? get currentUserProvider => provider;
 }
