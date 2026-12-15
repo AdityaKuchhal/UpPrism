@@ -20,6 +20,7 @@ import '../../../onboarding/data/child_repository.dart';
 import '../../../onboarding/domain/models/child_model.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../../progress/data/assessment_history_repository.dart';
+import '../widgets/delete_account_sheet.dart';
 
 // Profile tab (FT-053, spec 10.7.8/10.7.9). Bottom-nav tab, no back
 // button. Sign-out needs no navigation: route_guards.dart sends the user to
@@ -43,99 +44,158 @@ class ProfilePage extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: scheme.background,
-      body: ListView(
-        padding: EdgeInsets.only(bottom: bottom + 112),
+      body: Stack(
         children: [
-          _Header(child: child),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (child != null) ...[
-                  _SectionTitle(child.name),
-                  _Group(
-                    rows: [
-                      _Row(
-                        icon: Icons.track_changes_rounded,
-                        title: 'Focus areas',
-                        value: focus == null ? null : '${focus.length} chosen',
-                        onTap: focus == null || focus.isEmpty
-                            ? null
-                            : () => _showFocus(context, child, focus),
+          ListView(
+            padding: EdgeInsets.only(bottom: bottom + 112),
+            children: [
+              _Header(child: child),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (child != null) ...[
+                      _SectionTitle(child.name),
+                      _Group(
+                        rows: [
+                          _Row(
+                            icon: Icons.track_changes_rounded,
+                            title: 'Focus areas',
+                            value: focus == null
+                                ? null
+                                : '${focus.length} chosen',
+                            onTap: focus == null || focus.isEmpty
+                                ? null
+                                : () => _showFocus(context, child, focus),
+                          ),
+                          _Row(
+                            icon: Icons.history_rounded,
+                            title: 'Questionnaire history',
+                            value: history == null
+                                ? null
+                                : '${history.scored.length}',
+                            onTap: () {
+                              ref
+                                      .read(
+                                        progressOpensDevelopmentProvider
+                                            .notifier,
+                                      )
+                                      .state =
+                                  true;
+                              context.go(AppRoutes.progress);
+                            },
+                          ),
+                        ],
                       ),
-                      _Row(
-                        icon: Icons.history_rounded,
-                        title: 'Questionnaire history',
-                        value: history == null
-                            ? null
-                            : '${history.scored.length}',
-                        onTap: () {
-                          ref
-                                  .read(
-                                    progressOpensDevelopmentProvider.notifier,
-                                  )
-                                  .state =
-                              true;
-                          context.go(AppRoutes.progress);
-                        },
-                      ),
+                      const SizedBox(height: 26),
                     ],
-                  ),
-                  const SizedBox(height: 26),
-                ],
-                const _SectionTitle('Your account'),
-                _Group(
-                  rows: [
-                    _Row(
-                      icon: Icons.mail_outline_rounded,
-                      title: 'Email',
-                      value: email,
+                    const _SectionTitle('Your account'),
+                    _Group(
+                      rows: [
+                        _Row(
+                          icon: Icons.mail_outline_rounded,
+                          title: 'Email',
+                          value: email,
+                        ),
+                        _Row(
+                          icon: Icons.lock_outline_rounded,
+                          title: 'Password',
+                          onTap: email == null
+                              ? null
+                              : () => _showPassword(context, ref, email),
+                        ),
+                        _Row(
+                          icon: Icons.light_mode_outlined,
+                          title: 'Appearance',
+                          value: _modeName(theme.themeMode),
+                          onTap: () => _showAppearance(context),
+                        ),
+                      ],
                     ),
-                    _Row(
-                      icon: Icons.lock_outline_rounded,
-                      title: 'Password',
-                      onTap: email == null
-                          ? null
-                          : () => _showPassword(context, ref, email),
+                    const SizedBox(height: 26),
+                    const _SectionTitle('Help'),
+                    _Group(
+                      rows: [
+                        _Row(
+                          icon: Icons.info_outline_rounded,
+                          title: 'About UpPrism',
+                          onTap: () => _showAbout(context),
+                        ),
+                      ],
                     ),
-                    _Row(
-                      icon: Icons.light_mode_outlined,
-                      title: 'Appearance',
-                      value: _modeName(theme.themeMode),
-                      onTap: () => _showAppearance(context),
+                    const SizedBox(height: 26),
+                    _SignOut(
+                      onPressed: () {
+                        // Fired before the async signOut(): the guard can tear
+                        // this widget down as soon as auth flips.
+                        ref
+                            .read(analyticsServiceProvider)
+                            .capture(const SignoutCompleted());
+                        ref.read(analyticsServiceProvider).reset();
+                        ref.read(authProvider.notifier).signOut();
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Center(
+                      child: TextButton(
+                        key: const ValueKey('delete-account'),
+                        onPressed: () => _deleteAccount(context, ref, child),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(160, 48),
+                          foregroundColor: AppColors.error,
+                        ),
+                        child: Text(
+                          'Delete account',
+                          style: AppTypography.typeButton.copyWith(
+                            color: AppColors.error,
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 26),
-                const _SectionTitle('Help'),
-                _Group(
-                  rows: [
-                    _Row(
-                      icon: Icons.info_outline_rounded,
-                      title: 'About UpPrism',
-                      onTap: () => _showAbout(context),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 26),
-                _SignOut(
-                  onPressed: () {
-                    // Fired before the async signOut(): the guard can tear
-                    // this widget down as soon as auth flips.
-                    ref
-                        .read(analyticsServiceProvider)
-                        .capture(const SignoutCompleted());
-                    ref.read(analyticsServiceProvider).reset();
-                    ref.read(authProvider.notifier).signOut();
-                  },
-                ),
-              ],
+              ),
+            ],
+          ),
+          // Content scrolls under the status bar, so cover it in the
+          // header's top colour.
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: MediaQuery.paddingOf(context).top,
+            child: ColoredBox(
+              color: scheme.isDark
+                  ? const Color(0xFF162829)
+                  : const Color(0xFFE5F4F0),
             ),
           ),
         ],
       ),
     );
+  }
+
+  /// FT-055: confirm, delete on the server, then sign out. Sign-out
+  /// clears this parent's data on the device (user_scope.dart).
+  Future<void> _deleteAccount(
+    BuildContext context,
+    WidgetRef ref,
+    ChildModel? child,
+  ) async {
+    final deleted = await showAppBottomSheet<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (_) => DeleteAccountSheet(childName: child?.name),
+    );
+    if (deleted != true) return;
+    if (child != null) {
+      await ref
+          .read(themeNotifierProvider.notifier)
+          .setFamilyOverride(child.id, null);
+    }
+    // This device only: the account is already gone on the server.
+    await ref.read(authGatewayProvider).signOut();
   }
 
   static String _modeName(AppThemeMode mode) => switch (mode) {
