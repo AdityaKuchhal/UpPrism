@@ -11,6 +11,8 @@ import 'package:upprism/features/assessment/data/assessment_repository.dart';
 import 'package:upprism/features/assessment/domain/results_sections.dart';
 import 'package:upprism/features/assessment/presentation/pages/results_page.dart';
 
+import '../../helpers/a11y.dart';
+
 /// Stage from the v2 bands: 0-40 Emerging, 41-70 Building, 71+ Consistent.
 /// [section] and [rank] are what suggest_priorities would return.
 DomainResult _r(
@@ -241,6 +243,12 @@ void main() {
       plan = _FakePlan();
     });
 
+    testWidgets('FT-059 a11y probe', (tester) async {
+      mockDeviceStorage();
+      await open(tester);
+      await tester.pumpAndSettle();
+      await expectAccessible(tester);
+    });
     testWidgets('shows the three sections in plain language', (tester) async {
       await open(tester);
       await tester.pumpAndSettle();

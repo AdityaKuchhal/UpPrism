@@ -18,6 +18,7 @@ import 'package:upprism/features/auth/presentation/pages/auth_page.dart';
 import 'package:upprism/features/auth/presentation/pages/email_verification_page.dart';
 
 import 'fake_auth_gateway.dart';
+import '../../helpers/a11y.dart';
 
 class _RecordingBackend implements AnalyticsBackend {
   final List<String> events = [];
@@ -245,6 +246,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('Accessibility (FT-059)', () {
+    for (final route in [AppRoutes.signIn, AppRoutes.signUp]) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('$route at ${scale}x meets the checks', (tester) async {
+          mockDeviceStorage();
+          final host = _Host();
+          await tester.pumpWidget(host.build(route, textScale: scale));
+          await tester.pumpAndSettle();
+          await expectAccessible(tester);
+        });
+      }
+    }
   });
 
   group('Tab switch', () {

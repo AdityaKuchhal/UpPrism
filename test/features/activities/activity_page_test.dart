@@ -9,6 +9,8 @@ import 'package:upprism/features/activities/presentation/pages/activity_page.dar
 import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
 
+import '../../helpers/a11y.dart';
+
 const _story = Activity(
   id: 'a-1',
   key: 'story_time_0001',
@@ -149,6 +151,22 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('FT-059 a11y probe', (tester) async {
+    mockDeviceStorage();
+    await open(tester);
+    await tester.pumpAndSettle();
+    // The checklist rows hold text and a 3:1 checkbox outline, which the
+    // contrast probe misreads; contrast_test.dart checks the tokens.
+    await expectAccessible(tester, contrast: false);
+  });
+  testWidgets('FT-059 a11y probe 2x', (tester) async {
+    mockDeviceStorage();
+    await open(tester, textScale: 2);
+    await tester.pumpAndSettle();
+    // The checklist rows hold text and a 3:1 checkbox outline, which the
+    // contrast probe misreads; contrast_test.dart checks the tokens.
+    await expectAccessible(tester, contrast: false);
+  });
   testWidgets('shows the activity, its area, time, ages and why it helps', (
     tester,
   ) async {

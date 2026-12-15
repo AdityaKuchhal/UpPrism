@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:upprism/features/activities/data/activity_repository.dart';
 import 'package:upprism/features/activities/presentation/pages/activity_session_page.dart';
 
+import '../../helpers/a11y.dart';
+
 const _story = Activity(
   id: 'a-1',
   key: 'k',
@@ -138,6 +140,18 @@ void main() {
     }
   }
 
+  testWidgets('FT-059 a11y probe', (tester) async {
+    mockDeviceStorage();
+    await open(tester);
+    await tester.pumpAndSettle();
+    await expectAccessible(tester);
+  });
+  testWidgets('FT-059 a11y probe 2x', (tester) async {
+    mockDeviceStorage();
+    await open(tester, textScale: 2);
+    await tester.pumpAndSettle();
+    await expectAccessible(tester);
+  });
   testWidgets('walks the steps in order with Back and Next', (tester) async {
     await open(tester);
     expect(find.text('Step 1 of 3'), findsOneWidget);

@@ -10,6 +10,8 @@ import 'package:upprism/features/dashboard/data/dashboard_repository.dart';
 import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
 
+import '../../helpers/a11y.dart';
+
 Activity _a(
   String id,
   String title,
@@ -154,6 +156,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('FT-059 a11y probe', (tester) async {
+    mockDeviceStorage();
+    await open(tester);
+    await tester.pumpAndSettle();
+    await expectAccessible(tester);
+  });
+  testWidgets('FT-059 a11y probe 2x', (tester) async {
+    mockDeviceStorage();
+    await open(tester, textScale: 2);
+    await tester.pumpAndSettle();
+    await expectAccessible(tester);
+  });
   testWidgets('shows the child\'s activities by area, with counts', (
     tester,
   ) async {

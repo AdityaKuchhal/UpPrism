@@ -13,6 +13,8 @@ import 'package:upprism/features/assessment/domain/seen_skills.dart';
 import 'package:upprism/features/assessment/presentation/pages/results_page.dart';
 import 'package:upprism/features/onboarding/data/child_repository.dart';
 
+import '../../helpers/a11y.dart';
+
 Map<String, dynamic> _q(
   String id,
   String domain,
@@ -243,6 +245,12 @@ void main() {
       bank = _FakeBank();
     });
 
+    testWidgets('FT-059 a11y probe', (tester) async {
+      mockDeviceStorage();
+      await open(tester);
+      await tester.pumpAndSettle();
+      await expectAccessible(tester);
+    });
     testWidgets('a focus area opens with its stage, chip and answers', (
       tester,
     ) async {

@@ -157,6 +157,7 @@ class _ActivitiesPageState extends ConsumerState<ActivitiesPage> {
           child: GestureDetector(
             onTap: () => FocusScope.of(context).unfocus(),
             behavior: HitTestBehavior.translucent,
+            excludeFromSemantics: true,
             child: ListView(
               padding: EdgeInsets.only(bottom: bottomInset + 112),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -414,22 +415,26 @@ class _SearchFieldState extends ConsumerState<_SearchField> {
               label: 'Clear search',
               excludeSemantics: true,
               child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: () {
                   widget.controller.clear();
                   widget.onChanged('');
                 },
-                child: Container(
-                  width: 22,
-                  height: 22,
-                  margin: const EdgeInsets.only(left: 8),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: scheme.border,
-                  ),
-                  child: Icon(
-                    Icons.close_rounded,
-                    size: 14,
-                    color: scheme.textPrimary,
+                // 22 circle, 48 hit area.
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(21, 13, 5, 13),
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: scheme.border,
+                    ),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 14,
+                      color: scheme.textPrimary,
+                    ),
                   ),
                 ),
               ),
@@ -512,7 +517,8 @@ class _Chip extends ConsumerWidget {
       color: selected ? scheme.onPrimary : scheme.textPrimary,
     );
     final body = Container(
-      constraints: const BoxConstraints(minHeight: 40),
+      // 48 tall: the spec's 40 chip padded to the minimum tap target.
+      constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.symmetric(horizontal: 16),
       // Sized to the label, also inside a Wrap.
       child: Row(
