@@ -1,9 +1,12 @@
 // FT-041: the home screen.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:upprism/core/network/connectivity.dart';
 import 'package:upprism/features/activities/data/activity_repository.dart';
 import 'package:upprism/features/dashboard/data/dashboard_repository.dart';
 import 'package:upprism/features/dashboard/presentation/pages/dashboard_page.dart';
@@ -99,8 +102,7 @@ class _FakePlan implements ActivityRepository {
   Future<ActivityCompletion> completeSession(
     String sessionId, {
     int? activeSeconds,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   Future<ActivitySession> startSession(
@@ -130,11 +132,14 @@ class _FakePlan implements ActivityRepository {
 void main() {
   late _FakeDashboard repo;
   late _FakePlan plan;
+  late StreamController<bool> online;
 
   setUp(() {
     repo = _FakeDashboard();
     plan = _FakePlan();
+    online = StreamController<bool>.broadcast();
   });
+  tearDown(() => online.close());
 
   Future<void> open(WidgetTester tester, {double textScale = 1}) async {
     final container = ProviderContainer(
@@ -142,6 +147,7 @@ void main() {
         dashboardRepositoryProvider.overrideWithValue(repo),
         activityRepositoryProvider.overrideWithValue(plan),
         parentFirstNameProvider.overrideWithValue('Priya'),
+        onlineProvider.overrideWith((ref) => online.stream),
       ],
     );
     addTearDown(container.dispose);
@@ -251,6 +257,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("Couldn't refresh"), findsOneWidget);
     expect(find.text('Story time together'), findsOneWidget);
+  });
+
+  testWidgets('no network shows You\'re offline; reconnecting refreshes', (
+    tester,
+  ) async {
+    await open(tester);
+    online.add(true);
+    await tester.pump();
+    final before = repo.reads;
+    online.add(false);
+    await tester.pumpAndSettle();
+    expect(find.text("You're offline"), findsOneWidget);
+    expect(
+      find.text('Saving and new plans need a connection.'),
+      findsOneWidget,
+    );
+    expect(find.text('Story time together'), findsOneWidget);
+    online.add(true);
+    await tester.pumpAndSettle();
+    expect(repo.reads, before + 1);
+    expect(find.text("You're offline"), findsNothing);
   });
 
   testWidgets('no picks for today shows the empty state', (tester) async {

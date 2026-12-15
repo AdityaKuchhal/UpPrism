@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../progress/data/assessment_history_repository.dart';
+import '../../../../core/network/connectivity.dart';
+import '../../../../core/network/error_catalogue.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/services/navigation_service.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -509,6 +511,10 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
 
   @override
   Widget build(BuildContext context) {
+    // Back online: send what was kept on the device (Q-02).
+    ref.listen(onlineProvider, (was, now) {
+      if (was?.valueOrNull == false && now.valueOrNull == true) _flush();
+    });
     final scheme = ref.watch(activeColorSchemeProvider);
     final flow = _flow;
     final child = ref.watch(childNotifierProvider);
@@ -1296,6 +1302,27 @@ class _SaveLabel extends ConsumerWidget {
             Icons.cloud_done_outlined,
             'Saved',
             scheme.textSecondary,
+          ),
+        ),
+        _SaveState.failed when !ref.isOnline => Semantics(
+          key: const ValueKey('offline'),
+          liveRegion: true,
+          button: true,
+          label: ErrorCatalogue.q02.message,
+          excludeSemantics: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onRetry,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Center(
+                child: label(
+                  Icons.cloud_off_outlined,
+                  'Offline, kept on this phone',
+                  scheme.textSecondary,
+                ),
+              ),
+            ),
           ),
         ),
         _SaveState.failed => Semantics(

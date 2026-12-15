@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/network/connectivity.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/services/navigation_service.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -78,11 +79,17 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       Future<void> refresh() => ref
           .refresh(dashboardHomeProvider(child.id).future)
           .then((_) {}, onError: (Object _) {}); // shown as the banner
+      // Back online: refresh what was loaded while offline.
+      ref.listen(onlineProvider, (was, now) {
+        if (was?.valueOrNull == false && now.valueOrNull == true) refresh();
+      });
+      final online = ref.isOnline;
       final loaded = home.valueOrNull;
       body = loaded != null
           ? _Home(
               home: loaded,
-              offline: home.hasError,
+              offline: home.hasError || !online,
+              connected: online,
               refreshing: home.isRefreshing,
               onRefresh: refresh,
             )
@@ -100,12 +107,14 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
 class _Home extends ConsumerWidget {
   final DashboardHome home;
   final bool offline;
+  final bool connected;
   final bool refreshing;
   final Future<void> Function() onRefresh;
 
   const _Home({
     required this.home,
     required this.offline,
+    this.connected = true,
     required this.refreshing,
     required this.onRefresh,
   });
@@ -165,7 +174,11 @@ class _Home extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (offline) ...[
-                  _OfflineBanner(onRetry: onRefresh, busy: refreshing),
+                  _OfflineBanner(
+                    onRetry: onRefresh,
+                    busy: refreshing,
+                    connected: connected,
+                  ),
                   const SizedBox(height: AppSpacing.space4),
                 ],
                 Text(
@@ -921,7 +934,15 @@ class _OfflineBanner extends ConsumerWidget {
   final Future<void> Function() onRetry;
   final bool busy;
 
-  const _OfflineBanner({required this.onRetry, required this.busy});
+  /// False when the device has no network at all (G-08); true when it has
+  /// one but the refresh failed.
+  final bool connected;
+
+  const _OfflineBanner({
+    required this.onRetry,
+    required this.busy,
+    this.connected = true,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -948,14 +969,16 @@ class _OfflineBanner extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    "Couldn't refresh",
+                    connected ? "Couldn't refresh" : "You're offline",
                     style: AppTypography.typeLabel.copyWith(
                       color: scheme.background,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   Text(
-                    'Showing what was loaded last.',
+                    connected
+                        ? 'Showing what was loaded last.'
+                        : 'Saving and new plans need a connection.',
                     style: AppTypography.typeCaption.copyWith(
                       color: scheme.background.withValues(alpha: 0.8),
                     ),

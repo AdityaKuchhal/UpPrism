@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:upprism/core/network/connectivity.dart';
 import 'package:upprism/core/router/app_routes.dart';
 import 'package:upprism/features/assessment/data/assessment_repository.dart';
 import 'package:upprism/features/assessment/data/eligible_questions.dart';
@@ -176,6 +177,7 @@ void main() {
     bool offline = false,
     List<Map<String, dynamic>>? rows,
     String? parentName = 'Priya',
+    Stream<bool>? online,
   }) async {
     SharedPreferences.setMockInitialValues({
       'assessmentIntroStarted:child-1': true,
@@ -190,6 +192,7 @@ void main() {
         authGatewayProvider.overrideWithValue(
           FakeAuthGateway()..firstName = parentName,
         ),
+        if (online != null) onlineProvider.overrideWith((ref) => online),
       ],
     );
     addTearDown(container.dispose);
@@ -325,6 +328,28 @@ void main() {
     expect(find.text('Saved'), findsOneWidget);
     expect(assessments.saved.map((s) => '$s'), ['id-fm1=1']);
   });
+  testWidgets('offline keeps answers on the phone and sends on reconnect', (
+    tester,
+  ) async {
+    final online = StreamController<bool>.broadcast();
+    addTearDown(online.close);
+    await open(tester, offline: true, online: online.stream);
+    online.add(false);
+    await tester.pump();
+
+    await tester.tap(find.text('Sometimes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Offline, kept on this phone'), findsOneWidget);
+    expect(find.text('Saved'), findsNothing);
+    expect(assessments.saved, isEmpty);
+
+    assessments.offline = false;
+    online.add(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Saved'), findsOneWidget);
+    expect(assessments.saved.map((s) => '$s'), ['id-fm1=1']);
+  });
+
   test('sign-out cleanup drops every draft and nothing else', () async {
     SharedPreferences.setMockInitialValues({
       'questionnaireFlow:a': '{}',
