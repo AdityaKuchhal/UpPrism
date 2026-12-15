@@ -627,6 +627,10 @@ class QuestionnaireRecordPage extends ConsumerWidget {
                     );
                   },
                 ),
+                if (GuidanceRules.forResults(results) case final guidance?) ...[
+                  const SizedBox(height: 16),
+                  GuidanceNote(guidance: guidance),
+                ],
                 const SizedBox(height: 16),
                 Text(
                   'Results as they were on the day, from question set '
