@@ -115,8 +115,7 @@ class _FakePlan implements ActivityRepository {
   Future<ActivityCompletion> completeSession(
     String sessionId, {
     int? activeSeconds,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   Future<ActivitySession> startSession(
@@ -259,6 +258,31 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Communication'), findsOneWidget);
+    });
+
+    testWidgets('several Emerging areas show the professional note', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.pumpAndSettle();
+      final note = find.byKey(
+        const ValueKey('guidance-results.talk_to_professional'),
+      );
+      await tester.scrollUntilVisible(note, 200);
+      expect(note, findsOneWidget);
+      expect(find.textContaining("Maya's doctor"), findsOneWidget);
+    });
+
+    testWidgets('one Emerging area shows no professional note', (tester) async {
+      repo.domains = [
+        for (final r in _mixed)
+          r.domainCode == 'cognitive' || r.domainCode == 'daily_living'
+              ? _r(r.domainCode, 60, r.section!, r.focusRank)
+              : r,
+      ];
+      await open(tester);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('another professional'), findsNothing);
     });
 
     testWidgets('a failed load retries without resubmitting', (tester) async {

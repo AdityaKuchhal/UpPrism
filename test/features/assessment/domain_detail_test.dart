@@ -158,8 +158,7 @@ class _NoPlan implements ActivityRepository {
   Future<ActivityCompletion> completeSession(
     String sessionId, {
     int? activeSeconds,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   Future<ActivitySession> startSession(
@@ -258,6 +257,10 @@ void main() {
       expect(find.text('Does Maya respond to her name?'), findsOneWidget);
       expect(find.text('Simpler step, asked after Not yet'), findsOneWidget);
       expect(find.text('Not yet'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('guidance-domain.talk_to_professional')),
+        findsOneWidget,
+      );
       // Only this check-in and child.
       expect(bank.asked, [('c-1', 'a-1')]);
       expect(assessments.asked, ['a-1']);
@@ -270,6 +273,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Does Maya cope with loud noises?'), findsOneWidget);
       expect(find.textContaining('Focus area'), findsNothing);
+      expect(find.textContaining('another professional'), findsNothing);
     });
 
     testWidgets('back returns to the results as they were left', (

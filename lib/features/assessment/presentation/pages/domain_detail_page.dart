@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/safety/guidance.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -9,6 +10,7 @@ import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/cards/raised_surface.dart';
 import '../../../../core/widgets/feedback/app_skeleton.dart';
+import '../../../../core/widgets/feedback/guidance_note.dart';
 import '../../data/assessment_repository.dart';
 import '../../data/eligible_questions.dart';
 import '../../domain/results_sections.dart';
@@ -85,6 +87,10 @@ class _DomainDetailPageState extends ConsumerState<DomainDetailPage> {
     final name = results.childName?.trim();
     final hasName = name != null && name.isNotEmpty;
     final seen = _seen;
+    final guidance = GuidanceRules.forDomain(
+      widget.result,
+      childName: results.childName,
+    );
 
     return Scaffold(
       backgroundColor: scheme.background,
@@ -130,11 +136,16 @@ class _DomainDetailPageState extends ConsumerState<DomainDetailPage> {
                       seen: seen,
                       fill: (t) => fillForChild(t, name, results.childGender),
                     ),
+                  if (guidance != null) ...[
+                    const SizedBox(height: AppSpacing.space4),
+                    GuidanceNote(guidance: guidance),
+                  ],
                   const SizedBox(height: AppSpacing.space5),
                   Text(
-                    'Based on your answers on '
-                    '${DateFormat('d MMMM').format(results.submittedAt.toLocal())}. '
-                    'A snapshot, not a diagnosis.',
+                    GuidanceCopy.domainFooter(
+                      DateFormat('d MMMM')
+                          .format(results.submittedAt.toLocal()),
+                    ),
                     textAlign: TextAlign.center,
                     style: AppTypography.typeCaption.copyWith(
                       color: scheme.textSecondary,

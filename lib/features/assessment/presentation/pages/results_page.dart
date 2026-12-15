@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../../dashboard/data/dashboard_repository.dart';
 import '../../../progress/data/assessment_history_repository.dart';
 import '../../../../core/router/app_routes.dart';
+import '../../../../core/safety/guidance.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -16,6 +17,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/cards/raised_surface.dart';
+import '../../../../core/widgets/feedback/guidance_note.dart';
 import '../../../../core/widgets/overlays/app_bottom_sheet.dart';
 import '../../../auth/presentation/widgets/auth_layout.dart';
 import '../../../activities/data/activity_repository.dart';
@@ -214,6 +216,7 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
     final scheme = ref.watch(activeColorSchemeProvider);
     final results = _results;
     final sections = _sections;
+    final guidance = results == null ? null : GuidanceRules.forResults(results);
     final name = results?.childName?.trim();
     final hasName = name != null && name.isNotEmpty;
 
@@ -328,6 +331,10 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
                                     onOpen: _open,
                                   ),
                                 ],
+                                if (guidance != null) ...[
+                                  const SizedBox(height: AppSpacing.space5),
+                                  GuidanceNote(guidance: guidance),
+                                ],
                               ],
                             ],
                           ),
@@ -380,8 +387,7 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
                           AppSpacing.space3,
                         ),
                         child: Text(
-                          "A snapshot of what you've seen at home, not a "
-                          'diagnosis.',
+                          GuidanceCopy.resultsFooter.text,
                           textAlign: TextAlign.center,
                           style: AppTypography.typeCaption.copyWith(
                             color: scheme.textSecondary,
