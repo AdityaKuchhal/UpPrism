@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../config/app_config.dart';
+import '../network/timeout_client.dart';
 
 class SupabaseService {
   SupabaseService._();
@@ -8,6 +10,7 @@ class SupabaseService {
     await Supabase.initialize(
       url: AppConfig.supabaseUrl,
       anonKey: AppConfig.supabaseAnonKey,
+      httpClient: TimeoutHttpClient(),
       // The password reset link is handled by PasswordRecoveryNotifier
       // (FT-015), which needs to know when the link fails (A-08). Left on,
       // the SDK would also try to exchange the same one-time code.
