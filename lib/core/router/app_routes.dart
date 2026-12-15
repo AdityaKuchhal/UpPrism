@@ -57,6 +57,7 @@ class AppRoutes {
 
   /// A repeat check-in (FT-052), outside onboarding: the questionnaire,
   /// then its results.
+  static const privacy = '/privacy';
   static const checkIn = '/check-in';
   static const checkInResults = '/check-in/results';
 

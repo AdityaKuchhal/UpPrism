@@ -212,6 +212,7 @@ function fakeStore(overrides: Partial<SummaryStore> = {}) {
   }[] = [];
   const store: SummaryStore = {
     canAccess: async () => true,
+    hasAiConsent: async () => true,
     recentRuns: async () => [],
     loadFacts: async () => ({ assessmentId: 'as-1', facts }),
     latestCompletedRun: async () => null,
@@ -380,5 +381,15 @@ describe('getSummary', () => {
       getSummary('u', 'c', fakeStore({ loadFacts: async () => null }).store, generate, config),
     ).rejects.toMatchObject({ code: 'RESULTS_NOT_READY' });
     expect(generate).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing to the provider without the summaries consent', async () => {
+    const generate = vi.fn();
+    const { store, runs } = fakeStore({ hasAiConsent: async () => false });
+    const res = await getSummary('u', 'c', store, generate, config);
+    expect(res.source).toBe('fallback');
+    expect(res.retryable).toBe(false);
+    expect(generate).not.toHaveBeenCalled();
+    expect(runs).toHaveLength(0);
   });
 });

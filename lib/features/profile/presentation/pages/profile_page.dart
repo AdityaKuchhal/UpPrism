@@ -114,6 +114,17 @@ class ProfilePage extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 26),
+                    const _SectionTitle('Privacy'),
+                    _Group(
+                      rows: [
+                        _Row(
+                          icon: Icons.verified_user_outlined,
+                          title: 'Privacy and consent',
+                          onTap: () => context.push(AppRoutes.privacy),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 26),
                     const _SectionTitle('Help'),
                     _Group(
                       rows: [
