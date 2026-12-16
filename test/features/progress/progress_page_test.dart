@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:upprism/features/assessment/data/ai_summary_repository.dart';
 import 'package:upprism/features/dashboard/data/dashboard_repository.dart';
 import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
@@ -146,6 +147,16 @@ class _NoDashboard implements DashboardRepository {
       Completer<DashboardHome>().future;
 }
 
+const _summary = AiSummary(
+  summary: 'Your check-in points to communication as the place to start.',
+  strengths: [],
+  focusAreas: [SummaryLine('communication', 'Short chats help Maya.')],
+  activityRationales: {'a-1': 'Naming things together builds words.'},
+  written: true,
+  disclaimer: "This isn't a diagnosis.",
+  retryable: false,
+);
+
 void main() {
   late _History repo;
   late _Questionnaires questionnaires;
@@ -156,7 +167,11 @@ void main() {
     week = _Week();
   });
 
-  Future<void> open(WidgetTester tester, {double textScale = 1}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    double textScale = 1,
+    AiSummary? summary,
+  }) async {
     tester.view.physicalSize = const Size(1179, 2556);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -166,6 +181,7 @@ void main() {
         dashboardRepositoryProvider.overrideWithValue(_NoDashboard()),
         assessmentHistoryRepositoryProvider.overrideWithValue(questionnaires),
         practiceWeekRepositoryProvider.overrideWithValue(week),
+        aiSummaryProvider.overrideWith((ref, _) async => summary),
       ],
     );
     addTearDown(container.dispose);
@@ -399,6 +415,30 @@ void main() {
       ),
       findsNothing,
     );
+  });
+
+  testWidgets('Development shows what the latest questionnaire means', (
+    tester,
+  ) async {
+    await open(tester, summary: _summary);
+    await tester.tap(find.text('Development'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('What this means'), 200);
+    expect(
+      find.text('Your check-in points to communication as the place to start.'),
+      findsOneWidget,
+    );
+    expect(find.text("This isn't a diagnosis."), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+  });
+
+  testWidgets('Development hides the summary when there is none', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.text('Development'));
+    await tester.pumpAndSettle();
+    expect(find.text('What this means'), findsNothing);
   });
 
   testWidgets('a past questionnaire shows what was stored, and its versions', (

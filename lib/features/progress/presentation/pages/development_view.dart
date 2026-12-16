@@ -88,10 +88,83 @@ class _Development extends ConsumerWidget {
           const SizedBox(height: 14),
           _SectionTitle('Where ${child.name} is now'),
           _LevelList(domains: latest.domains),
+          _SummaryCard(childId: child.id),
         ],
         const SizedBox(height: 26),
         _CheckInAgain(child: child, history: loaded),
       ],
+    );
+  }
+}
+
+/// What the latest questionnaire means, in words (SCRUM-124). Shows
+/// nothing while it loads, when there's nothing to summarise yet or when
+/// the server can't be reached: the levels above stand on their own.
+class _SummaryCard extends ConsumerWidget {
+  final String childId;
+
+  const _SummaryCard({required this.childId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final summary = ref.watch(aiSummaryProvider(childId)).valueOrNull;
+    if (summary == null) return const SizedBox.shrink();
+    final body = AppTypography.typeBody.copyWith(color: scheme.textBody);
+    return Padding(
+      padding: const EdgeInsets.only(top: 26),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _SectionTitle('What this means'),
+          Container(
+            key: const ValueKey('development-summary'),
+            padding: const EdgeInsets.all(AppSpacing.space5),
+            decoration: _whiteCard(scheme),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(summary.summary, style: body),
+                for (final f in summary.focusAreas) ...[
+                  const SizedBox(height: AppSpacing.space3),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '${ResultsSections.nameOf(f.key)}. ',
+                          style: AppTypography.typeBodyStrong.copyWith(
+                            color: scheme.textPrimary,
+                          ),
+                        ),
+                        TextSpan(text: f.text),
+                      ],
+                    ),
+                    style: body,
+                  ),
+                ],
+                if (summary.disclaimer.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.space4),
+                  Text(
+                    summary.disclaimer,
+                    style: AppTypography.typeCaption.copyWith(
+                      color: scheme.textSecondary,
+                    ),
+                  ),
+                ],
+                if (!summary.written && summary.retryable)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () =>
+                          ref.invalidate(aiSummaryProvider(childId)),
+                      child: const Text('Try again'),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
