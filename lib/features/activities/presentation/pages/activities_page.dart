@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/widgets/navigation/app_bottom_nav.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
@@ -216,7 +217,6 @@ class _ActivitiesPageState extends ConsumerState<ActivitiesPage> {
       ];
     }
 
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
     // The row moves when text size or the panel's lines change.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _measureRow();
@@ -235,7 +235,9 @@ class _ActivitiesPageState extends ConsumerState<ActivitiesPage> {
                 excludeFromSemantics: true,
                 child: ListView(
                   controller: _scroll,
-                  padding: EdgeInsets.only(bottom: bottomInset + 112),
+                  padding: EdgeInsets.only(
+                    bottom: AppBottomNav.contentPadding(context),
+                  ),
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
@@ -633,36 +635,48 @@ class _PinnedSearch extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bg = ref.watch(activeColorSchemeProvider).background;
+    final scheme = ref.watch(activeColorSchemeProvider);
     final top = MediaQuery.paddingOf(context).top;
     return ValueListenableBuilder<double>(
       valueListenable: progress,
       builder: (context, t, _) {
         final merge = t.clamp(0.0, 1.0);
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              stops: const [0, 0.8, 1],
-              // Fades in with the merge so the panel shows through at first.
-              colors: [
-                bg.withValues(alpha: merge),
-                bg.withValues(alpha: merge),
-                bg.withValues(alpha: 0),
-              ],
-            ),
+        final row = Padding(
+          padding: EdgeInsets.fromLTRB(20, top + 8, 20, 12),
+          child: _SearchRow(
+            search: search,
+            active: active,
+            onQuery: onQuery,
+            onFilters: onFilters,
+            merge: merge,
           ),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(20, top + 8, 20, 16),
-            child: _SearchRow(
-              search: search,
-              active: active,
-              onQuery: onQuery,
-              onFilters: onFilters,
-              merge: merge,
+        );
+        // Backing in the status bar strip's colour that fades in with the
+        // merge; a hairline once it's fully over the content.
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: merge,
+                  child: DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: scheme.border.withValues(alpha: 0.6),
+                          width: 0.5,
+                        ),
+                      ),
+                    ),
+                    // Same solid colour as the status bar strip.
+                    child: ColoredBox(color: scheme.surfaceSoft),
+                  ),
+                ),
+              ),
             ),
-          ),
+            row,
+          ],
         );
       },
     );

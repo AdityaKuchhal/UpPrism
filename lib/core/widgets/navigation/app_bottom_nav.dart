@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../theme/app_colors.dart';
+import '../../theme/app_motion.dart';
 import '../../theme/app_shadows.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
@@ -88,8 +91,8 @@ class AppBottomNav extends ConsumerWidget {
     final scheme = ref.watch(activeColorSchemeProvider);
 
     // Floating glass bar over the content (the shell sets extendBody):
-    // 12 from the sides, 14 above the safe area, 8 padding round four
-    // equal slots. Pages pad their scroll content by 112 to clear it.
+    // 12 from the sides, [bottomGap] from the bottom edge, 8 padding round
+    // four equal slots. Pages pad their scroll content by [contentPadding].
     // A fade behind the bar so content scrolling past it, and through the
     // gap below it, softens into the background instead of cutting off.
     return Stack(
@@ -117,14 +120,22 @@ class AppBottomNav extends ConsumerWidget {
     );
   }
 
+  /// Space under the bar: 28 above the frame bottom, the spec's rule for
+  /// bottom-anchored controls with a home indicator (6.1, sticky action
+  /// area), so the bar sits just inside the safe area. 14 where there is
+  /// no inset.
+  static double bottomGap(BuildContext context) {
+    final inset = MediaQuery.paddingOf(context).bottom;
+    return inset == 0 ? 14 : math.max(14, inset - 6);
+  }
+
+  /// Bottom padding for scroll content to clear the bar by 24.
+  static double contentPadding(BuildContext context) =>
+      bottomGap(context) + 74 + 24;
+
   Widget _bar(BuildContext context, AppColorScheme scheme) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        12,
-        0,
-        12,
-        MediaQuery.paddingOf(context).bottom + 14,
-      ),
+      padding: EdgeInsets.fromLTRB(12, 0, 12, bottomGap(context)),
       child: SoftGlass(
         borderRadius: _barRadius,
         opacity: 0.88,
@@ -133,17 +144,45 @@ class AppBottomNav extends ConsumerWidget {
         shadows: AppShadows.elevFloat,
         // 8 inside the 1px border, as drawn (366 × 74).
         padding: const EdgeInsets.all(9),
-        child: Row(
+        // One pill under the row that slides to the selected slot.
+        child: Stack(
           children: [
-            for (var i = 0; i < items.length; i++)
-              Expanded(
-                child: _NavItem(
-                  item: items[i],
-                  selected: i == currentIndex,
-                  scheme: scheme,
-                  onTap: () => onTap(i),
+            Positioned.fill(
+              child: AnimatedAlign(
+                alignment: Alignment(
+                  items.length < 2
+                      ? 0
+                      : -1 + 2 * currentIndex / (items.length - 1),
+                  0,
+                ),
+                duration: _slide(context),
+                curve: AppMotion.standardCurve,
+                child: FractionallySizedBox(
+                  widthFactor: 1 / items.length,
+                  heightFactor: 1,
+                  child: const RaisedSurface(
+                    key: AppBottomNav.pillKey,
+                    borderRadius: _pillRadius,
+                    shadows: AppShadows.raisedSm,
+                    child: SizedBox.expand(),
+                  ),
                 ),
               ),
+            ),
+            Row(
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  Expanded(
+                    child: _NavItem(
+                      item: items[i],
+                      selected: i == currentIndex,
+                      scheme: scheme,
+                      duration: _slide(context),
+                      onTap: () => onTap(i),
+                    ),
+                  ),
+              ],
+            ),
           ],
         ),
       ),
@@ -152,18 +191,25 @@ class AppBottomNav extends ConsumerWidget {
 }
 
 const _barRadius = BorderRadius.all(Radius.circular(28));
+
+/// Pill slide and label colour change; instant with Reduce Motion.
+Duration _slide(BuildContext context) => MediaQuery.disableAnimationsOf(context)
+    ? Duration.zero
+    : const Duration(milliseconds: 280);
 const _pillRadius = BorderRadius.all(Radius.circular(22));
 
 class _NavItem extends StatelessWidget {
   final AppBottomNavItem item;
   final bool selected;
   final AppColorScheme scheme;
+  final Duration duration;
   final VoidCallback onTap;
 
   const _NavItem({
     required this.item,
     required this.selected,
     required this.scheme,
+    required this.duration,
     required this.onTap,
   });
 
@@ -175,27 +221,25 @@ class _NavItem extends StatelessWidget {
         horizontal: AppSpacing.space1,
         vertical: 6,
       ),
-      child: _NavItemContent(
-        item: item,
-        selected: selected,
-        color: color,
-        scheme: scheme,
+      // Colour follows the pill as it slides in or out.
+      child: TweenAnimationBuilder<Color?>(
+        tween: ColorTween(end: color),
+        duration: duration,
+        curve: AppMotion.standardCurve,
+        builder: (context, c, _) => _NavItemContent(
+          item: item,
+          selected: selected,
+          color: c ?? color,
+          scheme: scheme,
+        ),
       ),
     );
 
-    Widget body = ConstrainedBox(
+    final body = ConstrainedBox(
       // 56pt slot (74pt bar) at the default size; grows with large text.
       constraints: const BoxConstraints(minHeight: 56),
       child: Center(heightFactor: 1, child: content),
     );
-    if (selected) {
-      body = RaisedSurface(
-        key: AppBottomNav.pillKey,
-        borderRadius: _pillRadius,
-        shadows: AppShadows.raisedSm,
-        child: body,
-      );
-    }
 
     return Semantics(
       button: true,

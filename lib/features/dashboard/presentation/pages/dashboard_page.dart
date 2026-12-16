@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/widgets/navigation/app_bottom_nav.dart';
 import '../../../../core/network/connectivity.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/services/navigation_service.dart';
@@ -140,14 +141,13 @@ class _Home extends ConsumerWidget {
         if (DateUtils.dateOnly(r.completedAt.toLocal()).isBefore(today)) r,
     ];
 
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return RefreshIndicator(
       color: scheme.primary,
       onRefresh: onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         // Clears the floating tab bar.
-        padding: EdgeInsets.only(bottom: bottomInset + 112),
+        padding: EdgeInsets.only(bottom: AppBottomNav.contentPadding(context)),
         children: [
           // Soft top panel from the top through Today's pick.
           Container(

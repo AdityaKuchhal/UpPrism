@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../../../core/widgets/layout/status_bar_backing.dart';
+import '../../../../core/widgets/navigation/app_bottom_nav.dart';
 import '../../../../core/monitoring/analytics_event.dart';
 import '../../../../core/monitoring/analytics_service.dart';
 import '../../../../core/network/error_catalogue.dart';
@@ -43,150 +45,135 @@ class ProfilePage extends ConsumerWidget {
     final history = child == null
         ? null
         : ref.watch(assessmentHistoryProvider(child.id)).valueOrNull;
-    final bottom = MediaQuery.paddingOf(context).bottom;
 
     return Scaffold(
       backgroundColor: scheme.background,
-      body: Stack(
-        children: [
-          ListView(
-            padding: EdgeInsets.only(bottom: bottom + 112),
-            children: [
-              _Header(child: child),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (child != null) ...[
-                      _SectionTitle(child.name),
-                      _Group(
-                        rows: [
-                          _Row(
-                            icon: Icons.track_changes_rounded,
-                            title: 'Focus areas',
-                            value: focus == null
-                                ? null
-                                : '${focus.length} chosen',
-                            onTap: focus == null || focus.isEmpty
-                                ? null
-                                : () => _showFocus(context, child, focus),
-                          ),
-                          _Row(
-                            icon: Icons.history_rounded,
-                            title: 'Questionnaire history',
-                            value: history == null
-                                ? null
-                                : '${history.scored.length}',
-                            onTap: () {
-                              ref
-                                      .read(
-                                        progressOpensDevelopmentProvider
-                                            .notifier,
-                                      )
-                                      .state =
-                                  true;
-                              context.go(AppRoutes.progress);
-                            },
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 26),
-                    ],
-                    const _SectionTitle('Your account'),
+      body: StatusBarBacking(
+        child: ListView(
+          padding: EdgeInsets.only(
+            bottom: AppBottomNav.contentPadding(context),
+          ),
+          children: [
+            _Header(child: child),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (child != null) ...[
+                    _SectionTitle(child.name),
                     _Group(
                       rows: [
                         _Row(
-                          icon: Icons.mail_outline_rounded,
-                          title: 'Email',
-                          value: email,
-                        ),
-                        _Row(
-                          icon: Icons.lock_outline_rounded,
-                          title: 'Password',
-                          onTap: email == null
+                          icon: Icons.track_changes_rounded,
+                          title: 'Focus areas',
+                          value: focus == null
                               ? null
-                              : () => _showPassword(context, ref, email),
+                              : '${focus.length} chosen',
+                          onTap: focus == null || focus.isEmpty
+                              ? null
+                              : () => _showFocus(context, child, focus),
                         ),
                         _Row(
-                          icon: Icons.light_mode_outlined,
-                          title: 'Appearance',
-                          value: _modeName(theme.themeMode),
-                          onTap: () => _showAppearance(context),
+                          icon: Icons.history_rounded,
+                          title: 'Questionnaire history',
+                          value: history == null
+                              ? null
+                              : '${history.scored.length}',
+                          onTap: () {
+                            ref
+                                    .read(
+                                      progressOpensDevelopmentProvider.notifier,
+                                    )
+                                    .state =
+                                true;
+                            context.go(AppRoutes.progress);
+                          },
                         ),
                       ],
                     ),
                     const SizedBox(height: 26),
-                    const _SectionTitle('Privacy'),
-                    _Group(
-                      rows: [
-                        _Row(
-                          icon: Icons.verified_user_outlined,
-                          title: 'Privacy and consent',
-                          onTap: () => context.push(AppRoutes.privacy),
-                        ),
-                        if (child != null) _DownloadRow(child: child),
-                      ],
-                    ),
-                    const SizedBox(height: 26),
-                    const _SectionTitle('Help'),
-                    _Group(
-                      rows: [
-                        _Row(
-                          icon: Icons.info_outline_rounded,
-                          title: 'About UpPrism',
-                          onTap: () => _showAbout(context),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 26),
-                    _SignOut(
-                      onPressed: () {
-                        // Fired before the async signOut(): the guard can tear
-                        // this widget down as soon as auth flips.
-                        ref
-                            .read(analyticsServiceProvider)
-                            .capture(const SignoutCompleted());
-                        ref.read(analyticsServiceProvider).reset();
-                        ref.read(authProvider.notifier).signOut();
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                    Center(
-                      child: TextButton(
-                        key: const ValueKey('delete-account'),
-                        onPressed: () => _deleteAccount(context, ref, child),
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(160, 48),
-                          foregroundColor: AppColors.error,
-                        ),
-                        child: Text(
-                          'Delete account',
-                          style: AppTypography.typeButton.copyWith(
-                            color: AppColors.error,
-                          ),
+                  ],
+                  const _SectionTitle('Your account'),
+                  _Group(
+                    rows: [
+                      _Row(
+                        icon: Icons.mail_outline_rounded,
+                        title: 'Email',
+                        value: email,
+                      ),
+                      _Row(
+                        icon: Icons.lock_outline_rounded,
+                        title: 'Password',
+                        onTap: email == null
+                            ? null
+                            : () => _showPassword(context, ref, email),
+                      ),
+                      _Row(
+                        icon: Icons.light_mode_outlined,
+                        title: 'Appearance',
+                        value: _modeName(theme.themeMode),
+                        onTap: () => _showAppearance(context),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 26),
+                  const _SectionTitle('Privacy'),
+                  _Group(
+                    rows: [
+                      _Row(
+                        icon: Icons.verified_user_outlined,
+                        title: 'Privacy and consent',
+                        onTap: () => context.push(AppRoutes.privacy),
+                      ),
+                      if (child != null) _DownloadRow(child: child),
+                    ],
+                  ),
+                  const SizedBox(height: 26),
+                  const _SectionTitle('Help'),
+                  _Group(
+                    rows: [
+                      _Row(
+                        icon: Icons.info_outline_rounded,
+                        title: 'About UpPrism',
+                        onTap: () => _showAbout(context),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 26),
+                  _SignOut(
+                    onPressed: () {
+                      // Fired before the async signOut(): the guard can tear
+                      // this widget down as soon as auth flips.
+                      ref
+                          .read(analyticsServiceProvider)
+                          .capture(const SignoutCompleted());
+                      ref.read(analyticsServiceProvider).reset();
+                      ref.read(authProvider.notifier).signOut();
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: TextButton(
+                      key: const ValueKey('delete-account'),
+                      onPressed: () => _deleteAccount(context, ref, child),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(160, 48),
+                        foregroundColor: AppColors.error,
+                      ),
+                      child: Text(
+                        'Delete account',
+                        style: AppTypography.typeButton.copyWith(
+                          color: AppColors.error,
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
-          // Content scrolls under the status bar, so cover it in the
-          // header's top colour.
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: MediaQuery.paddingOf(context).top,
-            child: ColoredBox(
-              color: scheme.isDark
-                  ? const Color(0xFF162829)
-                  : const Color(0xFFE5F4F0),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -78,11 +78,41 @@ void main() {
     ));
 
     expect(find.byKey(AppBottomNav.pillKey), findsOneWidget);
-    expect(
-      find.ancestor(of: find.text('Activities'), matching: find.byKey(AppBottomNav.pillKey)),
-      findsOneWidget,
-    );
+    // One pill, slid under the selected tab.
+    await tester.pumpAndSettle();
+    final pill = tester.getRect(find.byKey(AppBottomNav.pillKey));
+    expect(pill.contains(tester.getCenter(find.text('Activities'))), isTrue);
+    expect(pill.contains(tester.getCenter(find.text('Home'))), isFalse);
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Progress'), findsOneWidget);
+  });
+
+  testWidgets('the tab-bar pill slides to the new tab', (tester) async {
+    Widget bar(int i) => ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              bottomNavigationBar: AppBottomNav(
+                currentIndex: i,
+                onTap: (_) {},
+                items: const [
+                  AppBottomNavItem(icon: Icons.home_outlined, activeIcon: Icons.home, label: 'Home'),
+                  AppBottomNavItem(icon: Icons.search, activeIcon: Icons.search, label: 'Activities'),
+                  AppBottomNavItem(icon: Icons.bar_chart_outlined, activeIcon: Icons.bar_chart, label: 'Progress'),
+                ],
+              ),
+            ),
+          ),
+        );
+    await tester.pumpWidget(bar(0));
+    await tester.pumpAndSettle();
+    final home = tester.getCenter(find.text('Home')).dx;
+    final progress = tester.getCenter(find.text('Progress')).dx;
+    await tester.pumpWidget(bar(2));
+    await tester.pump(const Duration(milliseconds: 100));
+    final mid = tester.getRect(find.byKey(AppBottomNav.pillKey)).center.dx;
+    expect(mid, greaterThan(home));
+    expect(mid, lessThan(progress));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byKey(AppBottomNav.pillKey)).center.dx, closeTo(progress, 1));
   });
 }
