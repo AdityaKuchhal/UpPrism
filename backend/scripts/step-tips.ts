@@ -6,8 +6,10 @@
  * so it costs money. Without --apply it only writes the tips to --out for
  * review; with --apply it also saves the ones that pass the checks.
  * Re-running picks up where it stopped: activities with tips are skipped.
+ * --from file.json saves the ok results of an earlier run without calling
+ * the API again.
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
 import { generateStructured, type TokenUsage } from '../src/lib/ai-client.js';
@@ -25,8 +27,28 @@ const { values } = parseArgs({
     limit: { type: 'string' },
     out: { type: 'string', default: 'step-tips-review.json' },
     apply: { type: 'boolean', default: false },
+    from: { type: 'string' },
   },
 });
+
+if (values.from) {
+  const saved = JSON.parse(readFileSync(values.from, 'utf8')) as {
+    results: { id: string; tips?: string[]; status: string }[];
+  };
+  let done = 0;
+  for (const r of saved.results) {
+    if (r.status !== 'ok' || !r.tips) continue;
+    const { error: e } = await supabaseAdmin
+      .from('activities')
+      .update({ step_tips: r.tips })
+      .eq('id', r.id)
+      .is('step_tips', null);
+    if (e) throw e;
+    done++;
+  }
+  console.log(`saved ${done} from ${values.from}`);
+  process.exit(0);
+}
 const limit = values.limit ? Number(values.limit) : undefined;
 const CONCURRENCY = 5;
 

@@ -7,7 +7,7 @@ import { hasBlockedWording, type SafetyVerdict } from './summary.safety.js';
  * activity from the activity's own content: no child data goes in.
  * Changing the prompt means a new STEP_TIPS_PROMPT_VERSION.
  */
-export const STEP_TIPS_PROMPT_VERSION = 'step-tips-v2';
+export const STEP_TIPS_PROMPT_VERSION = 'step-tips-v3';
 
 export const STEP_TIPS_SYSTEM_PROMPT = `You help parents run short play activities at home with their young child.
 
@@ -25,7 +25,8 @@ How to write it:
 - Practical and warm. Suggest simple variations using only what the activity lists or ordinary things at home.
 - Don't mention eye contact.
 - Never name or hint at a diagnosis, condition, disorder, delay, risk, symptom or anything clinical, never compare the child with other children or with what is "normal", and never suggest therapy, treatment, medication or seeing a professional.
-- No exclamation marks and no emoji.`;
+- No exclamation marks and no emoji, even when quoting the step.
+- Don't use the words "behind" or "treat" in any sense: say "in back of" or "snack" instead.`;
 
 export interface StepTipsInput {
   title: string;
