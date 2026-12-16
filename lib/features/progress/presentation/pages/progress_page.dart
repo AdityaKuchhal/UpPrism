@@ -300,30 +300,23 @@ const _engagementLabels = {
   'high': 'Loved it',
 };
 
-/// "Just right · Loved it", or null when neither question was answered.
-String? _feedbackLine(HistoryEntry e) {
-  final parts = [
-    if (_difficultyLabels[e.difficulty] case final d?) d,
-    if (_engagementLabels[e.engagement] case final g?) g,
-  ];
-  return parts.isEmpty ? null : parts.join(' · ');
-}
-
 String _minutes(Duration d) {
   final m = (d.inSeconds / 60).round();
   return '${m < 1 ? 1 : m} min';
 }
 
 /// Today, Yesterday, "Wednesday, 10 December", or with the year when it
-/// isn't this year.
-String _day(DateTime t, DateTime now) {
+/// isn't this year. [short] gives "Wed 10 Dec" for one-line rows.
+String _day(DateTime t, DateTime now, {bool short = false}) {
   final d = DateUtils.dateOnly(t.toLocal());
   final today = DateUtils.dateOnly(now);
   final days = today.difference(d).inDays;
   if (days == 0) return 'Today';
   if (days == 1) return 'Yesterday';
-  if (d.year != today.year) return DateFormat('d MMMM y').format(d);
-  return DateFormat('EEEE, d MMMM').format(d);
+  if (d.year != today.year) {
+    return DateFormat(short ? 'd MMM y' : 'd MMMM y').format(d);
+  }
+  return DateFormat(short ? 'EEE d MMM' : 'EEEE, d MMMM').format(d);
 }
 
 Color _domainColor(BuildContext context, AppColorScheme scheme, String code) =>
@@ -552,15 +545,12 @@ class _HistoryRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
     final color = _domainColor(context, scheme, entry.domainCode);
-    final feedback = _feedbackLine(entry);
     final area = ResultsSections.nameOf(entry.domainCode);
-    final day = _day(entry.completedAt, now);
+    final day = _day(entry.completedAt, now, short: true);
     final mins = _minutes(entry.duration);
     return Semantics(
       button: true,
-      label:
-          '${entry.title}, $area, $day, $mins'
-          '${feedback == null ? '' : ', $feedback'}',
+      label: '${entry.title}, $area, ${_day(entry.completedAt, now)}, $mins',
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
@@ -590,21 +580,15 @@ class _HistoryRow extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
+                    // One line: the answers are in the row's details.
                     Text(
                       '$area · $day',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.typeCaption.copyWith(
                         color: scheme.textSecondary,
                       ),
                     ),
-                    if (feedback != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        feedback,
-                        style: AppTypography.typeCaption.copyWith(
-                          color: scheme.textMuted,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),

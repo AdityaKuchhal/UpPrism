@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -248,7 +249,17 @@ void main() {
     );
     expect(find.text('Recent'), findsOneWidget);
     expect(find.text('Cognitive · Yesterday'), findsOneWidget);
-    expect(find.text('Just right · Loved it'), findsOneWidget);
+    // Older rows use the short date so the line stays on one line.
+    final two = _now.subtract(const Duration(days: 2));
+    expect(
+      find.text(
+        'Communication · '
+        '${DateFormat(two.year == _now.year ? 'EEE d MMM' : 'd MMM y').format(two)}',
+      ),
+      findsOneWidget,
+    );
+    // Answers are in the row's details, not on the row.
+    expect(find.text('Just right · Loved it'), findsNothing);
     expect(find.text('8 min'), findsNWidgets(2));
     final first = tester.getTopLeft(find.text('Activity 1'));
     final second = tester.getTopLeft(find.text('Activity 2'));
