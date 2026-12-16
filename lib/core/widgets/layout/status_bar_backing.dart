@@ -57,8 +57,10 @@ class _StatusBarBackingState extends ConsumerState<StatusBarBacking> {
                   ? ColoredBox(color: bg)
                   : ClipRect(
                       child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                        child: ColoredBox(color: bg.withValues(alpha: 0.8)),
+                        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                        // Light tint so the colour underneath carries
+                        // through, like the system bars.
+                        child: ColoredBox(color: bg.withValues(alpha: 0.45)),
                       ),
                     ),
             ),
