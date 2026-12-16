@@ -9,6 +9,7 @@ import '../../theme/app_shadows.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
+import '../glide_pill.dart';
 import '../cards/raised_surface.dart';
 import '../cards/soft_glass.dart';
 
@@ -148,28 +149,18 @@ class AppBottomNav extends ConsumerWidget {
         shadows: AppShadows.elevFloat,
         // 8 inside the 1px border, as drawn (366 × 74).
         padding: const EdgeInsets.all(9),
-        // One pill under the row that slides to the selected slot.
+        // One pill under the row that glides to the selected slot.
         child: Stack(
           children: [
             Positioned.fill(
-              child: AnimatedAlign(
-                alignment: Alignment(
-                  items.length < 2
-                      ? 0
-                      : -1 + 2 * currentIndex / (items.length - 1),
-                  0,
-                ),
-                duration: _slide(context),
-                curve: AppMotion.standardCurve,
-                child: FractionallySizedBox(
-                  widthFactor: 1 / items.length,
-                  heightFactor: 1,
-                  child: RaisedSurface(
-                    key: AppBottomNav.pillKey,
-                    borderRadius: _pillRadius,
-                    shadows: AppShadows.raisedSm(scheme),
-                    child: const SizedBox.expand(),
-                  ),
+              child: GlidePill(
+                index: currentIndex,
+                count: items.length,
+                child: RaisedSurface(
+                  key: AppBottomNav.pillKey,
+                  borderRadius: _pillRadius,
+                  shadows: AppShadows.raisedSm(scheme),
+                  child: const SizedBox.expand(),
                 ),
               ),
             ),

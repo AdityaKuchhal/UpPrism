@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/widgets/navigation/app_bottom_nav.dart';
+import '../../../../core/widgets/glide_pill.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/safety/guidance.dart';
 import '../../../../core/services/navigation_service.dart';
@@ -420,7 +421,7 @@ class _Segmented extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    // The pill slides between the two; instant with Reduce Motion.
+    // Label colour change; instant with Reduce Motion.
     final slide = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 280);
@@ -465,22 +466,15 @@ class _Segmented extends ConsumerWidget {
       child: Stack(
         children: [
           Positioned.fill(
-            child: AnimatedAlign(
+            child: GlidePill(
               key: const ValueKey('progress-segment-pill'),
-              alignment: practice
-                  ? Alignment.centerLeft
-                  : Alignment.centerRight,
-              duration: slide,
-              curve: AppMotion.standardCurve,
-              child: FractionallySizedBox(
-                widthFactor: 0.5,
-                heightFactor: 1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: scheme.isDark ? scheme.surface : Colors.white,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    boxShadow: scheme.isDark ? null : AppShadows.elev2,
-                  ),
+              index: practice ? 0 : 1,
+              count: 2,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: scheme.isDark ? scheme.surface : Colors.white,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  boxShadow: scheme.isDark ? null : AppShadows.elev2,
                 ),
               ),
             ),

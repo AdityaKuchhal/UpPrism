@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../../../core/monitoring/analytics_event.dart';
+import '../../../../core/widgets/glide_pill.dart';
 import '../../../../core/monitoring/analytics_service.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -683,17 +684,10 @@ class _AuthTabs extends ConsumerWidget {
       child: Stack(
         children: [
           Positioned.fill(
-            child: AnimatedAlign(
-              duration: duration,
-              curve: AppMotion.standardCurve,
-              alignment: isSignUp
-                  ? Alignment.centerLeft
-                  : Alignment.centerRight,
-              child: const FractionallySizedBox(
-                widthFactor: 0.5,
-                heightFactor: 1,
-                child: RaisedSurface(glow: false, child: SizedBox.expand()),
-              ),
+            child: GlidePill(
+              index: isSignUp ? 0 : 1,
+              count: 2,
+              child: const RaisedSurface(glow: false, child: SizedBox.expand()),
             ),
           ),
           Row(children: [tab('Create account', true), tab('Sign in', false)]),

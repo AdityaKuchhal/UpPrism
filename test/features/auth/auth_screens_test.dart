@@ -12,6 +12,8 @@ import 'package:go_router/go_router.dart';
 import 'package:upprism/core/monitoring/analytics_backend.dart';
 import 'package:upprism/core/monitoring/analytics_service.dart';
 import 'package:upprism/core/router/app_routes.dart';
+import 'package:upprism/core/widgets/glide_pill.dart';
+import 'package:upprism/core/widgets/cards/raised_surface.dart';
 import 'package:upprism/features/auth/data/auth_gateway.dart';
 import 'package:upprism/features/auth/domain/auth_failure.dart';
 import 'package:upprism/features/auth/presentation/pages/auth_page.dart';
@@ -270,8 +272,12 @@ void main() {
       await tester.pumpWidget(host.build(AppRoutes.signUp));
       await tester.pumpAndSettle();
 
-      final pill = find.byType(AnimatedAlign);
-      final startX = tester.getCenter(pill).dx;
+      final pill = find.byType(GlidePill);
+      final startX = tester
+          .getCenter(
+            find.descendant(of: pill, matching: find.byType(RaisedSurface)),
+          )
+          .dx;
       await tester.tap(find.text('Sign in').first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
@@ -280,10 +286,7 @@ void main() {
       // screen, fading.
       final midX = tester
           .getCenter(
-            find.descendant(
-              of: pill,
-              matching: find.byType(FractionallySizedBox),
-            ),
+            find.descendant(of: pill, matching: find.byType(RaisedSurface)),
           )
           .dx;
       expect(midX, greaterThan(startX));
