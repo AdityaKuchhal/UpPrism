@@ -153,6 +153,8 @@ export const supabaseSummaryStore: SummaryStore = {
         status: result.status,
         output_json: result.output ?? null,
         error_code: result.errorCode ?? null,
+        input_tokens: result.usage?.inputTokens ?? null,
+        output_tokens: result.usage?.outputTokens ?? null,
         completed_at: new Date().toISOString(),
       })
       .eq('id', id);
