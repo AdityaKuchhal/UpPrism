@@ -330,9 +330,7 @@ Color _domainColor(BuildContext context, AppColorScheme scheme, String code) =>
 BoxDecoration _whiteCard(AppColorScheme scheme) => BoxDecoration(
   color: scheme.surface,
   borderRadius: BorderRadius.circular(AppRadius.xl),
-  border: Border.all(
-    color: scheme.cardBorder,
-  ),
+  border: Border.all(color: scheme.cardBorder),
   boxShadow: scheme.isDark ? null : AppShadows.elev1,
 );
 
@@ -800,11 +798,7 @@ class _OutlinedPill extends ConsumerWidget {
       color: scheme.isDark
           ? scheme.surface
           : Colors.white.withValues(alpha: 0.88),
-      shape: StadiumBorder(
-        side: BorderSide(
-          color: scheme.fieldBorder,
-        ),
-      ),
+      shape: StadiumBorder(side: BorderSide(color: scheme.fieldBorder)),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onPressed,

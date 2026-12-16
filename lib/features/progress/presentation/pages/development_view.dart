@@ -122,11 +122,7 @@ class _CheckInAgain extends ConsumerWidget {
           color: scheme.isDark
               ? scheme.surface
               : Colors.white.withValues(alpha: 0.9),
-          shape: StadiumBorder(
-            side: BorderSide(
-              color: scheme.fieldBorder,
-            ),
-          ),
+          shape: StadiumBorder(side: BorderSide(color: scheme.fieldBorder)),
           child: InkWell(
             customBorder: const StadiumBorder(),
             onTap: () async {
@@ -355,9 +351,7 @@ class _UnfinishedCard extends ConsumerWidget {
             ? scheme.surface.withValues(alpha: 0.6)
             : Colors.white.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(
-          color: scheme.cardBorder,
-        ),
+        border: Border.all(color: scheme.cardBorder),
       ),
       child: Row(
         children: [
