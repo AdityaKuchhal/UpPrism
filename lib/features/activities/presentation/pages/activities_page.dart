@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -639,7 +637,6 @@ class _PinnedSearch extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
     final top = MediaQuery.paddingOf(context).top;
-    final solid = MediaQuery.highContrastOf(context);
     return ValueListenableBuilder<double>(
       valueListenable: progress,
       builder: (context, t, _) {
@@ -654,8 +651,8 @@ class _PinnedSearch extends ConsumerWidget {
             merge: merge,
           ),
         );
-        // Frosted backing that fades in with the merge, so the panel shows
-        // through at first; a hairline once it's fully over the content.
+        // Backing in the status bar strip's colour that fades in with the
+        // merge; a hairline once it's fully over the content.
         return Stack(
           children: [
             Positioned.fill(
@@ -672,16 +669,8 @@ class _PinnedSearch extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    child: solid
-                        ? ColoredBox(color: scheme.background)
-                        : ClipRect(
-                            child: BackdropFilter(
-                              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                              child: ColoredBox(
-                                color: scheme.background.withValues(alpha: 0.8),
-                              ),
-                            ),
-                          ),
+                    // Same solid colour as the status bar strip.
+                    child: ColoredBox(color: scheme.surfaceSoft),
                   ),
                 ),
               ),
