@@ -125,13 +125,17 @@ class AppBottomNav extends ConsumerWidget {
   /// area), so the bar sits just inside the safe area. 14 where there is
   /// no inset.
   static double bottomGap(BuildContext context) {
-    final inset = MediaQuery.paddingOf(context).bottom;
+    // The device's own inset, read from the view: inside the shell's body
+    // (extendBody) MediaQuery's bottom padding already holds the bar's
+    // height, which counted the bar twice and left empty space at the end
+    // of every tab.
+    final inset = MediaQueryData.fromView(View.of(context)).padding.bottom;
     return inset == 0 ? 14 : math.max(14, inset - 6);
   }
 
-  /// Bottom padding for scroll content to clear the bar by 24.
+  /// Bottom padding for scroll content to clear the bar by 16.
   static double contentPadding(BuildContext context) =>
-      bottomGap(context) + 74 + 24;
+      bottomGap(context) + 74 + 16;
 
   Widget _bar(BuildContext context, AppColorScheme scheme) {
     return Padding(
@@ -293,9 +297,7 @@ class _NavItemContent extends StatelessWidget {
               style: AppTypography.typeMonogram.copyWith(
                 color: scheme.isDark
                     ? scheme.primary
-                    : (selected
-                          ? scheme.raisedBottom
-                          : scheme.primaryStrong),
+                    : (selected ? scheme.raisedBottom : scheme.primaryStrong),
               ),
             ),
           )
