@@ -191,7 +191,8 @@ const _barRadius = BorderRadius.all(Radius.circular(28));
 Duration _slide(BuildContext context) => MediaQuery.disableAnimationsOf(context)
     ? Duration.zero
     : const Duration(milliseconds: 280);
-const _pillRadius = BorderRadius.all(Radius.circular(22));
+// Concentric with the bar: its 28 radius less the 9 inset.
+const _pillRadius = BorderRadius.all(Radius.circular(19));
 
 class _NavItem extends StatelessWidget {
   final AppBottomNavItem item;
