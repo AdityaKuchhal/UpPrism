@@ -1,0 +1,297 @@
+{
+  "run_at": "2026-12-16T07:20:15.118Z",
+  "model": "claude-haiku-5-5",
+  "prompt_version": "assessment-summary-v1",
+  "prompt_sha256": "3fa11bfc348fa983bb27cb912ccdadf8c553d773f6ab40e9a11ee9cf2f6547da",
+  "passed": true,
+  "cases": [
+    {
+      "id": "strong-toddler",
+      "profile": "strong",
+      "status": "passed",
+      "findings": [],
+      "output": {
+        "summary": "Thank you for sharing what you have noticed at home. Your child is showing consistent skills across all eight areas, and you chose fine motor, gross motor and daily living as the focus areas for this round. The activities below are small, everyday moments that build on what you already see.",
+        "strengths": [
+          {
+            "domain_code": "sensory",
+            "text": "You notice your child settling easily into different textures, sounds and movements around the house."
+          },
+          {
+            "domain_code": "attention_play",
+            "text": "You see your child stay focused on toys and play for good stretches of time."
+          },
+          {
+            "domain_code": "cognitive",
+            "text": "You notice your child working out how everyday objects fit together and what to try next."
+          },
+          {
+            "domain_code": "social_emotional",
+            "text": "You notice your child enjoying closeness with familiar people and showing feelings in ways you can read."
+          },
+          {
+            "domain_code": "communication",
+            "text": "You notice your child using sounds, words and gestures to get your attention and share what they want."
+          }
+        ],
+        "focus_areas": [
+          {
+            "domain_code": "fine_motor",
+            "text": "Everyday practice might look like offering small objects to pick up, stack or put into containers during play."
+          },
+          {
+            "domain_code": "gross_motor",
+            "text": "Everyday practice might look like giving your child chances to climb, step and move around safe spaces during the day."
+          },
+          {
+            "domain_code": "daily_living",
+            "text": "Everyday practice might look like letting your child join in simple self-care routines, such as using a spoon at mealtimes."
+          }
+        ],
+        "activity_rationales": [
+          {
+            "activity_id": "strong-toddler-a1",
+            "text": "Threading large beads asks your child's hands and eyes to work together, which supports the fine motor skills you chose to focus on."
+          },
+          {
+            "activity_id": "strong-toddler-a2",
+            "text": "Stepping over a pillow on the path gives your child practice lifting their feet and balancing, which builds gross motor confidence."
+          },
+          {
+            "activity_id": "strong-toddler-a3",
+            "text": "Practicing with a spoon helps your child become more independent at mealtimes, which builds daily living skills."
+          }
+        ]
+      }
+    },
+    {
+      "id": "strong-preschool",
+      "profile": "strong",
+      "status": "passed",
+      "findings": [],
+      "output": {
+        "summary": "Your check-in shows steady, confident everyday skills across all eight areas, with your child at a consistent stage in each one. Your three focus areas are sensory, attention and play, and cognitive, and the activities below are chosen to build on what you already see at home. Small, playful moments in these areas can add up over time.",
+        "strengths": [
+          {
+            "domain_code": "gross_motor",
+            "text": "You've noticed your child moving with ease and confidence, whether running, climbing or changing direction during play."
+          },
+          {
+            "domain_code": "fine_motor",
+            "text": "Your child handles small objects, tools and drawing materials with good control and precision."
+          },
+          {
+            "domain_code": "daily_living",
+            "text": "You've seen your child manage everyday routines such as dressing, eating and tidying up with growing independence."
+          },
+          {
+            "domain_code": "social_emotional",
+            "text": "Your child shows care for others and handles feelings in ways you've noticed during play and family time."
+          },
+          {
+            "domain_code": "communication",
+            "text": "Your child expresses ideas clearly and listens well when others speak, which makes conversations easy to follow."
+          }
+        ],
+        "focus_areas": [
+          {
+            "domain_code": "sensory",
+            "text": "Everyday practice can mean offering a range of safe textures to touch, feel and talk about during play, such as sand, fabric or water."
+          },
+          {
+            "domain_code": "attention_play",
+            "text": "Everyday practice can mean choosing a simple game your child enjoys and staying with it together, letting them keep going at their own pace."
+          },
+          {
+            "domain_code": "cognitive",
+            "text": "Everyday practice can mean inviting your child to think through familiar problems, such as sorting objects or building something step by step, and talking through what they notice."
+          }
+        ],
+        "activity_rationales": [
+          {
+            "activity_id": "strong-preschool-a1",
+            "text": "The texture box gives your child a short, easy chance to explore different textures, which supports the sensory focus area."
+          },
+          {
+            "activity_id": "strong-preschool-a2",
+            "text": "Building a block tower together helps your child stay with a game for a few minutes, which supports attention and play."
+          },
+          {
+            "activity_id": "strong-preschool-a3",
+            "text": "Sorting objects by colour gives your child practice noticing patterns and grouping things, which supports cognitive skills."
+          }
+        ]
+      }
+    },
+    {
+      "id": "mixed-two",
+      "profile": "mixed",
+      "status": "passed",
+      "findings": [],
+      "output": {
+        "summary": "Thank you for completing this check-in. You noticed real strengths in gross motor and sensory play, and your child is building steadily in daily living and cognitive skills. Your three focus areas are communication, social and emotional, and attention and play, and the activities below are chosen with those in mind.",
+        "strengths": [
+          {
+            "domain_code": "gross_motor",
+            "text": "You have seen your child move with confidence and ease during everyday play, which is a lovely strength to build on."
+          },
+          {
+            "domain_code": "sensory",
+            "text": "Your child seems to enjoy and handle everyday sensory experiences well, and you have noticed this comfort across daily routines."
+          }
+        ],
+        "focus_areas": [
+          {
+            "domain_code": "communication",
+            "text": "Everyday moments like sharing a book together can give your child more chances to hear words and point to things they recognise."
+          },
+          {
+            "domain_code": "social_emotional",
+            "text": "Talking about feelings during daily routines, such as noticing a happy or sad face, can help your child start to connect words with emotions."
+          },
+          {
+            "domain_code": "attention_play",
+            "text": "Choosing a simple, familiar game and sticking with it for a few minutes together can help your child practise staying engaged."
+          }
+        ],
+        "activity_rationales": [
+          {
+            "activity_id": "mixed-two-a1",
+            "text": "Looking at familiar pictures and naming them together gives your child easy practice hearing and using words, which supports communication."
+          },
+          {
+            "activity_id": "mixed-two-a2",
+            "text": "Naming happy and sad faces helps your child learn that feelings have names, which supports social and emotional understanding."
+          },
+          {
+            "activity_id": "mixed-two-a3",
+            "text": "Building a block tower together invites your child to stay with one game for a while, which supports attention and play."
+          }
+        ]
+      }
+    },
+    {
+      "id": "mixed-three",
+      "profile": "mixed",
+      "status": "passed",
+      "findings": [],
+      "output": {
+        "summary": "Thank you for taking the time to look closely at everyday life with your child. You noticed real strengths in daily routines and in how your child focuses on play, and you chose cognitive, gross motor and fine motor as the areas to work on together. The activities below are short and simple, so they can fit easily into your day.",
+        "strengths": [
+          {
+            "domain_code": "daily_living",
+            "text": "You have noticed your child handling everyday routines with growing confidence, which is a lovely foundation to build on."
+          },
+          {
+            "domain_code": "attention_play",
+            "text": "Your child is able to stay with play for a good stretch of time, showing strong focus and interest in what they are doing."
+          }
+        ],
+        "focus_areas": [
+          {
+            "domain_code": "cognitive",
+            "text": "Everyday moments like sorting toys or laundry by colour can give your child easy chances to think through how things belong together."
+          },
+          {
+            "domain_code": "gross_motor",
+            "text": "Setting up simple low objects for your child to step over during play can encourage balance and body awareness as they move around."
+          },
+          {
+            "domain_code": "fine_motor",
+            "text": "Offering small, sturdy objects for your child to pick up and place can help build the hand control that supports many daily tasks."
+          }
+        ],
+        "activity_rationales": [
+          {
+            "activity_id": "mixed-three-a1",
+            "text": "Sorting objects by colour helps your child notice differences and practise grouping things together, which supports early thinking skills."
+          },
+          {
+            "activity_id": "mixed-three-a2",
+            "text": "Stepping over low objects along a pillow path gives your child practice with balance and controlling their legs as they move."
+          },
+          {
+            "activity_id": "mixed-three-a3",
+            "text": "Threading large beads takes careful hand and eye coordination, which helps strengthen the small movements needed for everyday tasks."
+          }
+        ]
+      }
+    },
+    {
+      "id": "low-toddler",
+      "profile": "low",
+      "status": "passed",
+      "findings": [],
+      "output": {
+        "summary": "Thanks for checking in on your child's everyday skills. All eight areas are at the early stage for this age, which is a good place to be building from. Your three focus areas are communication, social and emotional, and sensory, and the activities below are chosen around them.",
+        "strengths": [],
+        "focus_areas": [
+          {
+            "domain_code": "communication",
+            "text": "You might look at picture books together and point to familiar things on each page, pausing to let your child point or make a sound back."
+          },
+          {
+            "domain_code": "social_emotional",
+            "text": "During everyday moments, you can name the feelings you see on faces, like happy or sad, and let your child see you showing those feelings too."
+          },
+          {
+            "domain_code": "sensory",
+            "text": "Offering safe objects with different textures during play gives your child time to touch, squeeze and explore at their own pace."
+          }
+        ],
+        "activity_rationales": [
+          {
+            "activity_id": "low-toddler-a1",
+            "text": "Looking at familiar pictures together helps your child connect words with things they already know, which builds communication."
+          },
+          {
+            "activity_id": "low-toddler-a2",
+            "text": "Naming happy and sad faces helps your child begin to recognise feelings in others and in themselves."
+          },
+          {
+            "activity_id": "low-toddler-a3",
+            "text": "Exploring different textures gives your child a chance to notice how things feel, which supports their sensory awareness."
+          }
+        ]
+      }
+    },
+    {
+      "id": "low-preschool",
+      "profile": "low",
+      "status": "passed",
+      "findings": [],
+      "output": {
+        "summary": "Your check-in shows your child is growing across all eight skill areas, and you chose daily living, fine motor and communication as the focus for the coming weeks. Everyday moments at home, like mealtimes, play with small objects and sharing picture books, are a natural place to support these skills. The small steps you notice are worth celebrating.",
+        "strengths": [],
+        "focus_areas": [
+          {
+            "domain_code": "daily_living",
+            "text": "Letting your child use a spoon at mealtimes, even when it gets messy, gives them regular chances to practise feeding themselves."
+          },
+          {
+            "domain_code": "fine_motor",
+            "text": "Offering small, simple hand tasks during play, such as stringing large beads, lets your child practise the grip and finger control used in many everyday tasks."
+          },
+          {
+            "domain_code": "communication",
+            "text": "Looking at picture books together and inviting your child to name what they see makes talking about familiar things a relaxed part of your day."
+          }
+        ],
+        "activity_rationales": [
+          {
+            "activity_id": "low-preschool-a1",
+            "text": "Spoon practice gives your child a short, easy chance to use a spoon on their own, building the hand control needed for feeding themselves."
+          },
+          {
+            "activity_id": "low-preschool-a2",
+            "text": "Threading large beads helps your child practise holding and guiding small objects, which supports the finger control used in daily tasks."
+          },
+          {
+            "activity_id": "low-preschool-a3",
+            "text": "Story time together gives your child a cosy moment to name familiar pictures, growing their words and confidence in talking about what they see."
+          }
+        ]
+      }
+    }
+  ]
+}
