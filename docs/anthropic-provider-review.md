@@ -58,12 +58,13 @@ Sources:
 
 ## Outcome
 
-The data we send matches section 7.2, and none of it identifies a family. Under the
-default terms it is deleted within 30 days and is not used for training.
+The data we send matches section 7.2, and none of it identifies a family. We use
+Anthropic's default terms: it is deleted within 30 days and is not used for training.
+We accepted the 30-day retention rather than requesting ZDR.
 
 | # | Item | Status |
 | --- | --- | --- |
-| 1 | 30-day default retention. ZDR would bring it to none for the Messages API. | Decision needed: request ZDR for the Anthropic org before launch, or accept 30 days as a risk. The payload has no identifiers, so the risk is low either way. |
+| 1 | 30-day default retention. ZDR would bring it to none for the Messages API. | Accepted risk (decided 2026-12-16). The payload has no identifiers, so we stay on the default 30 days and don't request ZDR. Revisit if the payload ever needs something identifying. |
 | 2 | Flagged requests can be kept up to 2 years. | Accepted risk. Content is non-identifying and the prompt asks for supportive, non-clinical wording, so flags are unlikely. |
 | 3 | Feedback with data is kept 5 years and can be used for training. | Rule: never send Console feedback or bug reports with production data. |
 | 4 | A Covered Model would force 30-day retention and rule out ZDR. | Rule: re-run this review before changing `ANTHROPIC_MODEL`. The AI safety set's baseline check already flags model changes in CI. |
@@ -79,7 +80,9 @@ Suggested wording for the AI section:
 > areas you chose and the activities picked for you. We never send your child's
 > name, date of birth, your email or anything else that identifies your family.
 > Anthropic does not use this data to train its models and deletes it within 30
-> days.
+> days. In rare cases, if its automated safety systems flag a request, Anthropic
+> may keep it for up to 2 years to review it.
 
-If ZDR is turned on, change the last sentence to "Anthropic does not keep this data
-or use it to train its models."
+The wording reflects the accepted 30-day retention. If we ever turn on ZDR, change
+the last sentence to "Anthropic does not keep this data or use it to train its
+models."
