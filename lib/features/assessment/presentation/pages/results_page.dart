@@ -22,6 +22,7 @@ import '../../../../core/widgets/overlays/app_bottom_sheet.dart';
 import '../../../auth/presentation/widgets/auth_layout.dart';
 import '../../../activities/data/activity_repository.dart';
 import '../../../onboarding/data/child_repository.dart';
+import '../../data/ai_summary_repository.dart';
 import '../../data/assessment_repository.dart';
 import '../../domain/results_sections.dart';
 import '../providers/priority_selection_provider.dart';
@@ -153,6 +154,8 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
         ref.invalidate(assessmentHistoryProvider);
         ref.invalidate(dashboardHomeProvider);
       }
+      // New focus areas and plan: the old summary no longer fits.
+      ref.invalidate(aiSummaryProvider(results.childId));
       context.go(AppRoutes.home);
     } catch (e) {
       debugPrint('Building the plan failed at $_planStep: $e');

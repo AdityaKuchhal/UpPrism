@@ -12,6 +12,7 @@ import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/cards/raised_surface.dart';
 import '../../../../core/widgets/layout/status_bar_backing.dart';
+import '../../../assessment/data/ai_summary_repository.dart';
 import '../../../assessment/domain/results_sections.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../../dashboard/presentation/pages/dashboard_page.dart'
@@ -64,8 +65,7 @@ class ActivityPage extends ConsumerWidget {
 }
 
 /// text-body: #3E5656 light, #C9D6D4 dark (spec 4.4, 4.13).
-Color _textBody(AppColorScheme s) =>
-    s.textBody;
+Color _textBody(AppColorScheme s) => s.textBody;
 
 Color _domainColor(BuildContext context, AppColorScheme scheme, String code) =>
     AppColors.domainColorFor(
@@ -150,6 +150,7 @@ class _Detail extends ConsumerWidget {
                       ],
                     ),
                   ),
+                  _WhyForChild(activityId: activity.id, color: color),
                   if (activity.materials.isNotEmpty) ...[
                     const SizedBox(height: 26),
                     _Heading('What you need'),
@@ -489,6 +490,54 @@ class _Chip extends ConsumerWidget {
               text,
               style: AppTypography.typeCaptionStrong.copyWith(color: color),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Why this activity was picked for this child, from the summary
+/// (SCRUM-124). Nothing when the activity isn't in their plan, the summary
+/// isn't there or the server can't be reached.
+class _WhyForChild extends ConsumerWidget {
+  final String activityId;
+  final Color color;
+
+  const _WhyForChild({required this.activityId, required this.color});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final child = ref.watch(childNotifierProvider);
+    if (child == null) return const SizedBox.shrink();
+    final text = ref
+        .watch(aiSummaryProvider(child.id))
+        .valueOrNull
+        ?.activityRationales[activityId];
+    if (text == null) return const SizedBox.shrink();
+    final name = child.name.trim();
+    return Container(
+      key: const ValueKey('activity-why-for-child'),
+      margin: const EdgeInsets.only(top: AppSpacing.space4),
+      padding: const EdgeInsets.all(AppSpacing.space4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: scheme.isDark ? 0.16 : 0.08),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            name.isEmpty ? 'For your child' : 'For $name',
+            style: AppTypography.typeLabel.copyWith(
+              color: scheme.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.space1),
+          Text(
+            text,
+            style: AppTypography.typeBody.copyWith(color: _textBody(scheme)),
           ),
         ],
       ),

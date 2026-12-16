@@ -19,6 +19,7 @@ import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/feedback/guidance_note.dart';
 import '../../../../core/widgets/layout/status_bar_backing.dart';
 import '../../../../core/widgets/overlays/app_bottom_sheet.dart';
+import '../../../assessment/data/ai_summary_repository.dart';
 import '../../../assessment/data/assessment_repository.dart';
 import '../../../assessment/domain/results_sections.dart';
 import '../../../assessment/presentation/pages/domain_detail_page.dart';

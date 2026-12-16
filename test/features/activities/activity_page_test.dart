@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:upprism/features/assessment/data/ai_summary_repository.dart';
 import 'package:upprism/features/activities/data/activity_repository.dart';
 import 'package:upprism/features/activities/presentation/pages/activity_page.dart';
 import 'package:upprism/features/onboarding/domain/models/child_model.dart';
@@ -50,8 +51,7 @@ class _Repo implements ActivityRepository {
   Future<ActivityCompletion> completeSession(
     String sessionId, {
     int? activeSeconds,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   Future<ActivitySession> startSession(
@@ -87,6 +87,16 @@ class _Repo implements ActivityRepository {
   }) async => const [];
 }
 
+const _summary = AiSummary(
+  summary: 'Your check-in points to communication as the place to start.',
+  strengths: [],
+  focusAreas: [SummaryLine('communication', 'Short chats help Maya.')],
+  activityRationales: {'a-1': 'Naming things together builds words.'},
+  written: true,
+  disclaimer: "This isn't a diagnosis.",
+  retryable: false,
+);
+
 void main() {
   late _Repo repo;
   setUp(() => repo = _Repo());
@@ -95,12 +105,16 @@ void main() {
     WidgetTester tester, {
     String location = '/activity/a-1',
     double textScale = 1,
+    AiSummary? summary,
   }) async {
     tester.view.physicalSize = const Size(1179, 2556);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final container = ProviderContainer(
-      overrides: [activityRepositoryProvider.overrideWithValue(repo)],
+      overrides: [
+        activityRepositoryProvider.overrideWithValue(repo),
+        aiSummaryProvider.overrideWith((ref, _) async => summary),
+      ],
     );
     addTearDown(container.dispose);
     container
@@ -317,6 +331,21 @@ void main() {
     expect(find.text('Gather what you need'), findsOneWidget);
     expect(find.text('Plate, paper'), findsOneWidget);
     expect(find.text('Trace around'), findsOneWidget);
+  });
+
+  testWidgets('shows why the activity was picked for the child', (
+    tester,
+  ) async {
+    await open(tester, summary: _summary);
+    expect(find.text('For Maya'), findsOneWidget);
+    expect(find.text('Naming things together builds words.'), findsOneWidget);
+  });
+
+  testWidgets('no summary or no line for it shows nothing extra', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(find.byKey(const ValueKey('activity-why-for-child')), findsNothing);
   });
 
   testWidgets('large text lays out without overflow', (tester) async {
