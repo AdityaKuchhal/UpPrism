@@ -656,80 +656,102 @@ class _LibraryCard extends ConsumerWidget {
       child: InkWell(
         borderRadius: radius,
         onTap: () => context.push(AppRoutes.activity(activity.id)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      level,
-                      style: AppTypography.typeMicro.copyWith(
-                        color: done ? scheme.onPrimary : accent,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    domainIcon(activity.domainCode),
-                    size: 20,
-                    color: done ? scheme.onPrimary : accent,
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.space2),
-              Text(
-                activity.title,
-                style: AppTypography.typeCardTitle.copyWith(
-                  color: done ? scheme.onPrimary : scheme.textPrimary,
-                ),
-              ),
-              const Spacer(),
-              const SizedBox(height: AppSpacing.space3),
-              if (done)
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 165),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Row(
                   children: [
-                    Container(
-                      width: 18,
-                      height: 18,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Color(0x1F000000),
-                            blurRadius: 4,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Icon(
-                        Icons.check_rounded,
-                        size: 12,
-                        color: scheme.isDark
-                            ? scheme.background
-                            : AppShadows.raisedBottom,
+                    Expanded(
+                      child: Text(
+                        level,
+                        style: AppTypography.typeMicro.copyWith(
+                          color: done ? scheme.onPrimary : accent,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Done today',
-                      style: AppTypography.typeCaptionStrong.copyWith(
-                        color: scheme.onPrimary,
-                      ),
+                    Icon(
+                      domainIcon(activity.domainCode),
+                      size: 20,
+                      color: done ? scheme.onPrimary : accent,
                     ),
                   ],
-                )
-              else
+                ),
+                const SizedBox(height: AppSpacing.space5),
                 Text(
-                  '${activity.durationMinutes} min',
-                  style: AppTypography.typeCaption.copyWith(
-                    fontWeight: FontWeight.w400,
-                    color: scheme.textSecondary,
+                  activity.title,
+                  style: AppTypography.typeCardTitle.copyWith(
+                    color: done ? scheme.onPrimary : scheme.textPrimary,
                   ),
                 ),
-            ],
+                const SizedBox(height: AppSpacing.space3),
+                Divider(
+                  height: 1,
+                  color: done
+                      ? scheme.onPrimary.withValues(alpha: 0.3)
+                      : scheme.border,
+                ),
+                const SizedBox(height: AppSpacing.space3),
+                if (done)
+                  Row(
+                    children: [
+                      Container(
+                        width: 18,
+                        height: 18,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Color(0x1F000000),
+                              blurRadius: 4,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          Icons.check_rounded,
+                          size: 12,
+                          color: scheme.isDark
+                              ? scheme.background
+                              : AppShadows.raisedBottom,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Done today',
+                        style: AppTypography.typeCaptionStrong.copyWith(
+                          color: scheme.onPrimary,
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.schedule_rounded,
+                        size: 15,
+                        color: scheme.textSecondary,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          '${activity.durationMinutes} min',
+                          style: AppTypography.typeCaption.copyWith(
+                            fontWeight: FontWeight.w400,
+                            color: scheme.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                const Spacer(),
+              ],
+            ),
           ),
         ),
       ),
