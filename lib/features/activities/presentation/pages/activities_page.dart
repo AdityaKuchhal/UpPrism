@@ -36,15 +36,20 @@ class ActivityFilters {
   /// Off by default: only activities whose age window holds the child.
   final bool allAges;
 
+  /// easy, moderate or challenging; null for any.
+  final String? difficulty;
+
   const ActivityFilters({
     this.query = '',
     this.domain,
     this.maxMinutes,
     this.allAges = false,
+    this.difficulty,
   });
 
-  /// Time and age differ from the defaults (the filter button's dot).
-  bool get sheetActive => maxMinutes != null || allAges;
+  /// Time, difficulty or age differ from the defaults (the filter button's
+  /// dot).
+  bool get sheetActive => maxMinutes != null || allAges || difficulty != null;
 
   bool get isDefault => query.trim().isEmpty && domain == null && !sheetActive;
 
@@ -53,11 +58,13 @@ class ActivityFilters {
     String? Function()? domain,
     int? Function()? maxMinutes,
     bool? allAges,
+    String? Function()? difficulty,
   }) => ActivityFilters(
     query: query ?? this.query,
     domain: domain != null ? domain() : this.domain,
     maxMinutes: maxMinutes != null ? maxMinutes() : this.maxMinutes,
     allAges: allAges ?? this.allAges,
+    difficulty: difficulty != null ? difficulty() : this.difficulty,
   );
 
   /// Applies every filter. [childMonths] null skips the age check.
@@ -68,6 +75,7 @@ class ActivityFilters {
       for (final a in all)
         if ((domain == null || a.domainCode == domain) &&
             (maxMinutes == null || a.durationMinutes <= maxMinutes!) &&
+            (difficulty == null || a.difficulty == difficulty) &&
             (allAges ||
                 childMonths == null ||
                 (a.ageMinMonths <= childMonths &&
@@ -101,12 +109,27 @@ class ActivitiesPage extends ConsumerStatefulWidget {
 
 class _ActivitiesPageState extends ConsumerState<ActivitiesPage> {
   final _search = TextEditingController();
+  final _scroll = ScrollController();
   var _filters = const ActivityFilters();
 
   @override
   void dispose() {
     _search.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  /// From a section's count on All: picks that area and goes back to the top
+  /// so the chip and the full list are in view.
+  void _showDomain(String code) {
+    _set(_filters.copyWith(domain: () => code));
+    if (_scroll.hasClients) {
+      _scroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    }
   }
 
   void _set(ActivityFilters f) => setState(() => _filters = f);
@@ -159,6 +182,7 @@ class _ActivitiesPageState extends ConsumerState<ActivitiesPage> {
             behavior: HitTestBehavior.translucent,
             excludeFromSemantics: true,
             child: ListView(
+              controller: _scroll,
               padding: EdgeInsets.only(bottom: bottomInset + 112),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               children: [
@@ -168,7 +192,10 @@ class _ActivitiesPageState extends ConsumerState<ActivitiesPage> {
                   filters: _filters,
                   onQuery: (q) => _set(_filters.copyWith(query: q)),
                   onDomain: (d) => _set(_filters.copyWith(domain: () => d)),
-                  onFilters: () => _openSheet(child?.name),
+                  onFilters: () => _openSheet(
+                    child?.name,
+                    library.valueOrNull ?? const <Activity>[],
+                  ),
                 ),
                 ...content,
               ],
@@ -185,7 +212,8 @@ class _ActivitiesPageState extends ConsumerState<ActivitiesPage> {
     return 'Picked for ages $y to ${y + 1}';
   }
 
-  /// One section per area, in questionnaire order.
+  /// One section per area, in questionnaire order. On All each area shows
+  /// its first two and the count opens the rest.
   List<Widget> _sections(List<Activity> shown, Set<String> doneToday) => [
     for (final d in QuestionnaireFlow.domains)
       if (shown.any((a) => a.domainCode == d.code))
@@ -196,10 +224,12 @@ class _ActivitiesPageState extends ConsumerState<ActivitiesPage> {
               if (a.domainCode == d.code) a,
           ],
           doneToday: doneToday,
+          limit: _filters.domain == null ? 2 : null,
+          onSeeAll: _filters.domain == null ? () => _showDomain(d.code) : null,
         ),
   ];
 
-  Future<void> _openSheet(String? childName) async {
+  Future<void> _openSheet(String? childName, List<Activity> library) async {
     FocusScope.of(context).unfocus();
     await showModalBottomSheet<void>(
       context: context,
@@ -211,6 +241,10 @@ class _ActivitiesPageState extends ConsumerState<ActivitiesPage> {
       builder: (_) => _FilterSheet(
         filters: _filters,
         childName: childName,
+        levels: [
+          for (final l in const ['easy', 'moderate', 'challenging'])
+            if (library.any((a) => a.difficulty == l)) l,
+        ],
         onChanged: _set,
       ),
     );
@@ -558,27 +592,44 @@ class _Section extends ConsumerWidget {
   final List<Activity> activities;
   final Set<String> doneToday;
 
+  /// Cards to show; null shows them all.
+  final int? limit;
+
+  /// Set on All: the count becomes a button that picks this area.
+  final VoidCallback? onSeeAll;
+
   const _Section({
     required this.title,
     required this.activities,
     required this.doneToday,
+    this.limit,
+    this.onSeeAll,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final n = activities.length;
+    final total = activities.length;
+    final countText = total == 1 ? '1 activity' : '$total activities';
+    final count = Text(
+      countText,
+      style: AppTypography.typeCaption.copyWith(color: scheme.textSecondary),
+    );
+    final n = limit == null || total < limit! ? total : limit!;
+    // The count button is 48 tall to tap; take the extra back from the
+    // gaps around the header so the cards sit where the spec puts them.
     final stack = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    // Large text makes the header taller than 48 anyway.
+    final slack = onSeeAll == null || stack ? 0.0 : 11.0;
     Widget card(Activity a) =>
         _LibraryCard(activity: a, done: doneToday.contains(a.id));
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+      padding: EdgeInsets.fromLTRB(20, 24 - slack, 20, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
                 child: Semantics(
@@ -591,15 +642,28 @@ class _Section extends ConsumerWidget {
                   ),
                 ),
               ),
-              Text(
-                n == 1 ? '1 activity' : '$n activities',
-                style: AppTypography.typeCaption.copyWith(
-                  color: scheme.textSecondary,
+              if (onSeeAll == null)
+                count
+              else
+                Semantics(
+                  button: true,
+                  label: 'See all $countText in $title',
+                  excludeSemantics: true,
+                  child: InkWell(
+                    onTap: onSeeAll,
+                    borderRadius: BorderRadius.circular(24),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 12),
+                        child: Center(widthFactor: 1, child: count),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
-          const SizedBox(height: AppSpacing.space3),
+          SizedBox(height: AppSpacing.space3 - slack),
           if (stack)
             for (var i = 0; i < n; i++) ...[
               if (i > 0) const SizedBox(height: AppSpacing.space3),
@@ -895,15 +959,19 @@ class _LoadFailed extends ConsumerWidget {
   }
 }
 
-/// Time and age, applied as you tap. Reset puts both back.
+/// Time, difficulty and age, applied as you tap. Reset puts them back.
 class _FilterSheet extends ConsumerStatefulWidget {
   final ActivityFilters filters;
   final String? childName;
+
+  /// Difficulty levels the library has, easiest first.
+  final List<String> levels;
   final ValueChanged<ActivityFilters> onChanged;
 
   const _FilterSheet({
     required this.filters,
     required this.childName,
+    required this.levels,
     required this.onChanged,
   });
 
@@ -973,7 +1041,11 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                 TextButton(
                   onPressed: _f.sheetActive
                       ? () => _set(
-                          _f.copyWith(maxMinutes: () => null, allAges: false),
+                          _f.copyWith(
+                            maxMinutes: () => null,
+                            allAges: false,
+                            difficulty: () => null,
+                          ),
                         )
                       : null,
                   child: const Text('Reset'),
@@ -994,6 +1066,22 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                   ),
               ],
             ),
+            if (widget.levels.length > 1) ...[
+              const SizedBox(height: 20),
+              label('Difficulty'),
+              Wrap(
+                spacing: AppSpacing.space2,
+                runSpacing: AppSpacing.space2,
+                children: [
+                  for (final l in [null, ...widget.levels])
+                    _Chip(
+                      label: l == null ? 'Any' : _difficulty(l),
+                      selected: _f.difficulty == l,
+                      onTap: () => _set(_f.copyWith(difficulty: () => l)),
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: 20),
             label('Ages'),
             Wrap(
