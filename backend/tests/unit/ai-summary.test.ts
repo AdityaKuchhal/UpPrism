@@ -90,6 +90,27 @@ describe('what is sent to the provider', () => {
     expect(Object.keys(input).sort()).toEqual(['activities', 'age_band', 'domains', 'focus_areas']);
   });
 
+  // Security & Access 7.2, reviewed in docs/anthropic-provider-review.md.
+  // A new field anywhere in the payload needs a new review.
+  it('sends exactly the reviewed fields at every level', () => {
+    for (const d of input.domains) {
+      expect(Object.keys(d).sort()).toEqual(['domain', 'percent', 'section', 'stage']);
+    }
+    for (const f of input.focus_areas) {
+      expect(Object.keys(f).sort()).toEqual(['domain', 'rank']);
+    }
+    for (const a of input.activities) {
+      expect(Object.keys(a).sort()).toEqual([
+        'activity_id',
+        'difficulty',
+        'domain',
+        'minutes',
+        'target_skill',
+        'title',
+      ]);
+    }
+  });
+
   it('orders focus areas by rank and places the rest', () => {
     expect(input.focus_areas.map((f) => f.domain)).toEqual([
       'communication',
