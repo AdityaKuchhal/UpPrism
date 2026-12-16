@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -451,15 +453,10 @@ class _SearchField extends ConsumerStatefulWidget {
   /// Room kept at the right for the merged filter button.
   final double trailingInset;
 
-  /// 0 in the panel; 1 pinned, where it's opaque in the panel colour so
-  /// it stands out over the cards.
-  final double tint;
-
   const _SearchField({
     required this.controller,
     required this.onChanged,
     this.trailingInset = 0,
-    this.tint = 0,
   });
 
   @override
@@ -494,10 +491,8 @@ class _SearchFieldState extends ConsumerState<_SearchField> {
       constraints: const BoxConstraints(minHeight: 52),
       padding: EdgeInsets.only(left: 16, right: 16 + widget.trailingInset),
       decoration: BoxDecoration(
-        color: Color.lerp(
-          scheme.surface.withValues(alpha: focused ? 1 : 0.9),
-          scheme.surfaceSoft,
-          widget.tint,
+        color: scheme.surface.withValues(
+          alpha: focused ? 1 : (scheme.isDark ? 0.9 : 0.9),
         ),
         borderRadius: BorderRadius.circular(AppRadius.pill),
         border: Border.all(
@@ -602,20 +597,19 @@ class _SearchRow extends StatelessWidget {
               controller: search,
               onChanged: onQuery,
               trailingInset: lerp(0, 44),
-              tint: merge,
             ),
           ),
         ),
         Positioned(
-          right: lerp(0, 4),
+          right: lerp(0, 2),
           top: 0,
           bottom: 0,
           child: Center(
             child: _FilterButton(
               active: active,
               onTap: onFilters,
-              size: lerp(52, 44),
-              merge: merge,
+              size: lerp(52, 48),
+              fill: 1 - merge,
             ),
           ),
         ),
@@ -626,8 +620,7 @@ class _SearchRow extends StatelessWidget {
 
 /// Search pinned to the top once the panel's row scrolls up to it. The
 /// filter button merges into the field as [progress] goes from 0 to 1.
-/// The pill floats with no backing.
-class _PinnedSearch extends StatelessWidget {
+class _PinnedSearch extends ConsumerWidget {
   final ValueNotifier<double> progress;
   final TextEditingController search;
   final bool active;
@@ -643,8 +636,10 @@ class _PinnedSearch extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
     final top = MediaQuery.paddingOf(context).top;
+    final solid = MediaQuery.highContrastOf(context);
     return ValueListenableBuilder<double>(
       valueListenable: progress,
       builder: (context, t, _) {
@@ -659,9 +654,41 @@ class _PinnedSearch extends StatelessWidget {
             merge: merge,
           ),
         );
-        // Floats on its own over the content; the status bar strip sits
-        // behind the clock.
-        return row;
+        // Frosted backing that fades in with the merge, so the panel shows
+        // through at first; a hairline once it's fully over the content.
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: merge,
+                  child: DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: scheme.border.withValues(alpha: 0.6),
+                          width: 0.5,
+                        ),
+                      ),
+                    ),
+                    child: solid
+                        ? ColoredBox(color: scheme.background)
+                        : ClipRect(
+                            child: BackdropFilter(
+                              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                              child: ColoredBox(
+                                color: scheme.background.withValues(alpha: 0.8),
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+            ),
+            row,
+          ],
+        );
       },
     );
   }
@@ -672,17 +699,17 @@ class _FilterButton extends ConsumerWidget {
   final bool active;
   final VoidCallback onTap;
 
-  /// 52 on its own, 44 once merged into the search field.
+  /// 52 on its own, 48 once merged into the search field.
   final double size;
 
-  /// 0 on its own, 1 merged: a raised white card inside the field.
-  final double merge;
+  /// How much of the round backing shows, 1 on its own, 0 merged.
+  final double fill;
 
   const _FilterButton({
     required this.active,
     required this.onTap,
     this.size = 52,
-    this.merge = 0,
+    this.fill = 1,
   });
 
   @override
@@ -694,43 +721,36 @@ class _FilterButton extends ConsumerWidget {
       button: true,
       label: active ? 'Filters, on' : 'Filters',
       excludeSemantics: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          boxShadow: [
-            for (final s in AppShadows.elev1)
-              s.copyWith(color: s.color.withValues(alpha: s.color.a * merge)),
-          ],
+      child: Material(
+        color: scheme.surface.withValues(alpha: 0.9 * fill),
+        shape: CircleBorder(
+          side: BorderSide(color: edge.withValues(alpha: edge.a * fill)),
         ),
-        child: Material(
-          color: scheme.surface.withValues(alpha: 0.9 + 0.1 * merge),
-          shape: CircleBorder(side: BorderSide(color: edge)),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: SizedBox(
-              width: size,
-              height: size,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Icon(Icons.tune_rounded, size: 20, color: scheme.textPrimary),
-                  if (active)
-                    Positioned(
-                      top: size / 4,
-                      right: size / 4,
-                      child: Container(
-                        width: 9,
-                        height: 9,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: scheme.primary,
-                          border: Border.all(color: scheme.surface, width: 1.5),
-                        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Icon(Icons.tune_rounded, size: 20, color: scheme.textPrimary),
+                if (active)
+                  Positioned(
+                    top: size / 4,
+                    right: size / 4,
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: scheme.primary,
+                        border: Border.all(color: scheme.surface, width: 1.5),
                       ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
         ),
