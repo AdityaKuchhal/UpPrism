@@ -65,7 +65,7 @@ class ProfilePage extends ConsumerWidget {
                     _Group(
                       rows: [
                         _Row(
-                          icon: Icons.track_changes_rounded,
+                          icon: Icons.adjust_rounded,
                           title: 'Focus areas',
                           value: focus == null
                               ? null
@@ -159,12 +159,13 @@ class ProfilePage extends ConsumerWidget {
                       onPressed: () => _deleteAccount(context, ref, child),
                       style: TextButton.styleFrom(
                         minimumSize: const Size(160, 48),
-                        foregroundColor: AppColors.error,
+                        foregroundColor: _deleteColor(scheme),
                       ),
                       child: Text(
                         'Delete account',
-                        style: AppTypography.typeButton.copyWith(
-                          color: AppColors.error,
+                        style: AppTypography.typeBodyStrong.copyWith(
+                          fontSize: 14.5,
+                          color: _deleteColor(scheme),
                         ),
                       ),
                     ),
@@ -858,3 +859,8 @@ class _ChildCard extends ConsumerWidget {
     );
   }
 }
+
+/// Delete account in the muted error red as drawn (spec 10.7.9); the
+/// lighter error red on dark.
+Color _deleteColor(AppColorScheme scheme) =>
+    scheme.isDark ? AppColors.errorDark : const Color(0xFFB4493F);

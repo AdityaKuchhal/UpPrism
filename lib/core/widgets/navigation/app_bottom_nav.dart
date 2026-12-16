@@ -283,13 +283,20 @@ class _NavItemContent extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: scheme.isDark ? scheme.primaryTint : _monogramFill,
+              // White on the selected pill (spec 10.7.8), mint otherwise.
+              color: scheme.isDark
+                  ? scheme.primaryTint
+                  : (selected ? Colors.white : _monogramFill),
             ),
             child: Text(
               item.badge!,
               textScaler: TextScaler.noScaling,
               style: AppTypography.typeMonogram.copyWith(
-                color: scheme.isDark ? scheme.primary : scheme.primaryStrong,
+                color: scheme.isDark
+                    ? scheme.primary
+                    : (selected
+                          ? AppShadows.raisedBottom
+                          : scheme.primaryStrong),
               ),
             ),
           )
