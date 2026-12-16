@@ -37,7 +37,7 @@ if (values.from) {
   };
   let done = 0;
   for (const r of saved.results) {
-    if (r.status !== 'ok' || !r.tips) continue;
+    if (!r.status.startsWith('ok') || !r.tips) continue;
     const { error: e } = await supabaseAdmin
       .from('activities')
       .update({ step_tips: r.tips })
@@ -100,14 +100,15 @@ async function one(row: Row) {
     total.inputTokens += res.usage?.inputTokens ?? 0;
     total.outputTokens += res.usage?.outputTokens ?? 0;
     const verdict = checkStepTips(input, res.output);
-    const status = verdict.ok ? 'ok' : verdict.reason;
+    let status = verdict.ok ? 'ok' : verdict.reason;
     if (verdict.ok && values.apply) {
       const { error: e } = await supabaseAdmin
         .from('activities')
         .update({ step_tips: res.output.tips })
         .eq('id', row.id)
         .is('step_tips', null);
-      if (e) throw e;
+      // Keep the tips so a failed save can be retried with --from.
+      if (e) status = `ok, not saved: ${e.message}`;
     }
     results.push({ id: row.id as string, title: input.title, steps, tips: res.output.tips, status });
   } catch (err) {
