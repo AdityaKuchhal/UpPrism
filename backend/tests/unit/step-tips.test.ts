@@ -17,6 +17,7 @@ describe('step tips', () => {
     const schema = stepTipsSchema(2);
     expect(schema.safeParse({ tips: ['a', 'b'] }).success).toBe(true);
     expect(schema.safeParse({ tips: ['a'] }).success).toBe(false);
+    expect(schema.safeParse({ tips: ['', 'b'] }).success).toBe(true);
   });
 
   it('passes plain, practical tips', () => {
@@ -31,6 +32,7 @@ describe('step tips', () => {
     ['This can help with a fine motor delay.', 'blocked_wording'],
     ['An occupational therapist may suggest this.', 'blocked_wording'],
     ['Great job!', 'exclamation'],
+    ['Sit side by side so the toy is the focus rather than eye contact.', 'eye_contact'],
   ])('rejects "%s"', (tip, reason) => {
     expect(checkStepTips(input, { tips: ['Fine.', tip] })).toEqual({ ok: false, reason });
   });
