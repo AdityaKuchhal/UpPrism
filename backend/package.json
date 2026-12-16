@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "ai-safety": "tsx scripts/ai-safety.ts"
+    "ai-safety": "tsx scripts/ai-safety.ts",
+    "step-tips": "tsx scripts/step-tips.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.19.0",

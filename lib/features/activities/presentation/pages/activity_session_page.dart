@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
@@ -309,10 +310,7 @@ class _RunState extends ConsumerState<_Run> with WidgetsBindingObserver {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             stops: const [0, 0.55],
-            colors: [
-              scheme.surfaceSoft,
-              scheme.background,
-            ],
+            colors: [scheme.surfaceSoft, scheme.background],
           ),
         ),
         child: Column(
@@ -424,6 +422,10 @@ class _RunState extends ConsumerState<_Run> with WidgetsBindingObserver {
                           color: body,
                         ),
                       ),
+                    if (a.tipFor(_step) case final tip?) ...[
+                      const SizedBox(height: 20),
+                      _StepTip(text: tip, accent: accent),
+                    ],
                   ],
                 ),
               ),
@@ -489,11 +491,7 @@ class _CircleButton extends ConsumerWidget {
       excludeSemantics: true,
       child: Material(
         color: scheme.surface.withValues(alpha: scheme.isDark ? 1 : 0.85),
-        shape: CircleBorder(
-          side: BorderSide(
-            color: scheme.fieldBorder,
-          ),
-        ),
+        shape: CircleBorder(side: BorderSide(color: scheme.fieldBorder)),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
@@ -530,9 +528,7 @@ class _TimerChip extends ConsumerWidget {
         decoration: BoxDecoration(
           color: scheme.surface.withValues(alpha: scheme.isDark ? 1 : 0.85),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: scheme.border,
-          ),
+          border: Border.all(color: scheme.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -543,9 +539,7 @@ class _TimerChip extends ConsumerWidget {
               text,
               style: AppTypography.typeCaptionStrong
                   .merge(AppTypography.tabular)
-                  .copyWith(
-                    color: scheme.textBody,
-                  ),
+                  .copyWith(color: scheme.textBody),
             ),
           ],
         ),
@@ -617,6 +611,48 @@ class _Message extends ConsumerWidget {
             AppButton.secondary(label: action, expand: false, onPressed: onTap),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The parent's explanation for a step (SCRUM-125): how to do it, what to
+/// watch for and why it helps.
+class _StepTip extends ConsumerWidget {
+  final String text;
+  final Color accent;
+
+  const _StepTip({required this.text, required this.accent});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Container(
+      key: const ValueKey('step-tip'),
+      padding: const EdgeInsets.all(AppSpacing.space4),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: scheme.isDark ? 0.16 : 0.08),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(
+              Icons.lightbulb_outline_rounded,
+              size: 20,
+              color: scheme.textSecondary,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.space3),
+          Expanded(
+            child: Text(
+              text,
+              style: AppTypography.typeBody.copyWith(color: scheme.textBody),
+            ),
+          ),
+        ],
       ),
     );
   }

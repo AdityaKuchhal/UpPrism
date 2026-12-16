@@ -28,6 +28,7 @@ const _story = Activity(
     'Let them turn the page',
   ],
   benefits: 'Helps.',
+  stepTips: ['Settle in first so they can see every page.', null, null],
 );
 
 class _Repo implements ActivityRepository {
@@ -167,6 +168,19 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Previous step'));
     await tester.pump();
     expect(find.text('Step 1 of 3'), findsOneWidget);
+  });
+
+  testWidgets("a step's tip shows under it; a step without one shows none", (
+    tester,
+  ) async {
+    await open(tester);
+    expect(
+      find.text('Settle in first so they can see every page.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Next step'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('step-tip')), findsNothing);
   });
 
   testWidgets('Finish shows only on the last step', (tester) async {

@@ -35,6 +35,11 @@ const BLOCKED: RegExp[] = [
   /\bconcern(ing)?\b/i,
 ];
 
+/** True when the text uses any wording the app never shows (see BLOCKED). */
+export function hasBlockedWording(text: string): boolean {
+  return BLOCKED.some((pattern) => pattern.test(text));
+}
+
 export type SafetyVerdict = { ok: true } | { ok: false; reason: string };
 
 /**
@@ -49,9 +54,7 @@ export function checkSummary(input: SummaryInput, output: SummaryOutput): Safety
     ...output.focus_areas.map((f) => f.text),
     ...output.activity_rationales.map((r) => r.text),
   ].join('\n');
-  for (const pattern of BLOCKED) {
-    if (pattern.test(text)) return { ok: false, reason: 'blocked_wording' };
-  }
+  if (hasBlockedWording(text)) return { ok: false, reason: 'blocked_wording' };
 
   const focus = input.focus_areas.map((f) => f.domain).sort();
   const gotFocus = output.focus_areas.map((f) => f.domain_code).sort();
