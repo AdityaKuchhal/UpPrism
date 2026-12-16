@@ -12,7 +12,7 @@ import 'package:go_router/go_router.dart';
 import 'package:upprism/core/monitoring/analytics_backend.dart';
 import 'package:upprism/core/monitoring/analytics_service.dart';
 import 'package:upprism/core/router/app_routes.dart';
-import 'package:upprism/core/widgets/glide_pill.dart';
+import 'package:upprism/core/widgets/spring_pill.dart';
 import 'package:upprism/core/widgets/cards/raised_surface.dart';
 import 'package:upprism/features/auth/data/auth_gateway.dart';
 import 'package:upprism/features/auth/domain/auth_failure.dart';
@@ -272,7 +272,7 @@ void main() {
       await tester.pumpWidget(host.build(AppRoutes.signUp));
       await tester.pumpAndSettle();
 
-      final pill = find.byType(GlidePill);
+      final pill = find.byType(SpringPill);
       final startX = tester
           .getCenter(
             find.descendant(of: pill, matching: find.byType(RaisedSurface)),

@@ -5,12 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../theme/app_colors.dart';
 import '../../theme/app_motion.dart';
+import '../../theme/app_radius.dart';
 import '../../theme/app_shadows.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
-import '../glide_pill.dart';
 import '../cards/raised_surface.dart';
+import '../spring_pill.dart';
 import '../cards/soft_glass.dart';
 
 class AppBottomNavItem {
@@ -92,7 +93,7 @@ class AppBottomNav extends ConsumerWidget {
     final scheme = ref.watch(activeColorSchemeProvider);
 
     // Floating glass bar over the content (the shell sets extendBody):
-    // 12 from the sides, [bottomGap] from the bottom edge, 8 padding round
+    // 16 from the sides, [bottomGap] from the bottom edge, 6 padding round
     // four equal slots. Pages pad their scroll content by [contentPadding].
     // A fade behind the bar so content scrolling past it, and through the
     // gap below it, softens into the background instead of cutting off.
@@ -121,39 +122,38 @@ class AppBottomNav extends ConsumerWidget {
     );
   }
 
-  /// Space under the bar: 28 above the frame bottom, the spec's rule for
-  /// bottom-anchored controls with a home indicator (6.1, sticky action
-  /// area), so the bar sits just inside the safe area. 14 where there is
-  /// no inset.
+  /// Space under the bar: 24 above the frame bottom with a home
+  /// indicator, so the bar sits just inside the safe area. 14 where there
+  /// is no inset.
   static double bottomGap(BuildContext context) {
     // The device's own inset, read from the view: inside the shell's body
     // (extendBody) MediaQuery's bottom padding already holds the bar's
     // height, which counted the bar twice and left empty space at the end
     // of every tab.
     final inset = MediaQueryData.fromView(View.of(context)).padding.bottom;
-    return inset == 0 ? 14 : math.max(14, inset - 6);
+    return inset == 0 ? 14 : math.max(14, inset - 10);
   }
 
   /// Bottom padding for scroll content to clear the bar by 16.
   static double contentPadding(BuildContext context) =>
-      bottomGap(context) + 74 + 16;
+      bottomGap(context) + _barHeight + 16;
 
   Widget _bar(BuildContext context, AppColorScheme scheme) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(12, 0, 12, bottomGap(context)),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, bottomGap(context)),
       child: SoftGlass(
         borderRadius: _barRadius,
         opacity: 0.88,
         blur: 16,
         borderColor: scheme.cardBorder.withValues(alpha: 0.9),
         shadows: AppShadows.elevFloat,
-        // 8 inside the 1px border, as drawn (366 × 74).
-        padding: const EdgeInsets.all(9),
-        // One pill under the row that glides to the selected slot.
+        // 5 inside the 1px border: a 62pt capsule round 50pt slots.
+        padding: const EdgeInsets.all(_inset),
+        // One pill under the row that springs to the selected slot.
         child: Stack(
           children: [
             Positioned.fill(
-              child: GlidePill(
+              child: SpringPill(
                 index: currentIndex,
                 count: items.length,
                 child: RaisedSurface(
@@ -185,14 +185,17 @@ class AppBottomNav extends ConsumerWidget {
   }
 }
 
-const _barRadius = BorderRadius.all(Radius.circular(28));
+// Capsules at any height; the pill stays concentric with the bar.
+const _barRadius = AppRadius.pillRadius;
+const _pillRadius = AppRadius.pillRadius;
+const _inset = 6.0;
+const _slotHeight = 50.0;
+const _barHeight = _slotHeight + 2 * _inset;
 
 /// Pill slide and label colour change; instant with Reduce Motion.
 Duration _slide(BuildContext context) => MediaQuery.disableAnimationsOf(context)
     ? Duration.zero
     : const Duration(milliseconds: 280);
-// Concentric with the bar: its 28 radius less the 9 inset.
-const _pillRadius = BorderRadius.all(Radius.circular(19));
 
 class _NavItem extends StatelessWidget {
   final AppBottomNavItem item;
@@ -215,7 +218,7 @@ class _NavItem extends StatelessWidget {
     final content = Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.space1,
-        vertical: 6,
+        vertical: 3,
       ),
       // Colour follows the pill as it slides in or out.
       child: TweenAnimationBuilder<Color?>(
@@ -232,8 +235,8 @@ class _NavItem extends StatelessWidget {
     );
 
     final body = ConstrainedBox(
-      // 56pt slot (74pt bar) at the default size; grows with large text.
-      constraints: const BoxConstraints(minHeight: 56),
+      // 50pt slot (62pt bar) at the default size; grows with large text.
+      constraints: const BoxConstraints(minHeight: _slotHeight),
       child: Center(heightFactor: 1, child: content),
     );
 
@@ -265,48 +268,52 @@ class _NavItemContent extends StatelessWidget {
     required this.scheme,
   });
 
+  Widget _icon() {
+    if (item.badge != null) {
+      return Container(
+        width: 26,
+        height: 26,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          // White on the selected pill (spec 10.7.8), mint otherwise.
+          color: scheme.isDark
+              ? scheme.primaryTint
+              : (selected ? Colors.white : scheme.monogramFill),
+        ),
+        child: Text(
+          item.badge!,
+          textScaler: TextScaler.noScaling,
+          style: AppTypography.typeMonogram.copyWith(
+            color: scheme.isDark
+                ? scheme.primary
+                : (selected ? scheme.raisedBottom : scheme.primaryStrong),
+          ),
+        ),
+      );
+    }
+    // 26pt slot so icons share the monogram's centre line.
+    return SizedBox(
+      height: 26,
+      child: Center(
+        child: item.iconBuilder != null
+            ? item.iconBuilder!(color)
+            : Icon(
+                selected ? item.activeIcon : item.icon,
+                color: color,
+                size: 22,
+              ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (item.badge != null)
-          Container(
-            width: 26,
-            height: 26,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              // White on the selected pill (spec 10.7.8), mint otherwise.
-              color: scheme.isDark
-                  ? scheme.primaryTint
-                  : (selected ? Colors.white : scheme.monogramFill),
-            ),
-            child: Text(
-              item.badge!,
-              textScaler: TextScaler.noScaling,
-              style: AppTypography.typeMonogram.copyWith(
-                color: scheme.isDark
-                    ? scheme.primary
-                    : (selected ? scheme.raisedBottom : scheme.primaryStrong),
-              ),
-            ),
-          )
-        else
-          // 26pt slot so icons share the monogram's centre line.
-          SizedBox(
-            height: 26,
-            child: Center(
-              child: item.iconBuilder != null
-                  ? item.iconBuilder!(color)
-                  : Icon(
-                      selected ? item.activeIcon : item.icon,
-                      color: color,
-                      size: 22,
-                    ),
-            ),
-          ),
+        _Pop(active: selected, child: _icon()),
         const SizedBox(height: 2),
         // Tab labels scale with system text up to 1.3x, then shrink to fit
         // their tab if still too wide — keeps all four tabs on one row.
@@ -319,9 +326,12 @@ class _NavItemContent extends StatelessWidget {
             textScaler: MediaQuery.textScalerOf(context)
                 .clamp(maxScaleFactor: _maxLabelScale),
             style: selected
-                ? AppTypography.typeMicroStrong.copyWith(color: color)
+                ? AppTypography.typeMicroStrong.copyWith(
+                    fontSize: 11.5,
+                    color: color,
+                  )
                 : AppTypography.typeCaption.copyWith(
-                    fontSize: 12.5,
+                    fontSize: 11.5,
                     color: color,
                   ),
           ),
@@ -329,4 +339,59 @@ class _NavItemContent extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The selected tab's icon pops: up to 1.1x and springs back as the pill
+/// arrives. None with Reduce Motion.
+class _Pop extends StatefulWidget {
+  final bool active;
+  final Widget child;
+
+  const _Pop({required this.active, required this.child});
+
+  @override
+  State<_Pop> createState() => _PopState();
+}
+
+class _PopState extends State<_Pop> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 360),
+    value: 1,
+  );
+
+  static final _scale = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.0,
+        end: 1.1,
+      ).chain(CurveTween(curve: Curves.easeOut)),
+      weight: 35,
+    ),
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.1,
+        end: 1.0,
+      ).chain(CurveTween(curve: Curves.elasticOut)),
+      weight: 65,
+    ),
+  ]);
+
+  @override
+  void didUpdateWidget(_Pop old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active && !AppMotion.isReduced(context)) {
+      _c.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      ScaleTransition(scale: _scale.animate(_c), child: widget.child);
 }

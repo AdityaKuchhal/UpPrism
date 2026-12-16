@@ -12,9 +12,6 @@ class AppMotion {
   /// Sheet present/dismiss transitions (250-350ms).
   static const Duration sheet = Duration(milliseconds: 300);
 
-  /// Selection pill glide: the front edge leads, the back edge catches up.
-  static const Duration glide = Duration(milliseconds: 380);
-
   static const Curve standardCurve = Curves.easeOutCubic;
   static const Curve sheetCurve = Curves.easeOutCubic;
 

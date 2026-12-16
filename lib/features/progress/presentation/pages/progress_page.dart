@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/widgets/navigation/app_bottom_nav.dart';
-import '../../../../core/widgets/glide_pill.dart';
+import '../../../../core/widgets/spring_pill.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/safety/guidance.dart';
 import '../../../../core/services/navigation_service.dart';
@@ -466,7 +466,7 @@ class _Segmented extends ConsumerWidget {
       child: Stack(
         children: [
           Positioned.fill(
-            child: GlidePill(
+            child: SpringPill(
               key: const ValueKey('progress-segment-pill'),
               index: practice ? 0 : 1,
               count: 2,
