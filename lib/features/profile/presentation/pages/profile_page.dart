@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/widgets/layout/status_bar_backing.dart';
 import '../../../../core/widgets/navigation/app_bottom_nav.dart';
@@ -134,6 +136,12 @@ class ProfilePage extends ConsumerWidget {
                   _Group(
                     rows: [
                       _Row(
+                        key: const ValueKey('help-support'),
+                        icon: Icons.help_outline_rounded,
+                        title: 'Help and support',
+                        onTap: () => _showHelp(context),
+                      ),
+                      _Row(
                         icon: Icons.info_outline_rounded,
                         title: 'About UpPrism',
                         onTap: () => _showAbout(context),
@@ -245,6 +253,20 @@ class ProfilePage extends ConsumerWidget {
       context: context,
       useRootNavigator: true,
       builder: (_) => const _AppearanceSheet(),
+    );
+  }
+
+  Future<void> _showHelp(BuildContext context) async {
+    String version = '';
+    try {
+      final info = await PackageInfo.fromPlatform();
+      version = '${info.version} (${info.buildNumber})';
+    } catch (_) {}
+    if (!context.mounted) return;
+    showAppBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      builder: (_) => _HelpSheet(version: version),
     );
   }
 
@@ -439,7 +461,13 @@ class _Row extends ConsumerWidget {
   final String? value;
   final VoidCallback? onTap;
 
-  const _Row({required this.icon, required this.title, this.value, this.onTap});
+  const _Row({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.value,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -851,6 +879,135 @@ class _ChildCard extends ConsumerWidget {
                   ),
                 ),
               ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+const supportEmail = 'founder@amazingpathkids.com';
+
+/// mailto link with the subject and app version filled in. Spaces as %20:
+/// some mail apps show a `+` from queryParameters literally.
+Uri supportMailUri(String version) {
+  final body = version.isEmpty ? '' : '\n\n\nUpPrism $version';
+  return Uri.parse(
+    'mailto:$supportEmail'
+    '?subject=${Uri.encodeComponent('UpPrism help')}'
+    '&body=${Uri.encodeComponent(body)}',
+  );
+}
+
+/// Opens the mail app; false when there is none (the simulator, or no
+/// account set up).
+typedef MailLauncher = Future<bool> Function(Uri uri);
+
+final mailLauncherProvider = Provider<MailLauncher>(
+  (_) => (uri) async {
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
+  },
+);
+
+/// Help and support: a few short answers and a way to email us. Without a
+/// mail app it shows the address to copy instead.
+class _HelpSheet extends ConsumerStatefulWidget {
+  final String version;
+
+  const _HelpSheet({required this.version});
+
+  @override
+  ConsumerState<_HelpSheet> createState() => _HelpSheetState();
+}
+
+class _HelpSheetState extends ConsumerState<_HelpSheet> {
+  bool _noMailApp = false;
+  bool _copied = false;
+
+  static const _faqs = [
+    (
+      'Is UpPrism a diagnosis?',
+      'No. It helps you notice what your child does day to day and gives '
+          'you activities to practise together. If you are worried about how '
+          'your child is developing, talk to your doctor or a specialist.',
+    ),
+    (
+      'Where do the focus areas come from?',
+      'From your latest questionnaire. Take it again from Progress, '
+          'Development to see what has changed and choose new ones.',
+    ),
+    (
+      'Who can see my child\'s data?',
+      'Only you, signed in to your account. You can download it from '
+          'Privacy, or delete your account and everything in it.',
+    ),
+    (
+      'Something isn\'t working',
+      'Email us and tell us what happened. We read every message.',
+    ),
+  ];
+
+  Future<void> _email() async {
+    final opened = await ref.read(mailLauncherProvider)(
+      supportMailUri(widget.version),
+    );
+    if (!opened && mounted) setState(() => _noMailApp = true);
+  }
+
+  // The sheet covers the snackbar, so the button says it instead.
+  Future<void> _copy() async {
+    await Clipboard.setData(const ClipboardData(text: supportEmail));
+    if (mounted) setState(() => _copied = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return _Sheet(
+      title: 'Help and support',
+      children: [
+        for (final (q, a) in _faqs) ...[
+          Semantics(header: true, child: _SheetLine(q)),
+          _SheetNote(a),
+          const SizedBox(height: 12),
+        ],
+        const SizedBox(height: 8),
+        if (_noMailApp) ...[
+          Text(
+            'No mail app opened. You can write to us at:',
+            style: AppTypography.typeBody.copyWith(color: scheme.textSecondary),
+          ),
+          const SizedBox(height: 4),
+          SelectableText(
+            supportEmail,
+            key: const ValueKey('support-email'),
+            style: AppTypography.typeBodyStrong.copyWith(
+              color: scheme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        FilledButton(
+          key: const ValueKey('help-email-us'),
+          onPressed: _noMailApp ? _copy : _email,
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(54),
+            backgroundColor: scheme.primary,
+            shape: const StadiumBorder(),
+          ),
+          child: Text(
+            !_noMailApp
+                ? 'Email us'
+                : _copied
+                ? 'Copied'
+                : 'Copy email address',
+            style: AppTypography.typeBodyStrong.copyWith(
+              color: scheme.onPrimary,
             ),
           ),
         ),
