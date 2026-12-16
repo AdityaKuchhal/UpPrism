@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -53,6 +55,8 @@ void main() {
   late _FakeAccount account;
   late _FakeExport exporter;
   late List<(String, Map<String, dynamic>)> shared;
+  final mailed = <Uri>[];
+  var mailOpens = true;
 
   Future<ProviderContainer> pump(WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -70,6 +74,10 @@ void main() {
             jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>,
           ));
           return true;
+        }),
+        mailLauncherProvider.overrideWithValue((uri) async {
+          mailed.add(uri);
+          return mailOpens;
         }),
         authGatewayProvider.overrideWithValue(auth),
         accountRepositoryProvider.overrideWithValue(account),
@@ -293,5 +301,77 @@ void main() {
     await openDeleteAccount(tester);
     expect(find.text("You'll confirm with Google first."), findsOneWidget);
     expect(find.byKey(const ValueKey('delete-account-password')), findsNothing);
+  });
+
+  group('Help and support', () {
+    Future<void> openHelp(WidgetTester tester) async {
+      mailed.clear();
+      PackageInfo.setMockInitialValues(
+        appName: 'UpPrism',
+        packageName: 'app',
+        version: '1.0.0',
+        buildNumber: '1',
+        buildSignature: '',
+      );
+      await pump(tester);
+      final row = find.byKey(const ValueKey('help-support'));
+      await tester.dragUntilVisible(
+        row,
+        find.byType(ListView),
+        const Offset(0, -300),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Email us opens the mail app to support', (tester) async {
+      mailOpens = true;
+      await openHelp(tester);
+      expect(find.text('Is UpPrism a diagnosis?'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('help-email-us')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('help-email-us')));
+      await tester.pumpAndSettle();
+      expect(mailed.single.scheme, 'mailto');
+      expect(mailed.single.path, supportEmail);
+      expect(mailed.single.query, contains('subject=UpPrism%20help'));
+      expect(find.byKey(const ValueKey('support-email')), findsNothing);
+    });
+
+    testWidgets('with no mail app it shows the address to copy', (
+      tester,
+    ) async {
+      mailOpens = false;
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await openHelp(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('help-email-us')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('help-email-us')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('support-email')), findsOneWidget);
+      expect(find.text('Copy email address'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('help-email-us')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('help-email-us')));
+      await tester.pumpAndSettle();
+      expect(find.text('Copied'), findsOneWidget);
+      expect(copied, supportEmail);
+    });
   });
 }
