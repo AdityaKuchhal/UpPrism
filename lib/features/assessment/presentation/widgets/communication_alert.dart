@@ -28,7 +28,10 @@ Future<CommunicationAlertChoice?> showCommunicationAlert(
     pageBuilder: (context, _, _) {
       final media = MediaQuery.of(context);
       final plain = media.disableAnimations || media.highContrast;
-      final scrim = ColoredBox(color: AppColors.scrim, child: const SizedBox.expand());
+      final scrim = ColoredBox(
+        color: AppColors.scrim,
+        child: const SizedBox.expand(),
+      );
       return Stack(
         children: [
           Positioned.fill(
@@ -62,7 +65,8 @@ class CommunicationAlert extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = AppColors.domainColorFor('Communication', isDark: isDark) ??
+    final accent =
+        AppColors.domainColorFor('Communication', isDark: isDark) ??
         scheme.primary;
     final body = AppTypography.typeBody.copyWith(color: scheme.textSecondary);
 
@@ -82,7 +86,9 @@ class CommunicationAlert extends ConsumerWidget {
                 height: 56,
                 decoration: BoxDecoration(
                   color: accent.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  // Concentric with the card: its 28 radius less the 20
+                  // padding.
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Icon(Icons.chat_bubble_outline_rounded, color: accent),
               ),
@@ -106,21 +112,24 @@ class CommunicationAlert extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.space3),
             Text.rich(
-              TextSpan(children: [
-                const TextSpan(text: 'If you answer '),
-                TextSpan(
-                  text: 'Not yet',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: scheme.textPrimary,
+              TextSpan(
+                children: [
+                  const TextSpan(text: 'If you answer '),
+                  TextSpan(
+                    text: 'Not yet',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: scheme.textPrimary,
+                    ),
                   ),
-                ),
-                TextSpan(
-                  text: ', the next question asks about a simpler step of the '
-                      'same skill. This helps us find where $childName is '
-                      'right now.',
-                ),
-              ]),
+                  TextSpan(
+                    text:
+                        ', the next question asks about a simpler step of the '
+                        'same skill. This helps us find where $childName is '
+                        'right now.',
+                  ),
+                ],
+              ),
               style: body,
             ),
             const SizedBox(height: AppSpacing.space4),
@@ -153,8 +162,11 @@ class CommunicationAlert extends ConsumerWidget {
                     fill: scheme.surface,
                   ),
                   Center(
-                    child: Icon(Icons.arrow_downward_rounded,
-                        size: 20, color: accent),
+                    child: Icon(
+                      Icons.arrow_downward_rounded,
+                      size: 20,
+                      color: accent,
+                    ),
                   ),
                   _ExampleStep(
                     title: 'Uses single words?',
