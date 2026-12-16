@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -453,10 +451,14 @@ class _SearchField extends ConsumerStatefulWidget {
   /// Room kept at the right for the merged filter button.
   final double trailingInset;
 
+  /// Fully opaque, for the pinned pill floating over cards.
+  final bool solid;
+
   const _SearchField({
     required this.controller,
     required this.onChanged,
     this.trailingInset = 0,
+    this.solid = false,
   });
 
   @override
@@ -492,7 +494,7 @@ class _SearchFieldState extends ConsumerState<_SearchField> {
       padding: EdgeInsets.only(left: 16, right: 16 + widget.trailingInset),
       decoration: BoxDecoration(
         color: scheme.surface.withValues(
-          alpha: focused ? 1 : (scheme.isDark ? 0.9 : 0.9),
+          alpha: focused || widget.solid ? 1 : 0.9,
         ),
         borderRadius: BorderRadius.circular(AppRadius.pill),
         border: Border.all(
@@ -597,6 +599,7 @@ class _SearchRow extends StatelessWidget {
               controller: search,
               onChanged: onQuery,
               trailingInset: lerp(0, 44),
+              solid: merge > 0,
             ),
           ),
         ),
@@ -620,7 +623,8 @@ class _SearchRow extends StatelessWidget {
 
 /// Search pinned to the top once the panel's row scrolls up to it. The
 /// filter button merges into the field as [progress] goes from 0 to 1.
-class _PinnedSearch extends ConsumerWidget {
+/// The pill floats with no backing.
+class _PinnedSearch extends StatelessWidget {
   final ValueNotifier<double> progress;
   final TextEditingController search;
   final bool active;
@@ -636,10 +640,8 @@ class _PinnedSearch extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = ref.watch(activeColorSchemeProvider);
+  Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
-    final solid = MediaQuery.highContrastOf(context);
     return ValueListenableBuilder<double>(
       valueListenable: progress,
       builder: (context, t, _) {
@@ -654,41 +656,9 @@ class _PinnedSearch extends ConsumerWidget {
             merge: merge,
           ),
         );
-        // Frosted backing that fades in with the merge, so the panel shows
-        // through at first; a hairline once it's fully over the content.
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Opacity(
-                  opacity: merge,
-                  child: DecoratedBox(
-                    position: DecorationPosition.foreground,
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(
-                          color: scheme.border.withValues(alpha: 0.6),
-                          width: 0.5,
-                        ),
-                      ),
-                    ),
-                    child: solid
-                        ? ColoredBox(color: scheme.background)
-                        : ClipRect(
-                            child: BackdropFilter(
-                              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                              child: ColoredBox(
-                                color: scheme.background.withValues(alpha: 0.8),
-                              ),
-                            ),
-                          ),
-                  ),
-                ),
-              ),
-            ),
-            row,
-          ],
-        );
+        // Floats on its own over the content; the status bar strip sits
+        // behind the clock.
+        return row;
       },
     );
   }
