@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../../../core/widgets/navigation/app_bottom_nav.dart';
 import '../../../../core/monitoring/analytics_event.dart';
 import '../../../../core/monitoring/analytics_service.dart';
 import '../../../../core/network/error_catalogue.dart';
@@ -43,14 +44,15 @@ class ProfilePage extends ConsumerWidget {
     final history = child == null
         ? null
         : ref.watch(assessmentHistoryProvider(child.id)).valueOrNull;
-    final bottom = MediaQuery.paddingOf(context).bottom;
 
     return Scaffold(
       backgroundColor: scheme.background,
       body: Stack(
         children: [
           ListView(
-            padding: EdgeInsets.only(bottom: bottom + 112),
+            padding: EdgeInsets.only(
+              bottom: AppBottomNav.contentPadding(context),
+            ),
             children: [
               _Header(child: child),
               Padding(

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/widgets/navigation/app_bottom_nav.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/safety/guidance.dart';
 import '../../../../core/services/navigation_service.dart';
@@ -217,7 +218,6 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
       ];
     }
 
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final list = NotificationListener<ScrollNotification>(
       onNotification: (n) {
         if (_practice &&
@@ -230,7 +230,7 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.only(bottom: bottomInset + 112),
+        padding: EdgeInsets.only(bottom: AppBottomNav.contentPadding(context)),
         children: [
           _Panel(
             child: child,

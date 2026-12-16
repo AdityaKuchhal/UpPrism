@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -88,43 +90,25 @@ class AppBottomNav extends ConsumerWidget {
     final scheme = ref.watch(activeColorSchemeProvider);
 
     // Floating glass bar over the content (the shell sets extendBody):
-    // 12 from the sides, 14 above the safe area, 8 padding round four
-    // equal slots. Pages pad their scroll content by 112 to clear it.
-    // A fade behind the bar so content scrolling past it, and through the
-    // gap below it, softens into the background instead of cutting off.
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: const [0, 0.6, 1],
-                  colors: [
-                    scheme.background.withValues(alpha: 0),
-                    scheme.background.withValues(alpha: 0.85),
-                    scheme.background,
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        _bar(context, scheme),
-      ],
-    );
+    // 12 from the sides, [bottomGap] from the bottom edge, 8 padding round
+    // four equal slots. Pages pad their scroll content by [contentPadding].
+    return _bar(context, scheme);
   }
+
+  /// Space under the bar. The redline (9.2.1) has it 14 from the frame
+  /// bottom on an 844 frame with the home indicator, so it sits in the
+  /// safe area; 14 where there is no inset.
+  static double bottomGap(BuildContext context) =>
+      math.max(14, MediaQuery.paddingOf(context).bottom - 20);
+
+  /// Bottom padding for scroll content to clear the bar by 24 (112 on the
+  /// 844 frame).
+  static double contentPadding(BuildContext context) =>
+      bottomGap(context) + 74 + 24;
 
   Widget _bar(BuildContext context, AppColorScheme scheme) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        12,
-        0,
-        12,
-        MediaQuery.paddingOf(context).bottom + 14,
-      ),
+      padding: EdgeInsets.fromLTRB(12, 0, 12, bottomGap(context)),
       child: SoftGlass(
         borderRadius: _barRadius,
         opacity: 0.88,
