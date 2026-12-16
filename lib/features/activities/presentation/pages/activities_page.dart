@@ -47,11 +47,12 @@ class ActivityFilters {
     this.difficulty,
   });
 
-  /// Time, difficulty or age differ from the defaults (the filter button's
-  /// dot).
-  bool get sheetActive => maxMinutes != null || allAges || difficulty != null;
+  /// Area, time, difficulty or age differ from the defaults (the filter
+  /// button's dot).
+  bool get sheetActive =>
+      domain != null || maxMinutes != null || allAges || difficulty != null;
 
-  bool get isDefault => query.trim().isEmpty && domain == null && !sheetActive;
+  bool get isDefault => query.trim().isEmpty && !sheetActive;
 
   ActivityFilters copyWith({
     String? query,
@@ -112,11 +113,54 @@ class _ActivitiesPageState extends ConsumerState<ActivitiesPage> {
   final _scroll = ScrollController();
   var _filters = const ActivityFilters();
 
+  /// The panel's search row, measured to know when it reaches the top.
+  final _rowKey = GlobalKey();
+
+  /// How far the pinned bar has morphed, 0 to 1; -1 while it isn't pinned.
+  final _pin = ValueNotifier<double>(-1);
+  var _pinned = false;
+
+  /// Scroll distance over which the filter button merges into the field.
+  static const _morph = 56.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
   @override
   void dispose() {
     _search.dispose();
     _scroll.dispose();
+    _pin.dispose();
     super.dispose();
+  }
+
+  /// Top of the panel's search row within the scrolled content, measured
+  /// after layout. Null until the first frame.
+  double? _rowTop;
+
+  void _measureRow() {
+    final box = _rowKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached || !box.hasSize || !_scroll.hasClients) {
+      return;
+    }
+    _rowTop = box.localToGlobal(Offset.zero).dy + _scroll.offset;
+    _onScroll();
+  }
+
+  /// The listener runs before layout, so this works from the offset alone.
+  void _onScroll() {
+    final rowTop = _rowTop;
+    if (rowTop == null || !_scroll.hasClients) return;
+    final past =
+        _scroll.offset - (rowTop - MediaQuery.paddingOf(context).top - 8);
+    var t = past < 0 ? -1.0 : (past / _morph).clamp(0.0, 1.0);
+    if (t > 0 && MediaQuery.disableAnimationsOf(context)) t = 1;
+    _pin.value = t;
+    final pinned = t >= 0;
+    if (pinned != _pinned) setState(() => _pinned = pinned);
   }
 
   /// From a section's count on All: picks that area and goes back to the top
@@ -173,34 +217,57 @@ class _ActivitiesPageState extends ConsumerState<ActivitiesPage> {
     }
 
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    // The row moves when text size or the panel's lines change.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _measureRow();
+    });
+    void openFilters() =>
+        _openSheet(child?.name, library.valueOrNull ?? const <Activity>[]);
     return Scaffold(
       backgroundColor: scheme.background,
       body: AuthBackground(
-        child: StatusBarBacking(
-          child: GestureDetector(
-            onTap: () => FocusScope.of(context).unfocus(),
-            behavior: HitTestBehavior.translucent,
-            excludeFromSemantics: true,
-            child: ListView(
-              controller: _scroll,
-              padding: EdgeInsets.only(bottom: bottomInset + 112),
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              children: [
-                _Panel(
-                  context: _contextLine(months),
-                  search: _search,
-                  filters: _filters,
-                  onQuery: (q) => _set(_filters.copyWith(query: q)),
-                  onDomain: (d) => _set(_filters.copyWith(domain: () => d)),
-                  onFilters: () => _openSheet(
-                    child?.name,
-                    library.valueOrNull ?? const <Activity>[],
-                  ),
+        child: Stack(
+          children: [
+            StatusBarBacking(
+              child: GestureDetector(
+                onTap: () => FocusScope.of(context).unfocus(),
+                behavior: HitTestBehavior.translucent,
+                excludeFromSemantics: true,
+                child: ListView(
+                  controller: _scroll,
+                  padding: EdgeInsets.only(bottom: bottomInset + 112),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  children: [
+                    _Panel(
+                      context: _contextLine(months),
+                      search: _search,
+                      filters: _filters,
+                      rowKey: _rowKey,
+                      hideSearch: _pinned,
+                      onQuery: (q) => _set(_filters.copyWith(query: q)),
+                      onDomain: (d) => _set(_filters.copyWith(domain: () => d)),
+                      onFilters: openFilters,
+                    ),
+                    ...content,
+                  ],
                 ),
-                ...content,
-              ],
+              ),
             ),
-          ),
+            if (_pinned)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: _PinnedSearch(
+                  progress: _pin,
+                  search: _search,
+                  active: _filters.sheetActive,
+                  onQuery: (q) => _set(_filters.copyWith(query: q)),
+                  onFilters: openFilters,
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -267,11 +334,17 @@ class _Panel extends ConsumerWidget {
   final ValueChanged<String> onQuery;
   final ValueChanged<String?> onDomain;
   final VoidCallback onFilters;
+  final Key rowKey;
+
+  /// The pinned bar has taken over the search row.
+  final bool hideSearch;
 
   const _Panel({
     required this.context,
     required this.search,
     required this.filters,
+    required this.rowKey,
+    required this.hideSearch,
     required this.onQuery,
     required this.onDomain,
     required this.onFilters,
@@ -310,6 +383,7 @@ class _Panel extends ConsumerWidget {
                 ),
                 const SizedBox(height: 2),
                 Semantics(
+                  container: true,
                   header: true,
                   child: Text(
                     'Activities',
@@ -319,20 +393,22 @@ class _Panel extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.space4),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _SearchField(
-                        controller: search,
-                        onChanged: onQuery,
+                Opacity(
+                  key: rowKey,
+                  opacity: hideSearch ? 0 : 1,
+                  child: IgnorePointer(
+                    ignoring: hideSearch,
+                    child: ExcludeSemantics(
+                      excluding: hideSearch,
+                      child: _SearchRow(
+                        search: search,
+                        active: filters.sheetActive,
+                        onQuery: onQuery,
+                        onFilters: onFilters,
+                        merge: 0,
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.space2),
-                    _FilterButton(
-                      active: filters.sheetActive,
-                      onTap: onFilters,
-                    ),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -370,7 +446,14 @@ class _SearchField extends ConsumerStatefulWidget {
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
 
-  const _SearchField({required this.controller, required this.onChanged});
+  /// Room kept at the right for the merged filter button.
+  final double trailingInset;
+
+  const _SearchField({
+    required this.controller,
+    required this.onChanged,
+    this.trailingInset = 0,
+  });
 
   @override
   ConsumerState<_SearchField> createState() => _SearchFieldState();
@@ -402,7 +485,7 @@ class _SearchFieldState extends ConsumerState<_SearchField> {
     final text = AppTypography.typeBody.copyWith(fontSize: 15);
     return Container(
       constraints: const BoxConstraints(minHeight: 52),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.only(left: 16, right: 16 + widget.trailingInset),
       decoration: BoxDecoration(
         color: scheme.surface.withValues(
           alpha: focused ? 1 : (scheme.isDark ? 0.9 : 0.9),
@@ -479,39 +562,159 @@ class _SearchFieldState extends ConsumerState<_SearchField> {
   }
 }
 
-/// Opens the time and age filters. A dot shows when either is changed.
+/// Search field and filter button. [merge] 0 has them side by side; at 1
+/// the field fills the row and the button sits inside its right end.
+class _SearchRow extends StatelessWidget {
+  final TextEditingController search;
+  final bool active;
+  final ValueChanged<String> onQuery;
+  final VoidCallback onFilters;
+  final double merge;
+
+  const _SearchRow({
+    required this.search,
+    required this.active,
+    required this.onQuery,
+    required this.onFilters,
+    required this.merge,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    double lerp(double a, double b) => a + (b - a) * merge;
+    return Stack(
+      alignment: Alignment.centerRight,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(right: lerp(52 + AppSpacing.space2, 0)),
+          child: Semantics(
+            container: true,
+            child: _SearchField(
+              controller: search,
+              onChanged: onQuery,
+              trailingInset: lerp(0, 44),
+            ),
+          ),
+        ),
+        Positioned(
+          right: lerp(0, 2),
+          top: 0,
+          bottom: 0,
+          child: Center(
+            child: _FilterButton(
+              active: active,
+              onTap: onFilters,
+              size: lerp(52, 48),
+              fill: 1 - merge,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Search pinned to the top once the panel's row scrolls up to it. The
+/// filter button merges into the field as [progress] goes from 0 to 1.
+class _PinnedSearch extends ConsumerWidget {
+  final ValueNotifier<double> progress;
+  final TextEditingController search;
+  final bool active;
+  final ValueChanged<String> onQuery;
+  final VoidCallback onFilters;
+
+  const _PinnedSearch({
+    required this.progress,
+    required this.search,
+    required this.active,
+    required this.onQuery,
+    required this.onFilters,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bg = ref.watch(activeColorSchemeProvider).background;
+    final top = MediaQuery.paddingOf(context).top;
+    return ValueListenableBuilder<double>(
+      valueListenable: progress,
+      builder: (context, t, _) {
+        final merge = t.clamp(0.0, 1.0);
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const [0, 0.8, 1],
+              // Fades in with the merge so the panel shows through at first.
+              colors: [
+                bg.withValues(alpha: merge),
+                bg.withValues(alpha: merge),
+                bg.withValues(alpha: 0),
+              ],
+            ),
+          ),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, top + 8, 20, 16),
+            child: _SearchRow(
+              search: search,
+              active: active,
+              onQuery: onQuery,
+              onFilters: onFilters,
+              merge: merge,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Opens the filters. A dot shows when any is changed.
 class _FilterButton extends ConsumerWidget {
   final bool active;
   final VoidCallback onTap;
 
-  const _FilterButton({required this.active, required this.onTap});
+  /// 52 on its own, 48 once merged into the search field.
+  final double size;
+
+  /// How much of the round backing shows, 1 on its own, 0 merged.
+  final double fill;
+
+  const _FilterButton({
+    required this.active,
+    required this.onTap,
+    this.size = 52,
+    this.fill = 1,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
+    final edge = scheme.isDark ? scheme.border : Colors.white;
     return Semantics(
+      container: true,
       button: true,
       label: active ? 'Filters, on' : 'Filters',
       excludeSemantics: true,
       child: Material(
-        color: scheme.surface.withValues(alpha: 0.9),
+        color: scheme.surface.withValues(alpha: 0.9 * fill),
         shape: CircleBorder(
-          side: BorderSide(color: scheme.isDark ? scheme.border : Colors.white),
+          side: BorderSide(color: edge.withValues(alpha: edge.a * fill)),
         ),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
           child: SizedBox(
-            width: 52,
-            height: 52,
+            width: size,
+            height: size,
             child: Stack(
               alignment: Alignment.center,
               children: [
                 Icon(Icons.tune_rounded, size: 20, color: scheme.textPrimary),
                 if (active)
                   Positioned(
-                    top: 13,
-                    right: 13,
+                    top: size / 4,
+                    right: size / 4,
                     child: Container(
                       width: 9,
                       height: 9,
@@ -959,7 +1162,8 @@ class _LoadFailed extends ConsumerWidget {
   }
 }
 
-/// Time, difficulty and age, applied as you tap. Reset puts them back.
+/// Area, time, difficulty and age, applied as you tap. Reset puts them
+/// back.
 class _FilterSheet extends ConsumerStatefulWidget {
   final ActivityFilters filters;
   final String? childName;
@@ -1006,13 +1210,15 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
         color: scheme.background,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      padding: EdgeInsets.fromLTRB(
-        20,
-        12,
-        20,
-        MediaQuery.paddingOf(context).bottom + 20,
-      ),
+      padding: EdgeInsets.only(top: 12),
+      // Padding inside the scroll view so chip shadows aren't clipped.
       child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          MediaQuery.paddingOf(context).bottom + 20,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1042,6 +1248,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                   onPressed: _f.sheetActive
                       ? () => _set(
                           _f.copyWith(
+                            domain: () => null,
                             maxMinutes: () => null,
                             allAges: false,
                             difficulty: () => null,
@@ -1053,6 +1260,25 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
               ],
             ),
             const SizedBox(height: AppSpacing.space4),
+            label('Area'),
+            Wrap(
+              spacing: AppSpacing.space2,
+              runSpacing: AppSpacing.space2,
+              children: [
+                _Chip(
+                  label: 'All',
+                  selected: _f.domain == null,
+                  onTap: () => _set(_f.copyWith(domain: () => null)),
+                ),
+                for (final d in QuestionnaireFlow.domains)
+                  _Chip(
+                    label: d.name,
+                    selected: _f.domain == d.code,
+                    onTap: () => _set(_f.copyWith(domain: () => d.code)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 20),
             label('Time'),
             Wrap(
               spacing: AppSpacing.space2,
