@@ -20,6 +20,7 @@ Activity _a(
   int min = 24,
   int max = 35,
   List<String> materials = const [],
+  String difficulty = 'easy',
 }) => Activity(
   id: id,
   key: 'k-$id',
@@ -29,7 +30,7 @@ Activity _a(
   targetSkill: 'Skill',
   ageMinMonths: min,
   ageMaxMonths: max,
-  difficulty: 'easy',
+  difficulty: difficulty,
   durationMinutes: minutes,
   materials: materials,
   steps: const ['Do it'],
@@ -83,8 +84,7 @@ class _Repo implements ActivityRepository {
   Future<ActivityCompletion> completeSession(
     String sessionId, {
     int? activeSeconds,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   Future<ActivitySession> startSession(
@@ -205,7 +205,11 @@ void main() {
     await tester.tap(find.byIcon(Icons.tune_rounded));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Up to 10 min'));
+    await tester.ensureVisible(find.text('All ages'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('All ages'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Done'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
@@ -217,6 +221,8 @@ void main() {
     await tester.tap(find.byIcon(Icons.tune_rounded));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reset'));
+    await tester.ensureVisible(find.text('Done'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(find.text('Find the pair'), findsOneWidget);
@@ -238,6 +244,94 @@ void main() {
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       isEmpty,
     );
+  });
+
+  testWidgets('All shows two per area; the count opens that area', (
+    tester,
+  ) async {
+    repo.all = [
+      ..._library,
+      _a('a-5', 'Sing a song', 'communication', difficulty: 'moderate'),
+    ];
+    await open(tester);
+    expect(find.text('3 activities'), findsOneWidget);
+    expect(find.text('Sing a song'), findsNothing);
+    await tester.tap(
+      find.bySemanticsLabel('See all 3 activities in Communication'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sing a song'), findsOneWidget);
+    expect(find.text('Find the pair'), findsNothing);
+    expect(
+      find.bySemanticsLabel('See all 3 activities in Communication'),
+      findsNothing,
+      reason: 'the count is plain text once an area is picked',
+    );
+  });
+
+  testWidgets('difficulty filter lists only levels the library has', (
+    tester,
+  ) async {
+    repo.all = [
+      ..._library,
+      _a('a-5', 'Sing a song', 'communication', difficulty: 'moderate'),
+    ];
+    await open(tester);
+    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Difficulty'), findsOneWidget);
+    expect(find.text('Challenging'), findsNothing);
+    await tester.ensureVisible(find.text('Moderate'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Moderate'));
+    await tester.ensureVisible(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sing a song'), findsOneWidget);
+    expect(find.text('Story time together'), findsNothing);
+  });
+
+  testWidgets('Area in filters picks the same area as the chips', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Area'), findsOneWidget);
+    await tester.tap(find.text('Cognitive').last);
+    await tester.ensureVisible(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Find the pair'), findsOneWidget);
+    expect(find.text('Story time together'), findsNothing);
+    expect(find.bySemanticsLabel('Filters, on'), findsOneWidget);
+  });
+
+  testWidgets('search pins to the top once scrolled and merges the button', (
+    tester,
+  ) async {
+    repo.all = [
+      for (var i = 0; i < 12; i++) _a('c-$i', 'Talk $i', 'communication'),
+      for (var i = 0; i < 12; i++) _a('g-$i', 'Think $i', 'cognitive'),
+    ];
+    await open(tester);
+    await tester.tap(
+      find.bySemanticsLabel('See all 12 activities in Communication'),
+    );
+    await tester.pumpAndSettle();
+    // Communication picked: a long list.
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsWidgets);
+    final field = tester.getRect(find.byType(TextField).last);
+    expect(field.top, lessThan(100));
+    expect(find.bySemanticsLabel('Filters, on'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Filters, on'));
+    await tester.pumpAndSettle();
+    expect(find.text('Area'), findsOneWidget);
   });
 
   testWidgets('a card opens the activity without starting it', (tester) async {
