@@ -362,9 +362,7 @@ class _Panel extends ConsumerWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: scheme.isDark
-              ? const [Color(0xFF162829), Color(0xFF1B3031)]
-              : const [Color(0xFFE5F4F0), Color(0xFFD9EFE8)],
+          colors: scheme.panelColors,
         ),
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(34)),
         boxShadow: scheme.isDark ? null : AppShadows.elev3,
@@ -786,7 +784,7 @@ class _Chip extends ConsumerWidget {
       child: selected
           ? RaisedSurface(
               borderRadius: radius,
-              shadows: AppShadows.raisedSm,
+              shadows: AppShadows.raisedSm(scheme),
               borderColor: Colors.white.withValues(alpha: 0.08),
               child: InkWell(borderRadius: radius, onTap: onTap, child: body),
             )
@@ -998,7 +996,7 @@ class _LibraryCard extends ConsumerWidget {
                           size: 12,
                           color: scheme.isDark
                               ? scheme.background
-                              : AppShadows.raisedBottom,
+                              : scheme.raisedBottom,
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -1048,7 +1046,7 @@ class _LibraryCard extends ConsumerWidget {
     if (done) {
       return RaisedSurface(
         borderRadius: radius,
-        shadows: AppShadows.raisedLg,
+        shadows: AppShadows.raisedLg(scheme),
         borderColor: Colors.white.withValues(alpha: 0.08),
         child: card,
       );
@@ -1058,7 +1056,7 @@ class _LibraryCard extends ConsumerWidget {
         color: scheme.surface,
         borderRadius: radius,
         border: Border.all(
-          color: scheme.isDark ? scheme.border : const Color(0xFFE1EEEA),
+          color: scheme.cardBorder,
         ),
         boxShadow: scheme.isDark ? null : AppShadows.elev1,
       ),
@@ -1090,9 +1088,9 @@ class _NoResults extends ConsumerWidget {
                 gradient: RadialGradient(
                   stops: const [0, 0.68],
                   colors: [
-                    const Color(0xFF99CABC)
+                    scheme.glow
                         .withValues(alpha: scheme.isDark ? 0.18 : 0.4),
-                    const Color(0xFF99CABC).withValues(alpha: 0),
+                    scheme.glow.withValues(alpha: 0),
                   ],
                 ),
               ),
@@ -1122,9 +1120,7 @@ class _NoResults extends ConsumerWidget {
                 : 'Try another word, or pick a different area.',
             textAlign: TextAlign.center,
             style: AppTypography.typeBody.copyWith(
-              color: scheme.isDark
-                  ? const Color(0xFFC9D6D4)
-                  : const Color(0xFF3E5656),
+              color: scheme.textBody,
             ),
           ),
           const SizedBox(height: 20),

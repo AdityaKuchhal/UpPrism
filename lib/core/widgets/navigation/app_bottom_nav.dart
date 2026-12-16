@@ -140,7 +140,7 @@ class AppBottomNav extends ConsumerWidget {
         borderRadius: _barRadius,
         opacity: 0.88,
         blur: 16,
-        borderColor: const Color(0xE6E1EEEA),
+        borderColor: scheme.cardBorder.withValues(alpha: 0.9),
         shadows: AppShadows.elevFloat,
         // 8 inside the 1px border, as drawn (366 × 74).
         padding: const EdgeInsets.all(9),
@@ -160,11 +160,11 @@ class AppBottomNav extends ConsumerWidget {
                 child: FractionallySizedBox(
                   widthFactor: 1 / items.length,
                   heightFactor: 1,
-                  child: const RaisedSurface(
+                  child: RaisedSurface(
                     key: AppBottomNav.pillKey,
                     borderRadius: _pillRadius,
-                    shadows: AppShadows.raisedSm,
-                    child: SizedBox.expand(),
+                    shadows: AppShadows.raisedSm(scheme),
+                    child: const SizedBox.expand(),
                   ),
                 ),
               ),
@@ -255,7 +255,6 @@ class _NavItem extends StatelessWidget {
 }
 
 const _maxLabelScale = 1.3;
-const _monogramFill = Color(0xFFD3ECE4);
 
 class _NavItemContent extends StatelessWidget {
   final AppBottomNavItem item;
@@ -286,7 +285,7 @@ class _NavItemContent extends StatelessWidget {
               // White on the selected pill (spec 10.7.8), mint otherwise.
               color: scheme.isDark
                   ? scheme.primaryTint
-                  : (selected ? Colors.white : _monogramFill),
+                  : (selected ? Colors.white : scheme.monogramFill),
             ),
             child: Text(
               item.badge!,
@@ -295,7 +294,7 @@ class _NavItemContent extends StatelessWidget {
                 color: scheme.isDark
                     ? scheme.primary
                     : (selected
-                          ? AppShadows.raisedBottom
+                          ? scheme.raisedBottom
                           : scheme.primaryStrong),
               ),
             ),

@@ -65,7 +65,7 @@ class ActivityPage extends ConsumerWidget {
 
 /// text-body: #3E5656 light, #C9D6D4 dark (spec 4.4, 4.13).
 Color _textBody(AppColorScheme s) =>
-    s.isDark ? const Color(0xFFC9D6D4) : const Color(0xFF3E5656);
+    s.textBody;
 
 Color _domainColor(BuildContext context, AppColorScheme scheme, String code) =>
     AppColors.domainColorFor(
@@ -297,9 +297,7 @@ class _Panel extends ConsumerWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: scheme.isDark
-              ? const [Color(0xFF162829), Color(0xFF1B3031)]
-              : const [Color(0xFFE5F4F0), Color(0xFFD9EFE8)],
+          colors: scheme.panelColors,
         ),
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(34)),
         boxShadow: scheme.isDark ? null : AppShadows.elev3,

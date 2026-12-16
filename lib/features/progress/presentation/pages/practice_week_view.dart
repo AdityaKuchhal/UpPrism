@@ -192,7 +192,7 @@ class _DayBar extends ConsumerWidget {
                         end: Alignment.bottomCenter,
                         colors: scheme.isDark
                             ? [scheme.primary, scheme.primaryStrong]
-                            : const [Color(0xFF2A8577), Color(0xFF1F6C61)],
+                            : [scheme.raisedTop, scheme.raisedBottom],
                       )
                     : null,
               ),
@@ -223,7 +223,7 @@ class _FocusAreaCounts extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final divider = scheme.isDark ? scheme.border : const Color(0xFFE8F0EE);
+    final divider = scheme.divider;
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: _whiteCard(scheme),

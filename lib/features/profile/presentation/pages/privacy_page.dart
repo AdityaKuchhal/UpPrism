@@ -242,14 +242,14 @@ class _Card extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final divider = scheme.isDark ? scheme.border : const Color(0xFFE8F0EE);
+    final divider = scheme.divider;
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: scheme.isDark ? scheme.border : const Color(0xFFE1EEEA),
+          color: scheme.cardBorder,
         ),
         boxShadow: scheme.isDark ? null : AppShadows.elev1,
       ),
