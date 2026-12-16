@@ -98,9 +98,7 @@ class _ActivityCompletionPageState
               .valueOrNull;
     final top = MediaQuery.paddingOf(context).top;
     final bottom = MediaQuery.paddingOf(context).bottom;
-    final body = scheme.isDark
-        ? const Color(0xFFC9D6D4)
-        : const Color(0xFF3E5656);
+    final body = scheme.textBody;
     final accent = activity == null
         ? scheme.primary
         : AppColors.domainColorFor(
@@ -145,9 +143,7 @@ class _ActivityCompletionPageState
                   ),
                   shape: CircleBorder(
                     side: BorderSide(
-                      color: scheme.isDark
-                          ? scheme.border
-                          : const Color(0xFFD6E5E2),
+                      color: scheme.border,
                     ),
                   ),
                   child: InkWell(
@@ -180,10 +176,8 @@ class _ActivityCompletionPageState
                           gradient: RadialGradient(
                             stops: const [0.45, 0.68],
                             colors: [
-                              const Color(
-                                0xFF99CABC,
-                              ).withValues(alpha: scheme.isDark ? 0.18 : 0.45),
-                              const Color(0xFF99CABC).withValues(alpha: 0),
+                              scheme.glow.withValues(alpha: scheme.isDark ? 0.18 : 0.45),
+                              scheme.glow.withValues(alpha: 0),
                             ],
                           ),
                         ),
@@ -209,7 +203,7 @@ class _ActivityCompletionPageState
                           ),
                           child: RaisedSurface(
                             borderRadius: BorderRadius.circular(27),
-                            shadows: AppShadows.raisedLg,
+                            shadows: AppShadows.raisedLg(scheme),
                             child: SizedBox(
                               width: 48,
                               height: 48,
@@ -254,9 +248,7 @@ class _ActivityCompletionPageState
                   color: scheme.surface,
                   borderRadius: BorderRadius.circular(AppRadius.xl),
                   border: Border.all(
-                    color: scheme.isDark
-                        ? scheme.border
-                        : const Color(0xFFE1EEEA),
+                    color: scheme.cardBorder,
                   ),
                   boxShadow: scheme.isDark ? null : AppShadows.elev3,
                 ),
@@ -295,9 +287,7 @@ class _ActivityCompletionPageState
                     Divider(
                       height: 1,
                       thickness: 1,
-                      color: scheme.isDark
-                          ? scheme.border
-                          : const Color(0xFFE6EFEC),
+                      color: scheme.divider,
                     ),
                     const SizedBox(height: 12),
                     SizedBox(
@@ -431,7 +421,7 @@ class _Question extends ConsumerWidget {
               child: selected
                   ? RaisedSurface(
                       borderRadius: radius,
-                      shadows: AppShadows.raisedLg,
+                      shadows: AppShadows.raisedLg(scheme),
                       child: Center(child: text),
                     )
                   : DecoratedBox(
@@ -444,9 +434,7 @@ class _Question extends ConsumerWidget {
                         shape: RoundedRectangleBorder(
                           borderRadius: radius,
                           side: BorderSide(
-                            color: scheme.isDark
-                                ? scheme.border
-                                : const Color(0xFFE1EEEA),
+                            color: scheme.cardBorder,
                           ),
                         ),
                         shadowColor: Colors.transparent,
@@ -539,7 +527,7 @@ class _NextButton extends ConsumerWidget {
             : Colors.white.withValues(alpha: 0.88),
         shape: StadiumBorder(
           side: BorderSide(
-            color: scheme.isDark ? scheme.border : const Color(0xFFD1E4DE),
+            color: scheme.fieldBorder,
           ),
         ),
         clipBehavior: Clip.antiAlias,

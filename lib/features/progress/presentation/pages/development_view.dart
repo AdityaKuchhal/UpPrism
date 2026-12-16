@@ -124,7 +124,7 @@ class _CheckInAgain extends ConsumerWidget {
               : Colors.white.withValues(alpha: 0.9),
           shape: StadiumBorder(
             side: BorderSide(
-              color: scheme.isDark ? scheme.border : const Color(0xFFD1E4DE),
+              color: scheme.fieldBorder,
             ),
           ),
           child: InkWell(
@@ -356,7 +356,7 @@ class _UnfinishedCard extends ConsumerWidget {
             : Colors.white.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(
-          color: scheme.isDark ? scheme.border : const Color(0xFFE1EEEA),
+          color: scheme.cardBorder,
         ),
       ),
       child: Row(
@@ -407,7 +407,7 @@ class _LevelList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final divider = scheme.isDark ? scheme.border : const Color(0xFFE8F0EE);
+    final divider = scheme.divider;
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: _whiteCard(scheme),

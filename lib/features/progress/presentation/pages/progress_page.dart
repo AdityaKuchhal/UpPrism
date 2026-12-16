@@ -331,7 +331,7 @@ BoxDecoration _whiteCard(AppColorScheme scheme) => BoxDecoration(
   color: scheme.surface,
   borderRadius: BorderRadius.circular(AppRadius.xl),
   border: Border.all(
-    color: scheme.isDark ? scheme.border : const Color(0xFFE1EEEA),
+    color: scheme.cardBorder,
   ),
   boxShadow: scheme.isDark ? null : AppShadows.elev1,
 );
@@ -365,9 +365,7 @@ class _Panel extends ConsumerWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: scheme.isDark
-              ? const [Color(0xFF162829), Color(0xFF1B3031)]
-              : const [Color(0xFFE5F4F0), Color(0xFFD9EFE8)],
+          colors: scheme.panelColors,
         ),
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(34)),
         boxShadow: scheme.isDark ? null : AppShadows.elev3,
@@ -804,7 +802,7 @@ class _OutlinedPill extends ConsumerWidget {
           : Colors.white.withValues(alpha: 0.88),
       shape: StadiumBorder(
         side: BorderSide(
-          color: scheme.isDark ? scheme.border : const Color(0xFFD1E4DE),
+          color: scheme.fieldBorder,
         ),
       ),
       child: InkWell(

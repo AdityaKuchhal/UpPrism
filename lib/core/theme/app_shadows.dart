@@ -63,29 +63,42 @@ class AppShadows {
   /// Base fill: primary at the top to primary-strong at the bottom.
   /// Built top stop: one step darker than the drawn #2A8577 so white
   /// labels pass AA (4.57:1).
-  static const raisedTop = Color(0xFF298375);
-  static const raisedBottom = Color(0xFF1F6C61);
 
   /// Light: #298375 → #1F6C61. Dark themes run light at the top: Sprout
   /// Dark is #8ED8CB → #74C2B5 (primary-strong → primary).
   static LinearGradient raisedGradient(AppColorScheme scheme) => LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: scheme.isDark
-        ? [scheme.primaryStrong, scheme.primary]
-        : const [raisedTop, raisedBottom],
+    colors: [scheme.raisedTop, scheme.raisedBottom],
   );
 
   // Raised outer shadows by size, light themes only.
-  static const raisedSm = [
-    BoxShadow(color: Color(0x381F6C61), blurRadius: 14, offset: Offset(0, 6)),
+  // Tinted with the theme's raised-bottom colour.
+  static List<BoxShadow> raisedSm(AppColorScheme s) => [
+    BoxShadow(
+      color: s.raisedBottom.withValues(alpha: 0.22),
+      blurRadius: 14,
+      offset: const Offset(0, 6),
+    ),
   ];
-  static const raisedMd = [
-    BoxShadow(color: Color(0x3D1F6C61), blurRadius: 18, offset: Offset(0, 8)),
+  static List<BoxShadow> raisedMd(AppColorScheme s) => [
+    BoxShadow(
+      color: s.raisedBottom.withValues(alpha: 0.24),
+      blurRadius: 18,
+      offset: const Offset(0, 8),
+    ),
   ];
-  static const raisedLg = [
-    BoxShadow(color: Color(0x4D1F6C61), blurRadius: 30, offset: Offset(0, 16)),
-    BoxShadow(color: Color(0x2E1F6C61), blurRadius: 8, offset: Offset(0, 3)),
+  static List<BoxShadow> raisedLg(AppColorScheme s) => [
+    BoxShadow(
+      color: s.raisedBottom.withValues(alpha: 0.30),
+      blurRadius: 30,
+      offset: const Offset(0, 16),
+    ),
+    BoxShadow(
+      color: s.raisedBottom.withValues(alpha: 0.18),
+      blurRadius: 8,
+      offset: const Offset(0, 3),
+    ),
   ];
 
   // Teal-ink elevation, light themes only (#112E30).

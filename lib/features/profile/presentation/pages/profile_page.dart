@@ -114,8 +114,10 @@ class ProfilePage extends ConsumerWidget {
                       _Row(
                         icon: Icons.light_mode_outlined,
                         title: 'Appearance',
-                        value: _modeName(theme.themeMode),
-                        onTap: () => _showAppearance(context),
+                        value:
+                            '${themeName(scheme.family)} · '
+                            '${_modeName(theme.themeMode)}',
+                        onTap: () => _showAppearance(context, child?.id),
                       ),
                     ],
                   ),
@@ -249,11 +251,11 @@ class ProfilePage extends ConsumerWidget {
     );
   }
 
-  void _showAppearance(BuildContext context) {
+  void _showAppearance(BuildContext context, String? childId) {
     showAppBottomSheet<void>(
       context: context,
       useRootNavigator: true,
-      builder: (_) => const _AppearanceSheet(),
+      builder: (_) => _AppearanceSheet(childId: childId),
     );
   }
 
@@ -314,9 +316,7 @@ class _Header extends ConsumerWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: scheme.isDark
-              ? const [Color(0xFF162829), Color(0xFF1B3031)]
-              : const [Color(0xFFE5F4F0), Color(0xFFD9EFE8)],
+          colors: scheme.panelColors,
         ),
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(34)),
         boxShadow: scheme.isDark ? null : AppShadows.elev3,
@@ -372,15 +372,13 @@ class _Group extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final divider = scheme.isDark ? scheme.border : const Color(0xFFE8F0EE);
+    final divider = scheme.divider;
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: scheme.isDark ? scheme.border : const Color(0xFFE1EEEA),
-        ),
+        border: Border.all(color: scheme.cardBorder),
         boxShadow: scheme.isDark ? null : AppShadows.elev1,
       ),
       child: Material(
@@ -549,11 +547,7 @@ class _SignOut extends ConsumerWidget {
       color: scheme.isDark
           ? scheme.surface
           : Colors.white.withValues(alpha: 0.9),
-      shape: StadiumBorder(
-        side: BorderSide(
-          color: scheme.isDark ? scheme.border : const Color(0xFFD1E4DE),
-        ),
-      ),
+      shape: StadiumBorder(side: BorderSide(color: scheme.fieldBorder)),
       child: InkWell(
         key: const ValueKey('sign-out'),
         customBorder: const StadiumBorder(),
@@ -647,68 +641,301 @@ class _SheetNote extends ConsumerWidget {
 }
 
 /// Light, Dark or System. System is the default; the look stays Sprout.
+/// Shown name of a theme family. Sprout is "Original" to parents.
+String themeName(ThemeFamily f) => switch (f) {
+  ThemeFamily.sprout => 'Original',
+  ThemeFamily.ocean => 'Ocean',
+  ThemeFamily.blossom => 'Blossom',
+};
+
+/// Theme (Original, Ocean, Blossom) and mode (System, Light, Dark), each
+/// with a small preview drawn in its own colours. The theme is remembered
+/// per child on this device; the mode is for the whole app.
 class _AppearanceSheet extends ConsumerWidget {
-  const _AppearanceSheet();
+  final String? childId;
+
+  const _AppearanceSheet({required this.childId});
+
+  static const _themeNotes = {
+    ThemeFamily.sprout: 'Calm teal',
+    ThemeFamily.ocean: 'Soft blue',
+    ThemeFamily.blossom: 'Muted rose and lilac',
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final mode = ref.watch(themeNotifierProvider).themeMode;
+    final state = ref.watch(themeNotifierProvider);
+    final notifier = ref.read(themeNotifierProvider.notifier);
+    final dark = state.resolvedIsDark;
     return _Sheet(
       title: 'Appearance',
       children: [
+        if (childId != null) ...[
+          _SheetHeading('Theme'),
+          for (final f in ThemeFamily.values)
+            _AppearanceOption(
+              key: ValueKey('theme-${f.name}'),
+              label: themeName(f),
+              note: _themeNotes[f]!,
+              selected: scheme.family == f,
+              preview: _ThemePreview(light: AppColors.of(f, isDark: dark)),
+              onTap: () => notifier.setFamilyOverride(childId!, f),
+            ),
+          const SizedBox(height: 16),
+        ],
+        _SheetHeading('Mode'),
         for (final m in const [
           AppThemeMode.system,
           AppThemeMode.light,
           AppThemeMode.dark,
         ])
-          Semantics(
-            inMutuallyExclusiveGroup: true,
-            checked: m == mode,
-            button: true,
+          _AppearanceOption(
+            key: ValueKey('mode-${m.name}'),
             label: ProfilePage._modeName(m),
-            excludeSemantics: true,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () =>
-                  ref.read(themeNotifierProvider.notifier).setThemeMode(m),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 52),
-                child: Row(
+            note: switch (m) {
+              AppThemeMode.system => 'Follows your phone',
+              AppThemeMode.light => null,
+              AppThemeMode.dark => null,
+            },
+            selected: state.themeMode == m,
+            preview: _ThemePreview(
+              light: AppColors.of(
+                scheme.family,
+                isDark: m == AppThemeMode.dark,
+              ),
+              dark: m == AppThemeMode.system
+                  ? AppColors.of(scheme.family, isDark: true)
+                  : null,
+            ),
+            onTap: () => notifier.setThemeMode(m),
+          ),
+      ],
+    );
+  }
+}
+
+class _SheetHeading extends ConsumerWidget {
+  final String text;
+
+  const _SheetHeading(this.text);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: AppTypography.typeCaption.copyWith(
+            fontWeight: FontWeight.w600,
+            color: scheme.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One choice: preview, label (and note), radio.
+class _AppearanceOption extends ConsumerWidget {
+  final String label;
+  final String? note;
+  final bool selected;
+  final Widget preview;
+  final VoidCallback onTap;
+
+  const _AppearanceOption({
+    super.key,
+    required this.label,
+    this.note,
+    required this.selected,
+    required this.preview,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      button: true,
+      label: note == null ? label : '$label, $note',
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              preview,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            ProfilePage._modeName(m),
-                            style: AppTypography.typeBody.copyWith(
-                              fontWeight: FontWeight.w500,
-                              color: scheme.textPrimary,
-                            ),
-                          ),
-                          if (m == AppThemeMode.system)
-                            Text(
-                              'Follows your phone',
-                              style: AppTypography.typeCaption.copyWith(
-                                color: scheme.textSecondary,
-                              ),
-                            ),
-                        ],
+                    Text(
+                      label,
+                      style: AppTypography.typeBody.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: scheme.textPrimary,
                       ),
                     ),
-                    Icon(
-                      m == mode
-                          ? Icons.radio_button_checked_rounded
-                          : Icons.radio_button_unchecked_rounded,
-                      color: m == mode ? scheme.primary : scheme.textSecondary,
-                    ),
+                    if (note != null)
+                      Text(
+                        note!,
+                        style: AppTypography.typeCaption.copyWith(
+                          color: scheme.textSecondary,
+                        ),
+                      ),
                   ],
                 ),
               ),
+              Icon(
+                selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                color: selected ? scheme.primary : scheme.textSecondary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A tiny screen in a theme's colours: soft top panel, a raised pill and
+/// a card. With [dark] it's split down the middle, light left, dark right
+/// (for System).
+class _ThemePreview extends StatelessWidget {
+  final AppColorScheme light;
+  final AppColorScheme? dark;
+
+  const _ThemePreview({required this.light, this.dark});
+
+  static const _w = 64.0;
+  static const _h = 48.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final border = light.isDark ? light.border : light.cardBorder;
+    return ExcludeSemantics(
+      child: Container(
+        width: _w,
+        height: _h,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: border),
+        ),
+        child: dark == null
+            ? _Mini(scheme: light)
+            : Stack(
+                children: [
+                  Positioned.fill(child: _Mini(scheme: light)),
+                  Positioned.fill(
+                    child: ClipRect(
+                      clipper: const _RightHalf(),
+                      child: _Mini(scheme: dark!),
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class _RightHalf extends CustomClipper<Rect> {
+  const _RightHalf();
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(size.width / 2, 0, size.width / 2, size.height);
+
+  @override
+  bool shouldReclip(_RightHalf oldClipper) => false;
+}
+
+class _Mini extends StatelessWidget {
+  final AppColorScheme scheme;
+
+  const _Mini({required this.scheme});
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: scheme.background,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            height: 20,
+            padding: const EdgeInsets.fromLTRB(7, 6, 7, 0),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: scheme.panelColors,
+              ),
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(8),
+              ),
+            ),
+            alignment: Alignment.topLeft,
+            child: Container(
+              width: 22,
+              height: 4,
+              decoration: BoxDecoration(
+                color: scheme.textPrimary,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
           ),
-      ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(7, 5, 7, 0),
+            child: Row(
+              children: [
+                Container(
+                  width: 20,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    gradient: AppShadows.raisedGradient(scheme),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Container(
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: scheme.surface,
+                      border: Border.all(color: scheme.cardBorder),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(7, 4, 7, 0),
+            child: Container(
+              width: 30,
+              height: 3,
+              decoration: BoxDecoration(
+                color: scheme.textSecondary,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

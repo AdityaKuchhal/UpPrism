@@ -161,9 +161,7 @@ class _Home extends ConsumerWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: scheme.isDark
-                    ? const [Color(0xFF162829), Color(0xFF1B3031)]
-                    : const [Color(0xFFE5F4F0), Color(0xFFD9EFE8)],
+                colors: scheme.panelColors,
               ),
               borderRadius: const BorderRadius.vertical(
                 bottom: Radius.circular(34),
@@ -638,7 +636,8 @@ class _StartPill extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final on = ref.watch(activeColorSchemeProvider).onPrimary;
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final on = scheme.onPrimary;
     return Semantics(
       button: true,
       label: label,
@@ -646,7 +645,7 @@ class _StartPill extends ConsumerWidget {
       child: Align(
         alignment: Alignment.centerLeft,
         child: RaisedSurface(
-          shadows: AppShadows.raisedMd,
+          shadows: AppShadows.raisedMd(scheme),
           child: Material(
             color: Colors.transparent,
             borderRadius: AppRadius.pillRadius,
@@ -689,7 +688,7 @@ BoxDecoration _whiteCard(AppColorScheme scheme) => BoxDecoration(
   color: scheme.surface,
   borderRadius: BorderRadius.circular(AppRadius.xl),
   border: Border.all(
-    color: scheme.isDark ? scheme.border : const Color(0xFFE1EEEA),
+    color: scheme.cardBorder,
   ),
   boxShadow: scheme.isDark ? null : AppShadows.elev1,
 );
@@ -834,7 +833,7 @@ class _ActivityCard extends ConsumerWidget {
     if (done) {
       return RaisedSurface(
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        shadows: AppShadows.raisedLg,
+        shadows: AppShadows.raisedLg(scheme),
         borderColor: Colors.white.withValues(alpha: 0.08),
         child: card,
       );

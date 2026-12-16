@@ -293,9 +293,7 @@ class _RunState extends ConsumerState<_Run> with WidgetsBindingObserver {
           isDark: scheme.isDark,
         ) ??
         scheme.primary;
-    final body = scheme.isDark
-        ? const Color(0xFFC9D6D4)
-        : const Color(0xFF3E5656);
+    final body = scheme.textBody;
     final step = splitStep(a.steps[_step]);
     final top = MediaQuery.paddingOf(context).top;
     final bottom = MediaQuery.paddingOf(context).bottom;
@@ -312,7 +310,7 @@ class _RunState extends ConsumerState<_Run> with WidgetsBindingObserver {
             end: Alignment.bottomCenter,
             stops: const [0, 0.55],
             colors: [
-              scheme.isDark ? const Color(0xFF162829) : const Color(0xFFE5F4F0),
+              scheme.surfaceSoft,
               scheme.background,
             ],
           ),
@@ -386,10 +384,10 @@ class _RunState extends ConsumerState<_Run> with WidgetsBindingObserver {
                             gradient: RadialGradient(
                               stops: const [0.45, 0.68],
                               colors: [
-                                const Color(0xFF99CABC).withValues(
+                                scheme.glow.withValues(
                                   alpha: scheme.isDark ? 0.18 : 0.45,
                                 ),
-                                const Color(0xFF99CABC).withValues(alpha: 0),
+                                scheme.glow.withValues(alpha: 0),
                               ],
                             ),
                           ),
@@ -493,7 +491,7 @@ class _CircleButton extends ConsumerWidget {
         color: scheme.surface.withValues(alpha: scheme.isDark ? 1 : 0.85),
         shape: CircleBorder(
           side: BorderSide(
-            color: scheme.isDark ? scheme.border : const Color(0xFFD1E4DE),
+            color: scheme.fieldBorder,
           ),
         ),
         child: InkWell(
@@ -533,7 +531,7 @@ class _TimerChip extends ConsumerWidget {
           color: scheme.surface.withValues(alpha: scheme.isDark ? 1 : 0.85),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: scheme.isDark ? scheme.border : const Color(0xFFD6E5E2),
+            color: scheme.border,
           ),
         ),
         child: Row(
@@ -546,9 +544,7 @@ class _TimerChip extends ConsumerWidget {
               style: AppTypography.typeCaptionStrong
                   .merge(AppTypography.tabular)
                   .copyWith(
-                    color: scheme.isDark
-                        ? const Color(0xFFC9D6D4)
-                        : const Color(0xFF3E5656),
+                    color: scheme.textBody,
                   ),
             ),
           ],

@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:upprism/core/router/app_routes.dart';
+import 'package:upprism/core/theme/app_colors.dart';
 import 'package:upprism/core/theme/theme_provider.dart';
 import 'package:upprism/features/auth/data/auth_gateway.dart';
 import 'package:upprism/features/auth/domain/auth_failure.dart';
@@ -136,7 +137,7 @@ void main() {
     expect(find.text('Your account'), findsOneWidget);
     expect(find.text('priya@example.com'), findsOneWidget);
     expect(find.text('Appearance'), findsOneWidget);
-    expect(find.text('System'), findsOneWidget);
+    expect(find.text('Original · System'), findsOneWidget);
     expect(find.text('Questionnaire history'), findsOneWidget);
     expect(find.text('0'), findsOneWidget);
   });
@@ -148,6 +149,26 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Dark'));
     await tester.pumpAndSettle();
     expect(container.read(themeNotifierProvider).themeMode, AppThemeMode.dark);
+  });
+
+  testWidgets('choosing Ocean themes this child and the row shows it', (
+    tester,
+  ) async {
+    final container = await pump(tester);
+    await tester.tap(find.text('Appearance'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('theme-sprout')), findsOneWidget);
+    expect(find.byKey(const ValueKey('mode-system')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('theme-ocean')));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(themeNotifierProvider).familyOverrides['child-1'],
+      ThemeFamily.ocean,
+    );
+    expect(container.read(activeColorSchemeProvider).family, ThemeFamily.ocean);
+    Navigator.of(tester.element(find.text('Theme'))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Ocean · System'), findsOneWidget);
   });
 
   testWidgets('Password emails a link to the signed-in address', (

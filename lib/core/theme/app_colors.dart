@@ -106,6 +106,86 @@ class AppColorScheme {
   /// Text/icon color on a [secondary]-colored surface. Same rule as
   /// [onPrimary].
   Color get onSecondary => onPrimary;
+
+  // ─── Extended tokens (spec 4.4, 4.12, 4.13) ──────────────────────────
+  // Sprout returns the drawn values exactly. Ocean and Blossom have no
+  // drawn screens (N-07), so theirs are derived from their own core
+  // tokens the same way, keeping each theme's hue.
+
+  bool get _sprout => family == ThemeFamily.sprout;
+
+  Color _mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
+
+  /// Raised finish, top and bottom stops. Light: primary to
+  /// primary-strong, darkened where white labels need it (Sprout #298375
+  /// 4.57:1, Blossom #A05A7F 4.93:1). Dark: primary-strong to primary.
+  Color get raisedTop {
+    if (isDark) return primaryStrong;
+    return switch (family) {
+      ThemeFamily.sprout => const Color(0xFF298375),
+      ThemeFamily.ocean => primary,
+      ThemeFamily.blossom => const Color(0xFFA05A7F),
+    };
+  }
+
+  Color get raisedBottom {
+    if (isDark) return primary;
+    return switch (family) {
+      ThemeFamily.sprout => const Color(0xFF1F6C61),
+      ThemeFamily.ocean => const Color(0xFF2B6194),
+      ThemeFamily.blossom => const Color(0xFF8E4D70),
+    };
+  }
+
+  /// The soft top panel's two stops (surface-soft to a slightly deeper
+  /// tone).
+  List<Color> get panelColors => _sprout
+      ? (isDark
+            ? const [Color(0xFF162829), Color(0xFF1B3031)]
+            : const [Color(0xFFE5F4F0), Color(0xFFD9EFE8)])
+      : [
+          surfaceSoft,
+          isDark
+              ? _mix(surfaceSoft, surfaceRaised, 0.6)
+              : _mix(surfaceSoft, accent, 0.12),
+        ];
+
+  /// Card outlines. Light: #E1EEEA in Sprout.
+  Color get cardBorder => isDark
+      ? border
+      : _sprout
+      ? const Color(0xFFE1EEEA)
+      : _mix(border, surface, 0.4);
+
+  /// Row hairlines inside cards. Light: #E8F0EE in Sprout.
+  Color get divider => isDark
+      ? border
+      : _sprout
+      ? const Color(0xFFE8F0EE)
+      : _mix(border, surface, 0.55);
+
+  /// Outlined buttons and segmented tracks. Light: #D1E4DE in Sprout.
+  Color get fieldBorder => isDark
+      ? border
+      : _sprout
+      ? const Color(0xFFD1E4DE)
+      : _mix(border, primary, 0.04);
+
+  /// Running text, between text-primary and text-secondary.
+  Color get textBody => _sprout
+      ? (isDark ? const Color(0xFFC9D6D4) : const Color(0xFF3E5656))
+      : _mix(textPrimary, textSecondary, isDark ? 0.45 : 0.6);
+
+  /// Soft glow behind illustrations. Sprout's light accent in both modes,
+  /// as drawn.
+  Color get glow => _sprout ? const Color(0xFF99CABC) : accent;
+
+  /// Monogram circle on an unselected tab. Light: #D3ECE4 in Sprout.
+  Color get monogramFill => isDark
+      ? primaryTint
+      : _sprout
+      ? const Color(0xFFD3ECE4)
+      : _mix(primaryTint, accent, 0.3);
 }
 
 /// Static color tokens: the six theme token sets, semantic colors,
