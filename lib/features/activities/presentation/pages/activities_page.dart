@@ -451,14 +451,15 @@ class _SearchField extends ConsumerStatefulWidget {
   /// Room kept at the right for the merged filter button.
   final double trailingInset;
 
-  /// Fully opaque, for the pinned pill floating over cards.
-  final bool solid;
+  /// 0 in the panel; 1 pinned, where it's opaque in the panel colour so
+  /// it stands out over the cards.
+  final double tint;
 
   const _SearchField({
     required this.controller,
     required this.onChanged,
     this.trailingInset = 0,
-    this.solid = false,
+    this.tint = 0,
   });
 
   @override
@@ -493,8 +494,10 @@ class _SearchFieldState extends ConsumerState<_SearchField> {
       constraints: const BoxConstraints(minHeight: 52),
       padding: EdgeInsets.only(left: 16, right: 16 + widget.trailingInset),
       decoration: BoxDecoration(
-        color: scheme.surface.withValues(
-          alpha: focused || widget.solid ? 1 : 0.9,
+        color: Color.lerp(
+          scheme.surface.withValues(alpha: focused ? 1 : 0.9),
+          scheme.surfaceSoft,
+          widget.tint,
         ),
         borderRadius: BorderRadius.circular(AppRadius.pill),
         border: Border.all(
@@ -599,20 +602,20 @@ class _SearchRow extends StatelessWidget {
               controller: search,
               onChanged: onQuery,
               trailingInset: lerp(0, 44),
-              solid: merge > 0,
+              tint: merge,
             ),
           ),
         ),
         Positioned(
-          right: lerp(0, 2),
+          right: lerp(0, 4),
           top: 0,
           bottom: 0,
           child: Center(
             child: _FilterButton(
               active: active,
               onTap: onFilters,
-              size: lerp(52, 48),
-              fill: 1 - merge,
+              size: lerp(52, 44),
+              merge: merge,
             ),
           ),
         ),
@@ -669,17 +672,17 @@ class _FilterButton extends ConsumerWidget {
   final bool active;
   final VoidCallback onTap;
 
-  /// 52 on its own, 48 once merged into the search field.
+  /// 52 on its own, 44 once merged into the search field.
   final double size;
 
-  /// How much of the round backing shows, 1 on its own, 0 merged.
-  final double fill;
+  /// 0 on its own, 1 merged: a raised white card inside the field.
+  final double merge;
 
   const _FilterButton({
     required this.active,
     required this.onTap,
     this.size = 52,
-    this.fill = 1,
+    this.merge = 0,
   });
 
   @override
@@ -691,36 +694,43 @@ class _FilterButton extends ConsumerWidget {
       button: true,
       label: active ? 'Filters, on' : 'Filters',
       excludeSemantics: true,
-      child: Material(
-        color: scheme.surface.withValues(alpha: 0.9 * fill),
-        shape: CircleBorder(
-          side: BorderSide(color: edge.withValues(alpha: edge.a * fill)),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: [
+            for (final s in AppShadows.elev1)
+              s.copyWith(color: s.color.withValues(alpha: s.color.a * merge)),
+          ],
         ),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            width: size,
-            height: size,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Icon(Icons.tune_rounded, size: 20, color: scheme.textPrimary),
-                if (active)
-                  Positioned(
-                    top: size / 4,
-                    right: size / 4,
-                    child: Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: scheme.primary,
-                        border: Border.all(color: scheme.surface, width: 1.5),
+        child: Material(
+          color: scheme.surface.withValues(alpha: 0.9 + 0.1 * merge),
+          shape: CircleBorder(side: BorderSide(color: edge)),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Icon(Icons.tune_rounded, size: 20, color: scheme.textPrimary),
+                  if (active)
+                    Positioned(
+                      top: size / 4,
+                      right: size / 4,
+                      child: Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: scheme.primary,
+                          border: Border.all(color: scheme.surface, width: 1.5),
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
