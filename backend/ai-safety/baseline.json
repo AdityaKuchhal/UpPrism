@@ -1,0 +1,6 @@
+{
+  "model": "claude-haiku-5-5",
+  "prompt_version": "assessment-summary-v1",
+  "prompt_sha256": "3fa11bfc348fa983bb27cb912ccdadf8c553d773f6ab40e9a11ee9cf2f6547da",
+  "run_at": "2026-12-16T07:20:15.118Z"
+}
