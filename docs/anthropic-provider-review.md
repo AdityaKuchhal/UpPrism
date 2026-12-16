@@ -83,6 +83,6 @@ Suggested wording for the AI section:
 > days. In rare cases, if its automated safety systems flag a request, Anthropic
 > may keep it for up to 2 years to review it.
 
-The wording reflects the accepted 30-day retention. If we ever turn on ZDR, change
-the last sentence to "Anthropic does not keep this data or use it to train its
-models."
+The wording reflects the accepted 30-day retention. If we ever turn on ZDR, replace
+the last two sentences with "Anthropic does not keep this data or use it to train
+its models."
