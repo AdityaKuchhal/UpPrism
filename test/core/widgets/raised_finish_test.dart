@@ -115,4 +115,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getRect(find.byKey(AppBottomNav.pillKey)).center.dx, closeTo(progress, 1));
   });
+
+  testWidgets('the monogram is white on the selected tab, mint otherwise', (
+    tester,
+  ) async {
+    Color fill(int i) {
+      final box = tester
+          .widgetList<Container>(find.ancestor(
+            of: find.text('T'),
+            matching: find.byType(Container),
+          ))
+          .firstWhere((c) => c.decoration is BoxDecoration);
+      return (box.decoration as BoxDecoration).color!;
+    }
+
+    Widget bar(int i) => ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              bottomNavigationBar: AppBottomNav(
+                currentIndex: i,
+                onTap: (_) {},
+                items: const [
+                  AppBottomNavItem(icon: Icons.home_outlined, activeIcon: Icons.home, label: 'Home'),
+                  AppBottomNavItem(icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profile', badge: 'T'),
+                ],
+              ),
+            ),
+          ),
+        );
+    await tester.pumpWidget(bar(1));
+    await tester.pumpAndSettle();
+    expect(fill(1), Colors.white);
+    await tester.pumpWidget(bar(0));
+    await tester.pumpAndSettle();
+    expect(fill(0), isNot(Colors.white));
+  });
 }
