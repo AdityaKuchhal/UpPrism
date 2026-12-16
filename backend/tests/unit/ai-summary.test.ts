@@ -414,3 +414,39 @@ describe('getSummary', () => {
     expect(runs).toHaveLength(0);
   });
 });
+
+describe('token usage', () => {
+  const usage = { input_tokens: 1500, output_tokens: 620 };
+  const counts = { inputTokens: 1500, outputTokens: 620 };
+
+  it('the client returns the token counts from the response', async () => {
+    const client = fakeClient({ stop_reason: 'end_turn', parsed_output: good, usage });
+    const res = await generateStructured(req, { client, model: 'm-1' });
+    expect(res.usage).toEqual(counts);
+  });
+
+  it('a billed but unusable answer still carries its token counts', async () => {
+    const client = fakeClient({ stop_reason: 'refusal', parsed_output: null, usage });
+    await expect(generateStructured(req, { client, model: 'm-1' })).rejects.toMatchObject({
+      kind: 'refused',
+      usage: counts,
+    });
+  });
+
+  it('saves the counts on completed, blocked and failed runs', async () => {
+    const done = fakeStore();
+    const ok = { output: good, provider: 'anthropic', model: 'm-1', usage: counts };
+    await getSummary('u', 'c', done.store, vi.fn().mockResolvedValue(ok), config);
+    expect(done.runs[0]).toMatchObject({ status: 'completed', usage: counts });
+
+    const blocked = fakeStore();
+    const bad = { ...ok, output: { ...good, summary: 'Possible developmental delay.' } };
+    await getSummary('u', 'c', blocked.store, vi.fn().mockResolvedValue(bad), config);
+    expect(blocked.runs[0]).toMatchObject({ status: 'blocked', usage: counts });
+
+    const failed = fakeStore();
+    const err = new AiFailure('invalid_output', 'x', counts);
+    await getSummary('u', 'c', failed.store, vi.fn().mockRejectedValue(err), config);
+    expect(failed.runs[0]).toMatchObject({ status: 'failed', usage: counts });
+  });
+});

@@ -28,10 +28,14 @@ export type AiFailureKind =
 export class AiFailure extends Error {
   readonly kind: AiFailureKind;
 
-  constructor(kind: AiFailureKind, message: string) {
+  /** Set when the provider answered (and billed) but the answer was unusable. */
+  readonly usage?: TokenUsage;
+
+  constructor(kind: AiFailureKind, message: string, usage?: TokenUsage) {
     super(message);
     this.name = 'AiFailure';
     this.kind = kind;
+    this.usage = usage;
   }
 }
 
@@ -43,10 +47,16 @@ export interface StructuredRequest<S extends z.ZodType> {
   maxTokens?: number;
 }
 
+export interface TokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
 export interface StructuredResult<T> {
   output: T;
   provider: string;
   model: string;
+  usage?: TokenUsage;
 }
 
 /** The minimal slice of the SDK this module uses, so tests can stand in. */
@@ -83,18 +93,22 @@ export async function generateStructured<S extends z.ZodType>(
     throw toFailure(err);
   }
 
+  const usage: TokenUsage | undefined = response.usage
+    ? { inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens }
+    : undefined;
+
   if (response.stop_reason === 'refusal') {
-    throw new AiFailure('refused', 'provider declined the request');
+    throw new AiFailure('refused', 'provider declined the request', usage);
   }
   if (response.stop_reason === 'max_tokens' || response.parsed_output == null) {
-    throw new AiFailure('invalid_output', 'output did not match the schema');
+    throw new AiFailure('invalid_output', 'output did not match the schema', usage);
   }
   // The SDK checks the schema; check again so nothing unvalidated leaves here.
   const checked = req.schema.safeParse(response.parsed_output);
   if (!checked.success) {
-    throw new AiFailure('invalid_output', 'output did not match the schema');
+    throw new AiFailure('invalid_output', 'output did not match the schema', usage);
   }
-  return { output: checked.data, provider: AI_PROVIDER, model };
+  return { output: checked.data, provider: AI_PROVIDER, model, usage };
 }
 
 function toFailure(err: unknown): AiFailure {

@@ -1,6 +1,6 @@
 import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
-import { AiFailure, generateStructured } from '../../lib/ai-client.js';
+import { AiFailure, generateStructured, type TokenUsage } from '../../lib/ai-client.js';
 import { ApiError } from '../../lib/api-error.js';
 import { buildSummaryInput, type SummaryFacts } from './summary.input.js';
 import { SUMMARY_SYSTEM_PROMPT } from './summary.prompt.js';
@@ -42,6 +42,7 @@ export interface SummaryStore {
       status: 'completed' | 'blocked' | 'failed';
       output?: SummaryOutput;
       errorCode?: string;
+      usage?: TokenUsage;
     },
   ): Promise<void>;
 }
@@ -145,17 +146,23 @@ export async function getSummary(
   });
 
   let output: SummaryOutput;
+  let usage: TokenUsage | undefined;
   try {
     const result = await generate(
       { schema: summaryOutputSchema, system: SUMMARY_SYSTEM_PROMPT, input },
       { model: config.model },
     );
     output = result.output;
+    usage = result.usage;
   } catch (err) {
     const kind = err instanceof AiFailure ? err.kind : 'provider_error';
     // Kind and run only: no prompt, output, provider message or child details.
     logger.warn({ runId, kind }, 'ai summary failed');
-    await store.finishRun(runId, { status: 'failed', errorCode: kind });
+    await store.finishRun(runId, {
+      status: 'failed',
+      errorCode: kind,
+      usage: err instanceof AiFailure ? err.usage : undefined,
+    });
     // The parent still gets the pre-written wording for the activities they
     // already have; the app shows it with a calm "try again" option.
     const canRetry = TRANSIENT.has(kind) && failedToday + 1 < MAX_FAILED_TRIES_PER_DAY;
@@ -168,11 +175,12 @@ export async function getSummary(
     await store.finishRun(runId, {
       status: 'blocked',
       errorCode: verdict.reason,
+      usage,
     });
     return fallback(input, false);
   }
 
-  await store.finishRun(runId, { status: 'completed', output });
+  await store.finishRun(runId, { status: 'completed', output, usage });
   return { ...output, ...aiMeta(runId) };
 }
 
