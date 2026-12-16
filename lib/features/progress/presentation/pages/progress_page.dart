@@ -9,6 +9,7 @@ import '../../../../core/safety/guidance.dart';
 import '../../../../core/services/navigation_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
+import '../../../../core/theme/app_motion.dart';
 import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -300,30 +301,23 @@ const _engagementLabels = {
   'high': 'Loved it',
 };
 
-/// "Just right · Loved it", or null when neither question was answered.
-String? _feedbackLine(HistoryEntry e) {
-  final parts = [
-    if (_difficultyLabels[e.difficulty] case final d?) d,
-    if (_engagementLabels[e.engagement] case final g?) g,
-  ];
-  return parts.isEmpty ? null : parts.join(' · ');
-}
-
 String _minutes(Duration d) {
   final m = (d.inSeconds / 60).round();
   return '${m < 1 ? 1 : m} min';
 }
 
 /// Today, Yesterday, "Wednesday, 10 December", or with the year when it
-/// isn't this year.
-String _day(DateTime t, DateTime now) {
+/// isn't this year. [short] gives "Wed 10 Dec" for one-line rows.
+String _day(DateTime t, DateTime now, {bool short = false}) {
   final d = DateUtils.dateOnly(t.toLocal());
   final today = DateUtils.dateOnly(now);
   final days = today.difference(d).inDays;
   if (days == 0) return 'Today';
   if (days == 1) return 'Yesterday';
-  if (d.year != today.year) return DateFormat('d MMMM y').format(d);
-  return DateFormat('EEEE, d MMMM').format(d);
+  if (d.year != today.year) {
+    return DateFormat(short ? 'd MMM y' : 'd MMMM y').format(d);
+  }
+  return DateFormat(short ? 'EEE d MMM' : 'EEEE, d MMMM').format(d);
 }
 
 Color _domainColor(BuildContext context, AppColorScheme scheme, String code) =>
@@ -429,6 +423,10 @@ class _Segmented extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
+    // The pill slides between the two; instant with Reduce Motion.
+    final slide = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 280);
     Widget segment(String label, bool value) {
       final selected = practice == value;
       return Expanded(
@@ -438,29 +436,21 @@ class _Segmented extends ConsumerWidget {
           child: GestureDetector(
             onTap: () => onChanged(value),
             behavior: HitTestBehavior.opaque,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
+            child: Container(
               constraints: const BoxConstraints(minHeight: 48),
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-              decoration: BoxDecoration(
-                color: selected
-                    ? (scheme.isDark ? scheme.surface : Colors.white)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                boxShadow: selected && !scheme.isDark ? AppShadows.elev2 : null,
-              ),
               // One line: a long label shrinks rather than breaking.
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
+                child: AnimatedDefaultTextStyle(
+                  duration: slide,
+                  curve: AppMotion.standardCurve,
                   style: AppTypography.typeBodyStrong.copyWith(
                     fontSize: 15,
                     color: selected ? scheme.textPrimary : scheme.textSecondary,
                   ),
+                  child: Text(label, maxLines: 1, textAlign: TextAlign.center),
                 ),
               ),
             ),
@@ -475,8 +465,36 @@ class _Segmented extends ConsumerWidget {
         color: scheme.primary.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
-      child: Row(
-        children: [segment('Practice', true), segment('Development', false)],
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedAlign(
+              key: const ValueKey('progress-segment-pill'),
+              alignment: practice
+                  ? Alignment.centerLeft
+                  : Alignment.centerRight,
+              duration: slide,
+              curve: AppMotion.standardCurve,
+              child: FractionallySizedBox(
+                widthFactor: 0.5,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scheme.isDark ? scheme.surface : Colors.white,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    boxShadow: scheme.isDark ? null : AppShadows.elev2,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              segment('Practice', true),
+              segment('Development', false),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -552,15 +570,12 @@ class _HistoryRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
     final color = _domainColor(context, scheme, entry.domainCode);
-    final feedback = _feedbackLine(entry);
     final area = ResultsSections.nameOf(entry.domainCode);
-    final day = _day(entry.completedAt, now);
+    final day = _day(entry.completedAt, now, short: true);
     final mins = _minutes(entry.duration);
     return Semantics(
       button: true,
-      label:
-          '${entry.title}, $area, $day, $mins'
-          '${feedback == null ? '' : ', $feedback'}',
+      label: '${entry.title}, $area, ${_day(entry.completedAt, now)}, $mins',
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
@@ -590,21 +605,15 @@ class _HistoryRow extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
+                    // One line: the answers are in the row's details.
                     Text(
                       '$area · $day',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.typeCaption.copyWith(
                         color: scheme.textSecondary,
                       ),
                     ),
-                    if (feedback != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        feedback,
-                        style: AppTypography.typeCaption.copyWith(
-                          color: scheme.textMuted,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
