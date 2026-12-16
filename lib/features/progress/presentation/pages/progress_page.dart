@@ -9,6 +9,7 @@ import '../../../../core/safety/guidance.dart';
 import '../../../../core/services/navigation_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
+import '../../../../core/theme/app_motion.dart';
 import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -422,6 +423,10 @@ class _Segmented extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
+    // The pill slides between the two; instant with Reduce Motion.
+    final slide = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 280);
     Widget segment(String label, bool value) {
       final selected = practice == value;
       return Expanded(
@@ -431,29 +436,21 @@ class _Segmented extends ConsumerWidget {
           child: GestureDetector(
             onTap: () => onChanged(value),
             behavior: HitTestBehavior.opaque,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
+            child: Container(
               constraints: const BoxConstraints(minHeight: 48),
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-              decoration: BoxDecoration(
-                color: selected
-                    ? (scheme.isDark ? scheme.surface : Colors.white)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                boxShadow: selected && !scheme.isDark ? AppShadows.elev2 : null,
-              ),
               // One line: a long label shrinks rather than breaking.
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
+                child: AnimatedDefaultTextStyle(
+                  duration: slide,
+                  curve: AppMotion.standardCurve,
                   style: AppTypography.typeBodyStrong.copyWith(
                     fontSize: 15,
                     color: selected ? scheme.textPrimary : scheme.textSecondary,
                   ),
+                  child: Text(label, maxLines: 1, textAlign: TextAlign.center),
                 ),
               ),
             ),
@@ -468,8 +465,36 @@ class _Segmented extends ConsumerWidget {
         color: scheme.primary.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
-      child: Row(
-        children: [segment('Practice', true), segment('Development', false)],
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedAlign(
+              key: const ValueKey('progress-segment-pill'),
+              alignment: practice
+                  ? Alignment.centerLeft
+                  : Alignment.centerRight,
+              duration: slide,
+              curve: AppMotion.standardCurve,
+              child: FractionallySizedBox(
+                widthFactor: 0.5,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scheme.isDark ? scheme.surface : Colors.white,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    boxShadow: scheme.isDark ? null : AppShadows.elev2,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              segment('Practice', true),
+              segment('Development', false),
+            ],
+          ),
+        ],
       ),
     );
   }

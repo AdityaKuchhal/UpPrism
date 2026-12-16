@@ -272,6 +272,25 @@ void main() {
     );
   });
 
+  testWidgets('the Practice / Development pill slides across', (tester) async {
+    repo.all = [_entry(1)];
+    await open(tester);
+    final pill = find.byKey(const ValueKey('progress-segment-pill'));
+    double x() => tester
+        .getRect(find.descendant(of: pill, matching: find.byType(DecoratedBox)))
+        .center
+        .dx;
+    final start = x();
+    final dev = tester.getCenter(find.text('Development')).dx;
+    await tester.tap(find.text('Development'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(x(), greaterThan(start));
+    expect(x(), lessThan(dev));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(x(), closeTo(dev, 2));
+  });
+
   testWidgets('scrolling down loads the next page once', (tester) async {
     repo.all = [for (var i = 0; i < 25; i++) _entry(i)];
     await open(tester);
