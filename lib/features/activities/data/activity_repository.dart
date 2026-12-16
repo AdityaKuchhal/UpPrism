@@ -25,6 +25,11 @@ class Activity {
   final String benefits;
   final String? safetyNotes;
 
+  /// A plain explanation for the parent under each step (SCRUM-125): how
+  /// to do it and why. Same length as [steps] when there are tips; a null
+  /// entry is a step without one. Empty when the activity has none.
+  final List<String?> stepTips;
+
   const Activity({
     required this.id,
     required this.key,
@@ -40,14 +45,18 @@ class Activity {
     required this.steps,
     required this.benefits,
     this.safetyNotes,
+    this.stepTips = const [],
   });
+
+  /// The tip for step [i], if it has one.
+  String? tipFor(int i) => i < stepTips.length ? stepTips[i] : null;
 
   bool fitsAge(int months) => months >= ageMinMonths && months <= ageMaxMonths;
 
   static const columns =
       'id, activity_key, version, title, domain_code, target_skill, '
       'age_min_months, age_max_months, difficulty, duration_minutes, '
-      'materials, steps, benefits, safety_notes';
+      'materials, steps, benefits, safety_notes, step_tips';
 
   factory Activity.fromRow(Map<String, dynamic> row) {
     final steps = _texts(row['steps']);
@@ -68,7 +77,18 @@ class Activity {
       steps: steps,
       benefits: row['benefits'] as String,
       safetyNotes: notes == null || notes.isEmpty ? null : notes,
+      stepTips: _tips(row['step_tips'], steps.length),
     );
+  }
+
+  /// Tips only count when there's one slot per step; anything else is
+  /// ignored rather than shown against the wrong step.
+  static List<String?> _tips(Object? value, int steps) {
+    if (value is! List || value.length != steps) return const [];
+    return List.unmodifiable([
+      for (final v in value)
+        v is String && v.trim().isNotEmpty ? v.trim() : null,
+    ]);
   }
 
   static List<String> _texts(Object? value) {

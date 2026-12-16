@@ -8,6 +8,7 @@ Map<String, dynamic> _row({
   Object? materials = const ['Blocks', 'A bowl'],
   Object? steps = const ['First.', 'Second.', 'Third.'],
   String? safety,
+  Object? tips,
 }) => {
   'id': 'a-1',
   'activity_key': 'colour_sort',
@@ -23,6 +24,7 @@ Map<String, dynamic> _row({
   'steps': steps,
   'benefits': 'Noticing what is the same.',
   'safety_notes': safety,
+  'step_tips': tips,
 };
 
 class _FakeActivities implements ActivityRepository {
@@ -41,8 +43,7 @@ class _FakeActivities implements ActivityRepository {
   Future<ActivityCompletion> completeSession(
     String sessionId, {
     int? activeSeconds,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   Future<ActivitySession> startSession(
@@ -89,6 +90,26 @@ void main() {
       'Stay close.',
     );
   });
+
+  test('step tips line up with the steps; blanks are steps without one', () {
+    final a = Activity.fromRow(
+      _row(tips: const ['Go slowly.', ' ', 'Praise it.']),
+    );
+    expect(a.tipFor(0), 'Go slowly.');
+    expect(a.tipFor(1), isNull);
+    expect(a.tipFor(2), 'Praise it.');
+  });
+
+  test(
+    'missing or mismatched tips are ignored, never shown on the wrong step',
+    () {
+      expect(Activity.fromRow(_row()).stepTips, isEmpty);
+      expect(
+        Activity.fromRow(_row(tips: const ['Only one.'])).tipFor(0),
+        isNull,
+      );
+    },
+  );
 
   test('malformed content is refused, not shown half-right', () {
     expect(
