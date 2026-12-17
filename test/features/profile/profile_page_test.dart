@@ -137,7 +137,7 @@ void main() {
     expect(find.text('Your account'), findsOneWidget);
     expect(find.text('priya@example.com'), findsOneWidget);
     expect(find.text('Appearance'), findsOneWidget);
-    expect(find.text('Original · System'), findsOneWidget);
+    expect(find.text('Original, System'), findsOneWidget);
     expect(find.text('Questionnaire history'), findsOneWidget);
     expect(find.text('0'), findsOneWidget);
   });
@@ -168,7 +168,7 @@ void main() {
     expect(container.read(activeColorSchemeProvider).family, ThemeFamily.ocean);
     Navigator.of(tester.element(find.text('Theme'))).pop();
     await tester.pumpAndSettle();
-    expect(find.text('Ocean · System'), findsOneWidget);
+    expect(find.text('Ocean, System'), findsOneWidget);
   });
 
   testWidgets('Password emails a link to the signed-in address', (

@@ -259,7 +259,7 @@ class _Card extends ConsumerWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: scheme.cardBorder),
+        border: Border.all(color: scheme.hairline),
         boxShadow: scheme.isDark ? null : AppShadows.elev1,
       ),
       child: Material(
@@ -398,7 +398,7 @@ class _RecordRow extends ConsumerWidget {
             ),
           ),
           Text(
-            '$status · version ${record.documentVersion}',
+            '$status, version ${record.documentVersion}',
             style: AppTypography.typeCaption.copyWith(
               color: scheme.textSecondary,
             ),

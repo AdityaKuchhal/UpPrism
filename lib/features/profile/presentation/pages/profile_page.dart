@@ -117,7 +117,7 @@ class ProfilePage extends ConsumerWidget {
                         icon: AppIcons.sun,
                         title: 'Appearance',
                         value:
-                            '${themeName(scheme.family)} · '
+                            '${themeName(scheme.family)}, '
                             '${_modeName(theme.themeMode)}',
                         onTap: () => _showAppearance(context, child?.id),
                       ),
@@ -170,10 +170,9 @@ class ProfilePage extends ConsumerWidget {
                     label: 'Hold to delete account',
                     semanticLabel: 'Delete account',
                     color: _deleteColor(scheme),
-                    background: scheme.isDark
-                        ? scheme.surface
-                        : Colors.white.withValues(alpha: 0.9),
-                    border: _deleteColor(scheme).withValues(alpha: 0.35),
+                    background: _deleteColor(scheme)
+                        .withValues(alpha: scheme.isDark ? 0.14 : 0.08),
+                    border: Colors.transparent,
                     onConfirmed: () => _deleteAccount(context, ref, child),
                   ),
                 ],
@@ -230,7 +229,7 @@ class ProfilePage extends ConsumerWidget {
           for (final f in focus)
             _SheetLine(
               '${f.rank}. ${ResultsSections.nameOf(f.domainCode)}'
-              '${f.displayLevel == null ? '' : ' · ${f.displayLevel}'}',
+              '${f.displayLevel == null ? '' : ', ${f.displayLevel}'}',
             ),
           const SizedBox(height: 8),
           const _SheetNote(
@@ -377,7 +376,7 @@ class _Group extends ConsumerWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: scheme.cardBorder),
+        border: Border.all(color: scheme.hairline),
         boxShadow: scheme.isDark ? null : AppShadows.elev1,
       ),
       child: Material(
@@ -493,7 +492,7 @@ class _Row extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
-            Icon(icon, size: 22, color: scheme.primary),
+            Icon(icon, size: 22, color: scheme.textSecondary),
             const SizedBox(width: 14),
             if (stacked && valueText != null)
               Expanded(
@@ -539,10 +538,8 @@ class _SignOut extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
     return Material(
-      color: scheme.isDark
-          ? scheme.surface
-          : Colors.white.withValues(alpha: 0.9),
-      shape: StadiumBorder(side: BorderSide(color: scheme.fieldBorder)),
+      color: scheme.textPrimary.withValues(alpha: scheme.isDark ? 0.08 : 0.05),
+      shape: const StadiumBorder(),
       child: InkWell(
         key: const ValueKey('sign-out'),
         customBorder: const StadiumBorder(),
@@ -816,7 +813,7 @@ class _ThemePreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final border = light.isDark ? light.border : light.cardBorder;
+    final border = light.hairline;
     return ExcludeSemantics(
       child: Container(
         width: _w,
