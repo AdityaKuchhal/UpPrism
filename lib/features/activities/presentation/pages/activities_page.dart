@@ -21,6 +21,7 @@ import '../../../dashboard/presentation/pages/dashboard_page.dart'
     show domainIcon;
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../data/activity_repository.dart';
+import '../../../../core/theme/app_icons.dart';
 
 /// What the library is narrowed to. Defaults: every area, any length, the
 /// child's age.
@@ -508,7 +509,7 @@ class _SearchFieldState extends ConsumerState<_SearchField> {
       ),
       child: Row(
         children: [
-          Icon(Icons.search_rounded, size: 20, color: scheme.textSecondary),
+          Icon(AppIcons.magnifyingGlass, size: 20, color: scheme.textSecondary),
           const SizedBox(width: 10),
           Expanded(
             child: TextField(
@@ -548,7 +549,7 @@ class _SearchFieldState extends ConsumerState<_SearchField> {
                       color: scheme.border,
                     ),
                     child: Icon(
-                      Icons.close_rounded,
+                      AppIcons.x,
                       size: 14,
                       color: scheme.textPrimary,
                     ),
@@ -722,7 +723,11 @@ class _FilterButton extends ConsumerWidget {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                Icon(Icons.tune_rounded, size: 20, color: scheme.textPrimary),
+                Icon(
+                  AppIcons.slidersHorizontal,
+                  size: 20,
+                  color: scheme.textPrimary,
+                ),
                 if (active)
                   Positioned(
                     top: size / 4,
@@ -992,7 +997,7 @@ class _LibraryCard extends ConsumerWidget {
                           ],
                         ),
                         child: Icon(
-                          Icons.check_rounded,
+                          AppIcons.check,
                           size: 12,
                           color: scheme.isDark
                               ? scheme.background
@@ -1012,7 +1017,7 @@ class _LibraryCard extends ConsumerWidget {
                   Row(
                     children: [
                       Icon(
-                        Icons.schedule_rounded,
+                        AppIcons.clock,
                         size: 15,
                         color: scheme.textSecondary,
                       ),
@@ -1055,9 +1060,7 @@ class _LibraryCard extends ConsumerWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: radius,
-        border: Border.all(
-          color: scheme.cardBorder,
-        ),
+        border: Border.all(color: scheme.cardBorder),
         boxShadow: scheme.isDark ? null : AppShadows.elev1,
       ),
       child: card,
@@ -1088,14 +1091,13 @@ class _NoResults extends ConsumerWidget {
                 gradient: RadialGradient(
                   stops: const [0, 0.68],
                   colors: [
-                    scheme.glow
-                        .withValues(alpha: scheme.isDark ? 0.18 : 0.4),
+                    scheme.glow.withValues(alpha: scheme.isDark ? 0.18 : 0.4),
                     scheme.glow.withValues(alpha: 0),
                   ],
                 ),
               ),
               child: Icon(
-                Icons.cloud_outlined,
+                AppIcons.cloud,
                 size: 84,
                 color: scheme.primary.withValues(alpha: 0.7),
               ),
@@ -1119,9 +1121,7 @@ class _NoResults extends ConsumerWidget {
                 ? 'Try another area, a longer time or all ages.'
                 : 'Try another word, or pick a different area.',
             textAlign: TextAlign.center,
-            style: AppTypography.typeBody.copyWith(
-              color: scheme.textBody,
-            ),
+            style: AppTypography.typeBody.copyWith(color: scheme.textBody),
           ),
           const SizedBox(height: 20),
           AppButton.secondary(

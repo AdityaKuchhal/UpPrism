@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:upprism/core/widgets/navigation/app_bottom_nav.dart';
+import 'package:upprism/core/theme/app_icons.dart';
 
 class _Shell extends StatefulWidget {
   final List<int> taps;
@@ -28,8 +29,8 @@ class _ShellState extends State<_Shell> {
       },
       items: const [
         AppBottomNavItem(
-          icon: Icons.home_outlined,
-          activeIcon: Icons.home,
+          icon: AppIcons.house,
+          activeIcon: AppIcons.houseFill,
           label: 'Home',
         ),
         AppBottomNavItem(
@@ -43,8 +44,8 @@ class _ShellState extends State<_Shell> {
           label: 'Progress',
         ),
         AppBottomNavItem(
-          icon: Icons.person_outline,
-          activeIcon: Icons.person,
+          icon: AppIcons.user,
+          activeIcon: AppIcons.userFill,
           label: 'Profile',
         ),
       ],

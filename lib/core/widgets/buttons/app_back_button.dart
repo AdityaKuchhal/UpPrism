@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../theme/theme_provider.dart';
+import '../../theme/app_icons.dart';
 
 /// The round back button at the top left of auth and onboarding screens:
 /// a 40pt circle with a 1px border, inside a 44pt tap area (Apple's
@@ -20,7 +21,7 @@ class AppBackButton extends ConsumerWidget {
   const AppBackButton({
     super.key,
     required this.onPressed,
-    this.icon = Icons.arrow_back_rounded,
+    this.icon = AppIcons.arrowLeft,
     this.semanticLabel = 'Back',
     this.size = 40,
   });

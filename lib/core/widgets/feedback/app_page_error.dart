@@ -5,6 +5,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
 import '../buttons/app_button.dart';
+import '../../theme/app_icons.dart';
 
 /// The generic full-page error pattern: a friendly message + Retry + a
 /// safe navigation path out. [message] must always be a friendly,
@@ -37,7 +38,7 @@ class AppPageError extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.sentiment_dissatisfied_outlined, size: 44, color: scheme.textMuted),
+            Icon(AppIcons.smileySad, size: 44, color: scheme.textMuted),
             const SizedBox(height: AppSpacing.space4),
             Text(
               message,
@@ -46,7 +47,11 @@ class AppPageError extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.space6),
             if (onRetry != null)
-              AppButton.primary(label: 'Retry', onPressed: onRetry, expand: false),
+              AppButton.primary(
+                label: 'Retry',
+                onPressed: onRetry,
+                expand: false,
+              ),
             const SizedBox(height: AppSpacing.space3),
             AppButton.tertiary(label: safeActionLabel, onPressed: onSafeAction),
           ],

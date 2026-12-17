@@ -17,6 +17,7 @@ import '../../../dashboard/data/dashboard_repository.dart';
 import '../../../dashboard/presentation/pages/dashboard_page.dart'
     show domainIcon;
 import '../../data/activity_repository.dart';
+import '../../../../core/theme/app_icons.dart';
 
 /// The step a session was on, kept on the device so an interrupted session
 /// opens where it left off (FT-044).
@@ -321,7 +322,7 @@ class _RunState extends ConsumerState<_Run> with WidgetsBindingObserver {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _CircleButton(
-                    icon: Icons.close_rounded,
+                    icon: AppIcons.x,
                     label: 'Exit activity',
                     size: 44,
                     onTap: _confirmExit,
@@ -435,7 +436,7 @@ class _RunState extends ConsumerState<_Run> with WidgetsBindingObserver {
               child: Row(
                 children: [
                   _CircleButton(
-                    icon: Icons.arrow_back_rounded,
+                    icon: AppIcons.arrowLeft,
                     label: 'Previous step',
                     size: 58,
                     onTap: _step == 0 ? null : () => _go(_step - 1),
@@ -446,14 +447,14 @@ class _RunState extends ConsumerState<_Run> with WidgetsBindingObserver {
                         ? AppButton.primary(
                             key: const ValueKey('finish'),
                             label: 'Finish activity',
-                            trailingIcon: Icons.check_rounded,
+                            trailingIcon: AppIcons.check,
                             isLoading: _finishing,
                             onPressed: _finish,
                           )
                         : AppButton.primary(
                             key: const ValueKey('next'),
                             label: 'Next step',
-                            trailingIcon: Icons.arrow_forward_rounded,
+                            trailingIcon: AppIcons.arrowRight,
                             onPressed: () => _go(_step + 1),
                           ),
                   ),
@@ -533,7 +534,7 @@ class _TimerChip extends ConsumerWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.schedule_rounded, size: 15, color: scheme.textSecondary),
+            Icon(AppIcons.clock, size: 15, color: scheme.textSecondary),
             const SizedBox(width: 5),
             Text(
               text,
@@ -640,7 +641,7 @@ class _StepTip extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Icon(
-              Icons.lightbulb_outline_rounded,
+              AppIcons.lightbulb,
               size: 20,
               color: scheme.textSecondary,
             ),

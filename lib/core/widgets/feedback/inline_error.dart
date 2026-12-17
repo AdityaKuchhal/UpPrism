@@ -6,6 +6,7 @@ import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
+import '../../theme/app_icons.dart';
 
 /// An inline error, meant to render directly next to the component that
 /// failed (a single field, a single card's data fetch — not a full page;
@@ -35,7 +36,7 @@ class InlineError extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.error_outline, color: AppColors.error, size: 18),
+          const Icon(AppIcons.warningCircle, color: AppColors.error, size: 18),
           const SizedBox(width: AppSpacing.space2),
           Expanded(
             child: Text(

@@ -18,6 +18,7 @@ import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../../dashboard/presentation/pages/dashboard_page.dart'
     show domainIcon;
 import '../../data/activity_repository.dart';
+import '../../../../core/theme/app_icons.dart';
 
 /// Activity detail (FT-042): what the activity is, why it helps, what you
 /// need and how to do it, with Start pinned at the bottom. Reached from
@@ -269,7 +270,7 @@ class _StartButtonState extends ConsumerState<_StartButton> {
   @override
   Widget build(BuildContext context) => AppButton.primary(
     label: 'Start activity',
-    trailingIcon: Icons.arrow_forward_rounded,
+    trailingIcon: AppIcons.arrowRight,
     isLoading: _starting,
     onPressed: _start,
   );
@@ -309,7 +310,7 @@ class _Panel extends ConsumerWidget {
           Row(
             children: [
               _CircleButton(
-                icon: Icons.arrow_back_rounded,
+                icon: AppIcons.arrowLeft,
                 label: 'Back',
                 onTap: () => context.canPop()
                     ? context.pop()
@@ -370,7 +371,7 @@ class _Panel extends ConsumerWidget {
                 color: _chipText(scheme, activity.domainCode, color),
               ),
               _Chip(
-                icon: Icons.schedule_rounded,
+                icon: AppIcons.clock,
                 text: '${activity.durationMinutes} min',
                 color: scheme.textPrimary,
               ),
@@ -638,11 +639,7 @@ class _CheckRow extends ConsumerWidget {
             glow: false,
             child: SizedBox.square(
               dimension: 24,
-              child: Icon(
-                Icons.check_rounded,
-                size: 16,
-                color: scheme.onPrimary,
-              ),
+              child: Icon(AppIcons.check, size: 16, color: scheme.onPrimary),
             ),
           )
         : Container(
@@ -815,11 +812,7 @@ class _Tip extends ConsumerWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Icon(
-            Icons.favorite_border_rounded,
-            size: 17,
-            color: scheme.textSecondary,
-          ),
+          child: Icon(AppIcons.heart, size: 17, color: scheme.textSecondary),
         ),
         const SizedBox(width: 10),
         Expanded(

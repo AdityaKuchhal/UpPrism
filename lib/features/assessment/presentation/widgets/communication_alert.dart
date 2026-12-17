@@ -9,6 +9,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
+import '../../../../core/theme/app_icons.dart';
 
 enum CommunicationAlertChoice { proceed, takeBreak }
 
@@ -90,7 +91,7 @@ class CommunicationAlert extends ConsumerWidget {
                   // padding.
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
-                child: Icon(Icons.chat_bubble_outline_rounded, color: accent),
+                child: Icon(AppIcons.chatCircle, color: accent),
               ),
             ),
             const SizedBox(height: AppSpacing.space4),
@@ -162,11 +163,7 @@ class CommunicationAlert extends ConsumerWidget {
                     fill: scheme.surface,
                   ),
                   Center(
-                    child: Icon(
-                      Icons.arrow_downward_rounded,
-                      size: 20,
-                      color: accent,
-                    ),
+                    child: Icon(AppIcons.arrowDown, size: 20, color: accent),
                   ),
                   _ExampleStep(
                     title: 'Uses single words?',
@@ -193,7 +190,7 @@ class CommunicationAlert extends ConsumerWidget {
             const SizedBox(height: AppSpacing.space5),
             AppButton.primary(
               label: 'Continue',
-              trailingIcon: Icons.arrow_forward_rounded,
+              trailingIcon: AppIcons.arrowRight,
               onPressed: () =>
                   Navigator.of(context).pop(CommunicationAlertChoice.proceed),
             ),

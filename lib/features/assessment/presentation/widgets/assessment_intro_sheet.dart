@@ -11,6 +11,7 @@ import '../../../../core/widgets/brand/brand_lockup.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../onboarding/data/child_repository.dart';
 import '../../data/assessment_repository.dart';
+import '../../../../core/theme/app_icons.dart';
 
 enum AssessmentIntroChoice { start, notNow }
 
@@ -128,7 +129,7 @@ class AssessmentIntroSheet extends ConsumerWidget {
               body: areas,
             ),
             _FactRow(
-              lead: Icon(Icons.pause_rounded, size: 36, color: scheme.primary),
+              lead: Icon(AppIcons.pauseFill, size: 36, color: scheme.primary),
               title: 'Stop anytime',
               body: 'Your answers save, and you pick up at the same question',
             ),
@@ -218,7 +219,7 @@ class AssessmentIntroSheet extends ConsumerWidget {
                 ),
                 child: AppButton.primary(
                   label: 'Start questionnaire',
-                  trailingIcon: Icons.arrow_forward_rounded,
+                  trailingIcon: AppIcons.arrowRight,
                   onPressed: () =>
                       Navigator.of(context).pop(AssessmentIntroChoice.start),
                 ),

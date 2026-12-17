@@ -28,6 +28,7 @@ import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../../progress/data/assessment_history_repository.dart';
 import '../../data/child_export.dart';
 import '../widgets/delete_account_sheet.dart';
+import '../../../../core/theme/app_icons.dart';
 
 // Profile tab (FT-053, spec 10.7.8/10.7.9). Bottom-nav tab, no back
 // button. Sign-out needs no navigation: route_guards.dart sends the user to
@@ -67,7 +68,7 @@ class ProfilePage extends ConsumerWidget {
                     _Group(
                       rows: [
                         _Row(
-                          icon: Icons.adjust_rounded,
+                          icon: AppIcons.target,
                           title: 'Focus areas',
                           value: focus == null
                               ? null
@@ -77,7 +78,7 @@ class ProfilePage extends ConsumerWidget {
                               : () => _showFocus(context, child, focus),
                         ),
                         _Row(
-                          icon: Icons.history_rounded,
+                          icon: AppIcons.clockCounterClockwise,
                           title: 'Questionnaire history',
                           value: history == null
                               ? null
@@ -100,19 +101,19 @@ class ProfilePage extends ConsumerWidget {
                   _Group(
                     rows: [
                       _Row(
-                        icon: Icons.mail_outline_rounded,
+                        icon: AppIcons.envelopeSimple,
                         title: 'Email',
                         value: email,
                       ),
                       _Row(
-                        icon: Icons.lock_outline_rounded,
+                        icon: AppIcons.lock,
                         title: 'Password',
                         onTap: email == null
                             ? null
                             : () => _showPassword(context, ref, email),
                       ),
                       _Row(
-                        icon: Icons.light_mode_outlined,
+                        icon: AppIcons.sun,
                         title: 'Appearance',
                         value:
                             '${themeName(scheme.family)} · '
@@ -126,7 +127,7 @@ class ProfilePage extends ConsumerWidget {
                   _Group(
                     rows: [
                       _Row(
-                        icon: Icons.verified_user_outlined,
+                        icon: AppIcons.shieldCheck,
                         title: 'Privacy and consent',
                         onTap: () => context.push(AppRoutes.privacy),
                       ),
@@ -139,12 +140,12 @@ class ProfilePage extends ConsumerWidget {
                     rows: [
                       _Row(
                         key: const ValueKey('help-support'),
-                        icon: Icons.help_outline_rounded,
+                        icon: AppIcons.question,
                         title: 'Help and support',
                         onTap: () => _showHelp(context),
                       ),
                       _Row(
-                        icon: Icons.info_outline_rounded,
+                        icon: AppIcons.info,
                         title: 'About UpPrism',
                         onTap: () => _showAbout(context),
                       ),
@@ -445,7 +446,7 @@ class _DownloadRowState extends ConsumerState<_DownloadRow> {
     return KeyedSubtree(
       key: const ValueKey('download-data'),
       child: _Row(
-        icon: Icons.download_outlined,
+        icon: AppIcons.downloadSimple,
         title: name.isEmpty ? 'Download data' : "Download $name's data",
         value: _busy ? 'Preparing' : null,
         onTap: _busy ? null : _download,
@@ -516,11 +517,7 @@ class _Row extends ConsumerWidget {
               Expanded(child: titleText),
             if (onTap != null) ...[
               const SizedBox(width: 6),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 20,
-                color: scheme.textSecondary,
-              ),
+              Icon(AppIcons.caretRight, size: 20, color: scheme.textSecondary),
             ],
           ],
         ),
@@ -796,9 +793,7 @@ class _AppearanceOption extends ConsumerWidget {
                 ),
               ),
               Icon(
-                selected
-                    ? Icons.radio_button_checked_rounded
-                    : Icons.radio_button_unchecked_rounded,
+                selected ? AppIcons.radioButtonFill : AppIcons.circle,
                 color: selected ? scheme.primary : scheme.textSecondary,
               ),
             ],

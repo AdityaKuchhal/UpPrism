@@ -37,40 +37,6 @@ class AppBottomNavItem {
   });
 }
 
-/// Three thin rounded bars (short, tall, medium): the deck's Progress icon.
-class NavBarsIcon extends StatelessWidget {
-  final Color color;
-  const NavBarsIcon({super.key, required this.color});
-
-  @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: const Size.square(22), painter: _BarsPainter(color));
-}
-
-class _BarsPainter extends CustomPainter {
-  final Color color;
-  _BarsPainter(this.color);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1.75
-      ..strokeCap = StrokeCap.round;
-    final bottom = size.height * 0.85;
-    for (final (x, top) in [(0.2, 0.55), (0.5, 0.18), (0.8, 0.42)]) {
-      canvas.drawLine(
-        Offset(size.width * x, bottom),
-        Offset(size.width * x, size.height * top),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_BarsPainter old) => old.color != color;
-}
-
 /// The single persistent bottom nav bar for the authenticated+onboarded
 /// group (Home/Activities/Progress/Profile) — rendered once by AppShell, not
 /// duplicated per screen. See lib/core/router/app_shell.dart.

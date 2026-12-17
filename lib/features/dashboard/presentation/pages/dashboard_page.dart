@@ -23,6 +23,7 @@ import '../../../../core/widgets/cards/soft_glass.dart';
 import '../../../auth/presentation/widgets/auth_layout.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../data/dashboard_repository.dart';
+import '../../../../core/theme/app_icons.dart';
 
 /// The parent's first name for the greeting, empty when unknown.
 final parentFirstNameProvider = Provider<String>((ref) {
@@ -260,15 +261,15 @@ class _Home extends ConsumerWidget {
 
 /// Icon per domain, as in the deck's focus area tiles.
 IconData domainIcon(String code) => switch (code) {
-  'fine_motor' => Icons.back_hand_outlined,
-  'gross_motor' => Icons.directions_run_rounded,
-  'daily_living' => Icons.restaurant_rounded,
-  'sensory' => Icons.touch_app_outlined,
-  'attention_play' => Icons.toys_outlined,
-  'cognitive' => Icons.lightbulb_outline_rounded,
-  'social_emotional' => Icons.favorite_border_rounded,
-  'communication' => Icons.chat_bubble_outline_rounded,
-  _ => Icons.circle_outlined,
+  'fine_motor' => AppIcons.handPalm,
+  'gross_motor' => AppIcons.personSimpleRun,
+  'daily_living' => AppIcons.forkKnife,
+  'sensory' => AppIcons.handPointing,
+  'attention_play' => AppIcons.puzzlePiece,
+  'cognitive' => AppIcons.lightbulb,
+  'social_emotional' => AppIcons.heart,
+  'communication' => AppIcons.chatCircle,
+  _ => AppIcons.circle,
 };
 
 Color _domainColor(BuildContext context, AppColorScheme scheme, String code) =>
@@ -578,7 +579,7 @@ class _TodaysPick extends ConsumerWidget {
                 Row(
                   children: [
                     Icon(
-                      Icons.check_circle_rounded,
+                      AppIcons.checkCircleFill,
                       size: 20,
                       color: scheme.primary,
                     ),
@@ -659,7 +660,7 @@ class _StartPill extends ConsumerWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.play_arrow_rounded, size: 20, color: on),
+                      Icon(AppIcons.playFill, size: 20, color: on),
                       const SizedBox(width: AppSpacing.space2),
                       Flexible(
                         child: Text(
@@ -687,9 +688,7 @@ class _StartPill extends ConsumerWidget {
 BoxDecoration _whiteCard(AppColorScheme scheme) => BoxDecoration(
   color: scheme.surface,
   borderRadius: BorderRadius.circular(AppRadius.xl),
-  border: Border.all(
-    color: scheme.cardBorder,
-  ),
+  border: Border.all(color: scheme.cardBorder),
   boxShadow: scheme.isDark ? null : AppShadows.elev1,
 );
 
@@ -811,9 +810,7 @@ class _ActivityCard extends ConsumerWidget {
                 Row(
                   children: [
                     Icon(
-                      done
-                          ? Icons.check_circle_rounded
-                          : Icons.schedule_rounded,
+                      done ? AppIcons.checkCircleFill : AppIcons.clock,
                       size: 16,
                       color: sub,
                     ),
@@ -961,7 +958,7 @@ class _OfflineBanner extends ConsumerWidget {
         ),
         child: Row(
           children: [
-            Icon(Icons.cloud_off_rounded, color: scheme.background, size: 20),
+            Icon(AppIcons.cloudSlash, color: scheme.background, size: 20),
             const SizedBox(width: AppSpacing.space3),
             Expanded(
               child: Column(

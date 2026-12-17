@@ -27,6 +27,7 @@ import '../../domain/auth_failure.dart';
 import '../../domain/auth_validators.dart';
 import '../auth_handoff.dart';
 import '../widgets/auth_layout.dart';
+import '../../../../core/theme/app_icons.dart';
 
 /// Create account / Sign in (deck 2-5 and 2-7).
 ///
@@ -474,7 +475,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       key: const ValueKey('signup-name'),
       controller: _name,
       hint: 'Your name',
-      prefixIcon: Icons.person_outline_rounded,
+      prefixIcon: AppIcons.user,
       keyboardType: TextInputType.name,
       autofillHints: const [AutofillHints.name],
       textInputAction: TextInputAction.next,
@@ -486,7 +487,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       key: const ValueKey('signup-email'),
       controller: _email,
       hint: 'Email address',
-      prefixIcon: Icons.mail_outline_rounded,
+      prefixIcon: AppIcons.envelopeSimple,
       keyboardType: TextInputType.emailAddress,
       autofillHints: const [AutofillHints.email],
       textInputAction: TextInputAction.next,
@@ -498,7 +499,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       key: const ValueKey('signup-password'),
       controller: _password,
       hint: 'Password',
-      prefixIcon: Icons.lock_outline_rounded,
+      prefixIcon: AppIcons.lock,
       obscureText: true,
       autofillHints: const [AutofillHints.newPassword],
       textInputAction: TextInputAction.next,
@@ -510,7 +511,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       key: const ValueKey('signup-confirm'),
       controller: _confirm,
       hint: 'Confirm password',
-      prefixIcon: Icons.lock_outline_rounded,
+      prefixIcon: AppIcons.lock,
       obscureText: true,
       autofillHints: const [AutofillHints.newPassword],
       textInputAction: TextInputAction.done,
@@ -529,7 +530,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       key: const ValueKey('signin-email'),
       controller: _siEmail,
       hint: 'Email address',
-      prefixIcon: Icons.mail_outline_rounded,
+      prefixIcon: AppIcons.envelopeSimple,
       keyboardType: TextInputType.emailAddress,
       autofillHints: const [AutofillHints.email],
       textInputAction: TextInputAction.next,
@@ -541,7 +542,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       key: const ValueKey('signin-password'),
       controller: _siPassword,
       hint: 'Password',
-      prefixIcon: Icons.lock_outline_rounded,
+      prefixIcon: AppIcons.lock,
       obscureText: true,
       autofillHints: const [AutofillHints.password],
       textInputAction: TextInputAction.done,
@@ -581,9 +582,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Icon(
-                error != null
-                    ? Icons.error_outline_rounded
-                    : Icons.info_outline_rounded,
+                error != null ? AppIcons.warningCircle : AppIcons.info,
                 size: 16,
                 color: color,
               ),

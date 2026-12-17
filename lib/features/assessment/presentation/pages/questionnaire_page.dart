@@ -30,6 +30,7 @@ import '../providers/questionnaire_provider.dart';
 import '../widgets/preparing_results.dart';
 import '../widgets/assessment_intro_sheet.dart';
 import '../widgets/communication_alert.dart';
+import '../../../../core/theme/app_icons.dart';
 
 /// The questionnaire, one question per screen (FT-024, Frontend Spec v3
 /// Questionnaire, V2 deck slide 3 "Question 1").
@@ -713,7 +714,7 @@ class _QuestionScreen extends ConsumerWidget {
                   alignment: Alignment.centerLeft,
                   child: AppBackButton(
                     onPressed: finishing ? null : onClose,
-                    icon: Icons.close_rounded,
+                    icon: AppIcons.x,
                     semanticLabel: reviewing && flow.isComplete
                         ? 'Back to summary'
                         : 'Close, your answers are kept',
@@ -756,7 +757,7 @@ class _QuestionScreen extends ConsumerWidget {
                   alignment: Alignment.centerRight,
                   child: AppBackButton(
                     onPressed: finishing ? null : onPause,
-                    icon: Icons.pause_rounded,
+                    icon: AppIcons.pauseFill,
                     semanticLabel: 'Take a break',
                   ),
                 ),
@@ -893,7 +894,7 @@ class _QuestionScreen extends ConsumerWidget {
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                     onPressed: () => _showAnswerHelp(context, scheme),
-                    icon: const Icon(Icons.help_outline_rounded, size: 20),
+                    icon: const Icon(AppIcons.question, size: 20),
                     label: Text(
                       'Not sure which to pick?',
                       style: AppTypography.typeLabel.copyWith(
@@ -922,11 +923,7 @@ class _QuestionScreen extends ConsumerWidget {
               liveRegion: true,
               child: Row(
                 children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    size: 20,
-                    color: scheme.primary,
-                  ),
+                  Icon(AppIcons.info, size: 20, color: scheme.primary),
                   const SizedBox(width: AppSpacing.space2),
                   Expanded(
                     child: Text(
@@ -965,7 +962,7 @@ class _QuestionScreen extends ConsumerWidget {
                     ignoring: !flow.canGoNext && !finishing,
                     child: AppButton.primary(
                       label: nextLabel,
-                      trailingIcon: Icons.arrow_forward_rounded,
+                      trailingIcon: AppIcons.arrowRight,
                       isLoading: finishing,
                       onPressed: flow.canGoNext && !finishing ? onNext : null,
                     ),
@@ -1175,7 +1172,7 @@ class _AnswerRow extends ConsumerWidget {
                 shape: BoxShape.circle,
                 color: scheme.onPrimary,
               ),
-              child: Icon(Icons.check_rounded, size: 18, color: scheme.primary),
+              child: Icon(AppIcons.check, size: 18, color: scheme.primary),
             ),
           ],
         ],
@@ -1229,11 +1226,7 @@ class _AgeLine extends ConsumerWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 1, right: AppSpacing.space2),
-          child: Icon(
-            Icons.person_outline_rounded,
-            size: 18,
-            color: scheme.textSecondary,
-          ),
+          child: Icon(AppIcons.user, size: 18, color: scheme.textSecondary),
         ),
         Expanded(
           child: Text.rich(
@@ -1298,11 +1291,7 @@ class _SaveLabel extends ConsumerWidget {
           liveRegion: true,
           label: 'Answers saved',
           excludeSemantics: true,
-          child: label(
-            Icons.cloud_done_outlined,
-            'Saved',
-            scheme.textSecondary,
-          ),
+          child: label(AppIcons.cloudCheck, 'Saved', scheme.textSecondary),
         ),
         _SaveState.failed when !ref.isOnline => Semantics(
           key: const ValueKey('offline'),
@@ -1317,7 +1306,7 @@ class _SaveLabel extends ConsumerWidget {
               constraints: const BoxConstraints(minHeight: 44),
               child: Center(
                 child: label(
-                  Icons.cloud_off_outlined,
+                  AppIcons.cloudSlash,
                   'Offline, kept on this phone',
                   scheme.textSecondary,
                 ),
@@ -1338,7 +1327,7 @@ class _SaveLabel extends ConsumerWidget {
               constraints: const BoxConstraints(minHeight: 44),
               child: Center(
                 child: label(
-                  Icons.cloud_off_outlined,
+                  AppIcons.cloudSlash,
                   'Retry',
                   AppColors.statusFor(
                     AppColors.error,
@@ -1404,11 +1393,7 @@ class _EarlierStep extends ConsumerWidget {
           padding: const EdgeInsets.all(AppSpacing.space4),
           child: Row(
             children: [
-              Icon(
-                Icons.lock_outline_rounded,
-                size: 20,
-                color: scheme.textSecondary,
-              ),
+              Icon(AppIcons.lock, size: 20, color: scheme.textSecondary),
               const SizedBox(width: AppSpacing.space3),
               Expanded(
                 child: stacked
@@ -1520,7 +1505,7 @@ class _Paused extends ConsumerWidget {
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
-                        Icons.pause_rounded,
+                        AppIcons.pauseFill,
                         size: 36,
                         color: scheme.primary,
                       ),
@@ -1569,7 +1554,7 @@ class _Paused extends ConsumerWidget {
             ),
             child: AppButton.primary(
               label: 'Resume',
-              trailingIcon: Icons.play_arrow_rounded,
+              trailingIcon: AppIcons.playFill,
               onPressed: onResume,
             ),
           ),
@@ -1695,7 +1680,7 @@ class _WelcomeBack extends ConsumerWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    Icons.schedule_rounded,
+                                    AppIcons.clock,
                                     size: 16,
                                     color: scheme.textSecondary,
                                   ),
@@ -1758,7 +1743,7 @@ class _WelcomeBack extends ConsumerWidget {
           ),
           child: AppButton.primary(
             label: 'Continue questionnaire',
-            trailingIcon: Icons.arrow_forward_rounded,
+            trailingIcon: AppIcons.arrowRight,
             onPressed: onContinue,
           ),
         ),
@@ -1801,7 +1786,7 @@ class _Seedling extends ConsumerWidget {
             ],
           ),
         ),
-        child: Icon(Icons.spa_rounded, size: 88, color: scheme.primary),
+        child: Icon(AppIcons.flowerLotus, size: 88, color: scheme.primary),
       ),
     );
   }
@@ -1866,7 +1851,7 @@ class _QuestionnaireComplete extends ConsumerWidget {
                     height: 52,
                     child: RaisedSurface(
                       child: Icon(
-                        Icons.check_rounded,
+                        AppIcons.check,
                         size: 28,
                         color: scheme.onPrimary,
                       ),
@@ -1921,7 +1906,7 @@ class _QuestionnaireComplete extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: Icon(
-                        Icons.lock_outline_rounded,
+                        AppIcons.lock,
                         size: 18,
                         color: scheme.textSecondary,
                       ),
@@ -1951,7 +1936,7 @@ class _QuestionnaireComplete extends ConsumerWidget {
           ),
           child: AppButton.primary(
             label: hasName ? "See $name's results" : 'See results',
-            trailingIcon: Icons.arrow_forward_rounded,
+            trailingIcon: AppIcons.arrowRight,
             isLoading: finishing,
             onPressed: flow.isComplete && !finishing ? onSeeResults : null,
           ),
@@ -2014,7 +1999,7 @@ class _DomainReviewRow extends ConsumerWidget {
                 ),
                 const SizedBox(width: AppSpacing.space2),
                 if (done == total)
-                  Icon(Icons.check_rounded, size: 18, color: scheme.primary),
+                  Icon(AppIcons.check, size: 18, color: scheme.primary),
                 const SizedBox(width: AppSpacing.space1),
                 Text(
                   '$done of $total',
@@ -2025,7 +2010,7 @@ class _DomainReviewRow extends ConsumerWidget {
                 ),
                 const SizedBox(width: AppSpacing.space2),
                 Icon(
-                  Icons.chevron_right_rounded,
+                  AppIcons.caretRight,
                   size: 20,
                   color: scheme.textSecondary,
                 ),

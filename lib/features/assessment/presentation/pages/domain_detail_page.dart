@@ -16,6 +16,7 @@ import '../../data/eligible_questions.dart';
 import '../../domain/results_sections.dart';
 import '../../domain/seen_skills.dart';
 import '../widgets/stage_dots.dart';
+import '../../../../core/theme/app_icons.dart';
 
 /// One domain from the results (FT-032): its stage, the plain-language
 /// summary scoring gave it and what the parent answered for it. Opened
@@ -212,7 +213,7 @@ class _Header extends ConsumerWidget {
                           width: 44,
                           height: 44,
                           child: Icon(
-                            Icons.arrow_back_rounded,
+                            AppIcons.arrowLeft,
                             color: scheme.textPrimary,
                           ),
                         ),

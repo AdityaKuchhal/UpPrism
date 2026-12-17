@@ -29,6 +29,7 @@ import '../../data/child_repository.dart';
 import '../../domain/models/child_model.dart';
 import '../providers/onboarding_provider.dart';
 import '../widgets/delete_child_sheet.dart';
+import '../../../../core/theme/app_icons.dart';
 
 typedef DatePicker = Future<DateTime?> Function(
   BuildContext context,
@@ -442,9 +443,7 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
                   children: [
                     AppButton.primary(
                       label: widget.editing ? 'Save changes' : 'Continue',
-                      trailingIcon: widget.editing
-                          ? null
-                          : Icons.arrow_forward_rounded,
+                      trailingIcon: widget.editing ? null : AppIcons.arrowRight,
                       isLoading: _saving,
                       onPressed: _saving ? null : _continue,
                     ),
@@ -508,7 +507,7 @@ class _InitialAvatar extends ConsumerWidget {
           ],
         ),
         child: initial == null
-            ? Icon(Icons.face_outlined, size: 30, color: scheme.primary)
+            ? Icon(AppIcons.smiley, size: 30, color: scheme.primary)
             // Decorative and a fixed-size circle: keep the letter inside it
             // at any text size.
             : Padding(
@@ -613,7 +612,7 @@ class _DobField extends ConsumerWidget {
                 ),
                 const SizedBox(width: AppSpacing.space3),
                 Icon(
-                  Icons.calendar_today_outlined,
+                  AppIcons.calendarBlank,
                   size: 22,
                   color: scheme.textSecondary,
                 ),
@@ -655,7 +654,7 @@ class _AgeConfirmation extends ConsumerWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: Icon(Icons.check_rounded, size: 18, color: scheme.primary),
+            child: Icon(AppIcons.check, size: 18, color: scheme.primary),
           ),
           const SizedBox(width: AppSpacing.space3),
           Expanded(
@@ -693,7 +692,7 @@ class _InlineError extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.error_outline, size: 18, color: color),
+          Icon(AppIcons.warningCircle, size: 18, color: color),
           const SizedBox(width: AppSpacing.space2),
           Expanded(
             child: Text(

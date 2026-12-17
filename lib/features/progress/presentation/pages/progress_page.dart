@@ -34,6 +34,7 @@ import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../data/activity_history_repository.dart';
 import '../../data/assessment_history_repository.dart';
 import '../../data/practice_week_repository.dart';
+import '../../../../core/theme/app_icons.dart';
 
 part 'development_view.dart';
 part 'practice_week_view.dart';
@@ -693,19 +694,15 @@ class _EntryDetail extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 4),
-          fact(Icons.event_outlined, 'Finished', when),
+          fact(AppIcons.calendarBlank, 'Finished', when),
+          fact(AppIcons.clock, 'Time together', _minutes(entry.duration)),
           fact(
-            Icons.schedule_rounded,
-            'Time together',
-            _minutes(entry.duration),
-          ),
-          fact(
-            Icons.tune_rounded,
+            AppIcons.slidersHorizontal,
             'How it felt',
             _difficultyLabels[entry.difficulty] ?? 'Not answered',
           ),
           fact(
-            Icons.favorite_border_rounded,
+            AppIcons.heart,
             'How into it',
             _engagementLabels[entry.engagement] ?? 'Not answered',
           ),
@@ -745,7 +742,11 @@ class _NoPractice extends ConsumerWidget {
                   ],
                 ),
               ),
-              child: Icon(Icons.spa_rounded, size: 92, color: scheme.primary),
+              child: Icon(
+                AppIcons.flowerLotus,
+                size: 92,
+                color: scheme.primary,
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -815,7 +816,7 @@ class _OutlinedPill extends ConsumerWidget {
                 ),
                 const SizedBox(width: 8),
                 Icon(
-                  Icons.arrow_forward_rounded,
+                  AppIcons.arrowRight,
                   size: 18,
                   color: scheme.primaryStrong,
                 ),

@@ -16,6 +16,7 @@ import '../../data/email_apps.dart';
 import '../../domain/auth_failure.dart';
 import '../../domain/auth_validators.dart';
 import '../widgets/auth_step_scaffold.dart';
+import '../../../../core/theme/app_icons.dart';
 
 /// Forgot password (FT-015, PRD screen 5): email, then "Check your email".
 /// The confirmation reads the same whether or not the address has an
@@ -140,7 +141,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
             for (final app in apps)
               ListTile(
                 leading: Icon(
-                  Icons.mail_outline_rounded,
+                  AppIcons.envelopeSimple,
                   color: scheme.textSecondary,
                 ),
                 title: Text(
@@ -169,7 +170,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
 
   Widget _form() {
     return AuthStepScaffold(
-      icon: Icons.lock_reset_rounded,
+      icon: AppIcons.lockKey,
       title: 'Forgot password?',
       body: const Text(
         'Enter the email you use for UpPrism and we’ll send you a link to '
@@ -184,7 +185,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
               key: const ValueKey('forgot-email'),
               controller: _email,
               hint: 'Email address',
-              prefixIcon: Icons.mail_outline_rounded,
+              prefixIcon: AppIcons.envelopeSimple,
               keyboardType: TextInputType.emailAddress,
               autofillHints: const [AutofillHints.email],
               textInputAction: TextInputAction.done,
@@ -225,7 +226,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
     final emailApps =
         ref.watch(installedEmailAppsProvider).value ?? const <EmailApp>[];
     return AuthStepScaffold(
-      icon: Icons.mark_email_read_outlined,
+      icon: AppIcons.envelopeOpen,
       title: 'Check your email',
       onBack: _back,
       body: Text.rich(

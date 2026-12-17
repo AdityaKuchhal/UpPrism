@@ -7,6 +7,7 @@ import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
+import '../../theme/app_icons.dart';
 
 /// Calm info note for fixed guidance copy (FT-057). Uses the info token,
 /// never the error colour, and never truncates.
@@ -35,7 +36,7 @@ class GuidanceNote extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: ExcludeSemantics(
-                child: Icon(Icons.info_outline_rounded, size: 20, color: info),
+                child: Icon(AppIcons.info, size: 20, color: info),
               ),
             ),
             const SizedBox(width: AppSpacing.space3),

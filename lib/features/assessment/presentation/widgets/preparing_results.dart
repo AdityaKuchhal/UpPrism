@@ -9,6 +9,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/feedback/app_skeleton.dart';
+import '../../../../core/theme/app_icons.dart';
 
 /// The steps between See results and the results screen (FT-039), in order:
 /// send the answers, score them, choose the focus areas.
@@ -109,7 +110,7 @@ class PreparingResults extends ConsumerWidget {
           ),
           child: AppButton.primary(
             label: 'Build the plan',
-            trailingIcon: Icons.arrow_forward_rounded,
+            trailingIcon: AppIcons.arrowRight,
             onPressed: null,
           ),
         ),
@@ -198,7 +199,7 @@ class StepRow extends ConsumerWidget {
           color: scheme.primary,
           shape: BoxShape.circle,
         ),
-        child: Icon(Icons.check_rounded, size: 18, color: scheme.onPrimary),
+        child: Icon(AppIcons.check, size: 18, color: scheme.onPrimary),
       ),
       StepStatus.running => SizedBox(
         width: 28,
@@ -218,7 +219,7 @@ class StepRow extends ConsumerWidget {
           color: error.withValues(alpha: 0.12),
           shape: BoxShape.circle,
         ),
-        child: Icon(Icons.priority_high_rounded, size: 16, color: error),
+        child: Icon(AppIcons.exclamationMark, size: 16, color: error),
       ),
       StepStatus.waiting => Container(
         width: 28,
@@ -413,7 +414,7 @@ class StepsLayout extends ConsumerWidget {
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      Icons.spa_rounded,
+                      AppIcons.flowerLotus,
                       size: 56,
                       color: scheme.primary,
                     ),
@@ -460,7 +461,7 @@ class StepsLayout extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.space5),
                   AppButton.primary(
                     label: 'Try again',
-                    icon: Icons.refresh_rounded,
+                    icon: AppIcons.arrowClockwise,
                     onPressed: onRetry,
                   ),
                 ],

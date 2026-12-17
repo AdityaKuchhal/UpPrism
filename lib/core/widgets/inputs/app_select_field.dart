@@ -7,6 +7,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
 import '../overlays/app_bottom_sheet.dart';
+import '../../theme/app_icons.dart';
 
 /// A select/dropdown field: shows the current selection in the closed
 /// field, opens a bottom sheet (app_bottom_sheet.dart) to choose from —
@@ -57,7 +58,10 @@ class AppSelectField<T> extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (label != null) ...[
-          Text(label!, style: AppTypography.label.copyWith(color: scheme.textSecondary)),
+          Text(
+            label!,
+            style: AppTypography.label.copyWith(color: scheme.textSecondary),
+          ),
           const SizedBox(height: AppSpacing.space2),
         ],
         Semantics(
@@ -92,11 +96,13 @@ class AppSelectField<T> extends ConsumerWidget {
                         style: AppTypography.bodyLg.copyWith(
                           color: disabled
                               ? scheme.disabledText
-                              : (value != null ? scheme.textPrimary : scheme.textMuted),
+                              : (value != null
+                                    ? scheme.textPrimary
+                                    : scheme.textMuted),
                         ),
                       ),
                     ),
-                    Icon(Icons.expand_more, color: scheme.textMuted, size: 22),
+                    Icon(AppIcons.caretDown, color: scheme.textMuted, size: 22),
                   ],
                 ),
               ),
@@ -105,7 +111,10 @@ class AppSelectField<T> extends ConsumerWidget {
         ),
         if (hasError) ...[
           const SizedBox(height: AppSpacing.space1),
-          Text(errorText!, style: AppTypography.caption.copyWith(color: AppColors.error)),
+          Text(
+            errorText!,
+            style: AppTypography.caption.copyWith(color: AppColors.error),
+          ),
         ],
       ],
     );
@@ -133,7 +142,10 @@ class _OptionList<T> extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: AppTypography.h3.copyWith(color: scheme.textPrimary)),
+        Text(
+          title,
+          style: AppTypography.h3.copyWith(color: scheme.textPrimary),
+        ),
         const SizedBox(height: AppSpacing.space4),
         ...options.map((option) {
           final selected = option == value;
@@ -155,11 +167,14 @@ class _OptionList<T> extends ConsumerWidget {
                         labelBuilder(option),
                         style: AppTypography.bodyLg.copyWith(
                           color: scheme.textPrimary,
-                          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                          fontWeight: selected
+                              ? FontWeight.w600
+                              : FontWeight.w400,
                         ),
                       ),
                     ),
-                    if (selected) Icon(Icons.check, color: scheme.primary, size: 20),
+                    if (selected)
+                      Icon(AppIcons.check, color: scheme.primary, size: 20),
                   ],
                 ),
               ),

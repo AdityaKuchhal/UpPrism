@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/onboarding/presentation/providers/onboarding_provider.dart';
 
 import '../widgets/navigation/app_bottom_nav.dart';
+import '../theme/app_icons.dart';
 
 /// Scaffold for the authenticated+onboarded StatefulShellRoute — one
 /// persistent bottom nav bar (Home/Activities/Progress/Profile, Frontend Spec v3), each tab
@@ -17,24 +17,23 @@ class AppShell extends ConsumerWidget {
 
   static const _items = [
     AppBottomNavItem(
-      icon: Icons.home_outlined,
-      activeIcon: Icons.home,
+      icon: AppIcons.house,
+      activeIcon: AppIcons.houseFill,
       label: 'Home',
     ),
     AppBottomNavItem(
-      icon: CupertinoIcons.book,
-      activeIcon: CupertinoIcons.book_fill,
+      icon: AppIcons.bookOpen,
+      activeIcon: AppIcons.bookOpenFill,
       label: 'Activities',
     ),
     AppBottomNavItem(
-      icon: CupertinoIcons.chart_bar,
-      activeIcon: CupertinoIcons.chart_bar_fill,
-      iconBuilder: _bars,
+      icon: AppIcons.chartBar,
+      activeIcon: AppIcons.chartBarFill,
       label: 'Progress',
     ),
     AppBottomNavItem(
-      icon: Icons.person_outline,
-      activeIcon: Icons.person,
+      icon: AppIcons.user,
+      activeIcon: AppIcons.userFill,
       label: 'Profile',
     ),
   ];
@@ -69,5 +68,3 @@ class AppShell extends ConsumerWidget {
     );
   }
 }
-
-Widget _bars(Color color) => NavBarsIcon(color: color);
