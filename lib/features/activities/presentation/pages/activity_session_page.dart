@@ -6,13 +6,11 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/router/app_routes.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
-import '../../../assessment/domain/results_sections.dart';
 import '../../../dashboard/data/dashboard_repository.dart';
 import '../../../dashboard/presentation/pages/dashboard_page.dart'
     show domainIcon;
