@@ -20,6 +20,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/brand/brand_lockup.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
+import '../../../../core/widgets/feedback/shake.dart';
 import '../../../../core/widgets/cards/raised_surface.dart';
 import '../../../../core/widgets/inputs/app_text_field.dart';
 import '../../../onboarding/presentation/widgets/debug_intro_reset_button.dart';
@@ -65,6 +66,10 @@ class AuthPage extends ConsumerStatefulWidget {
 
 class _AuthPageState extends ConsumerState<AuthPage> {
   late bool _isSignUp = widget.initialIsSignUp;
+
+  /// Bumped on every submit and failure so an error that comes back
+  /// unchanged still shakes its field.
+  int _attempt = 0;
   bool _busy = false;
 
   // Create account
@@ -160,6 +165,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
 
   void _showFailure(AuthFailure f) {
     setState(() {
+      _attempt++;
       _errors[f.field] = f.message;
       _notice = null;
     });
@@ -182,6 +188,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
         AuthField.confirmPassword: e,
     };
     setState(() {
+      _attempt++;
       _errors
         ..clear()
         ..addAll(errors);
@@ -229,6 +236,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
         AuthField.password: e,
     };
     setState(() {
+      _attempt++;
       _errors
         ..clear()
         ..addAll(errors);
@@ -483,6 +491,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       textInputAction: TextInputAction.next,
       errorText: _errors[AuthField.name],
       onChanged: (_) => _clearError(AuthField.name),
+      shakeTrigger: _attempt,
     ),
     const SizedBox(height: AppSpacing.space2 + 2),
     AppTextField(
@@ -495,6 +504,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       textInputAction: TextInputAction.next,
       errorText: _errors[AuthField.email],
       onChanged: (_) => _clearError(AuthField.email),
+      shakeTrigger: _attempt,
     ),
     const SizedBox(height: AppSpacing.space2 + 2),
     AppTextField(
@@ -507,6 +517,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       textInputAction: TextInputAction.next,
       errorText: _errors[AuthField.password],
       onChanged: (_) => _clearError(AuthField.password),
+      shakeTrigger: _attempt,
     ),
     const SizedBox(height: AppSpacing.space2 + 2),
     AppTextField(
@@ -519,6 +530,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       textInputAction: TextInputAction.done,
       errorText: _errors[AuthField.confirmPassword],
       onChanged: (_) => _clearError(AuthField.confirmPassword),
+      shakeTrigger: _attempt,
       onSubmitted: (_) => _createAccount(),
       // Reaching the last field scrolls Create account into view
       // above the keyboard (earlier fields don't move the page).
@@ -538,6 +550,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       textInputAction: TextInputAction.next,
       errorText: _errors[AuthField.email],
       onChanged: (_) => _clearError(AuthField.email),
+      shakeTrigger: _attempt,
     ),
     const SizedBox(height: AppSpacing.space2 + 2),
     AppTextField(
@@ -550,6 +563,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       textInputAction: TextInputAction.done,
       errorText: _errors[AuthField.password],
       onChanged: (_) => _clearError(AuthField.password),
+      shakeTrigger: _attempt,
       onSubmitted: (_) => _signIn(),
       // Same for Sign in; the "Forgot password?" row sits in between.
       scrollPadding: _revealButtonBelow(16 + 48 + 4),
@@ -576,27 +590,31 @@ class _AuthPageState extends ConsumerState<AuthPage> {
         : scheme.textSecondary;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.space2),
-      child: Semantics(
-        liveRegion: true,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Icon(
-                error != null ? AppIcons.warningCircle : AppIcons.info,
-                size: 16,
-                color: color,
+      child: Shake(
+        // Not the text itself: the lock countdown changes it every second.
+        trigger: error == null ? null : (_errors[AuthField.form], _attempt),
+        child: Semantics(
+          liveRegion: true,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(
+                  error != null ? AppIcons.warningCircle : AppIcons.info,
+                  size: 16,
+                  color: color,
+                ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.space2),
-            Expanded(
-              child: Text(
-                text,
-                style: AppTypography.typeCaption.copyWith(color: color),
+              const SizedBox(width: AppSpacing.space2),
+              Expanded(
+                child: Text(
+                  text,
+                  style: AppTypography.typeCaption.copyWith(color: color),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -750,15 +768,16 @@ class _TabSwitch extends StatelessWidget {
           Widget out = FadeTransition(opacity: opacity, child: child);
           if (slide && incoming) {
             out = SlideTransition(
-              position: Tween<Offset>(
-                begin: Offset(isSignUp ? -0.03 : 0.03, 0),
-                end: Offset.zero,
-              ).animate(
-                CurvedAnimation(
-                  parent: animation,
-                  curve: const Interval(0.4, 1, curve: Curves.easeOutCubic),
-                ),
-              ),
+              position:
+                  Tween<Offset>(
+                    begin: Offset(isSignUp ? -0.03 : 0.03, 0),
+                    end: Offset.zero,
+                  ).animate(
+                    CurvedAnimation(
+                      parent: animation,
+                      curve: const Interval(0.4, 1, curve: Curves.easeOutCubic),
+                    ),
+                  ),
               child: out,
             );
           }

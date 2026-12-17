@@ -396,7 +396,7 @@ void main() {
       await _type(tester, 'reset-confirm', 'longenough2');
       await _tap(tester, 'Save new password');
       await tester.pumpAndSettle();
-      expect(find.text('The passwords don’t match.'), findsOneWidget);
+      expect(find.text('Passwords don’t match.'), findsOneWidget);
 
       expect(host.gateway.updatePasswordCalls, 0);
     });

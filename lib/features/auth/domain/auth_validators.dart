@@ -14,15 +14,15 @@ class AuthValidators {
 
   static String? name(String? value) {
     final v = value?.trim() ?? '';
-    if (v.isEmpty) return 'Please enter your name.';
+    if (v.isEmpty) return 'Enter your name.';
     return null;
   }
 
   static String? email(String? value) {
     final v = value?.trim() ?? '';
-    if (v.isEmpty) return 'Please enter your email address.';
+    if (v.isEmpty) return 'Enter your email.';
     if (!_email.hasMatch(v)) {
-      return 'That email address doesn’t look right. Check it and try again.';
+      return 'That doesn’t look like an email. Check for typos.';
     }
     return null;
   }
@@ -30,7 +30,7 @@ class AuthValidators {
   /// For creating a password.
   static String? newPassword(String? value) {
     final v = value ?? '';
-    if (v.isEmpty) return 'Please choose a password.';
+    if (v.isEmpty) return 'Choose a password.';
     if (v.length < minPasswordLength) {
       return 'Use at least $minPasswordLength characters.';
     }
@@ -39,15 +39,15 @@ class AuthValidators {
 
   static String? confirmPassword(String? value, String password) {
     final v = value ?? '';
-    if (v.isEmpty) return 'Please type your password again.';
-    if (v != password) return 'The passwords don’t match.';
+    if (v.isEmpty) return 'Type your password again.';
+    if (v != password) return 'Passwords don’t match.';
     return null;
   }
 
   /// For signing in: only presence. Length rules apply when creating a
   /// password, not when entering an existing one.
   static String? existingPassword(String? value) {
-    if ((value ?? '').isEmpty) return 'Please enter your password.';
+    if ((value ?? '').isEmpty) return 'Enter your password.';
     return null;
   }
 }

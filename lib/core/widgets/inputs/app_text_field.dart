@@ -8,6 +8,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
 import '../../theme/app_icons.dart';
+import '../feedback/shake.dart';
 
 /// A text field (Frontend Spec v3 §6.2): minimum 56dp height (grows for
 /// large text scale, never clips), radius 16, theme `surface` fill, 1px
@@ -47,6 +48,11 @@ class AppTextField extends ConsumerStatefulWidget {
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
 
+  /// Change this on every submit (a counter) so the field shakes again
+  /// when the same error comes back. The field also shakes whenever
+  /// [errorText] itself changes.
+  final Object? shakeTrigger;
+
   /// Room kept visible around the field when it scrolls into view above
   /// the keyboard. Make the bottom larger on a form's last field so the
   /// submit button below it comes into view too.
@@ -70,6 +76,7 @@ class AppTextField extends ConsumerStatefulWidget {
     this.enabled = true,
     this.textInputAction,
     this.onSubmitted,
+    this.shakeTrigger,
     this.scrollPadding = const EdgeInsets.all(20),
   });
 
@@ -128,95 +135,100 @@ class _AppTextFieldState extends ConsumerState<AppTextField> {
           ),
           const SizedBox(height: AppSpacing.space2),
         ],
-        TextFormField(
-          controller: widget.controller,
-          focusNode: _focus,
-          enabled: widget.enabled,
-          obscureText: _obscured,
-          keyboardType: widget.keyboardType,
-          validator: widget.validator,
-          onChanged: widget.onChanged,
-          autofillHints: widget.autofillHints,
-          textInputAction: widget.textInputAction,
-          onFieldSubmitted: widget.onSubmitted,
-          scrollPadding: widget.scrollPadding,
-          style: AppTypography.typeBody.copyWith(
-            color: widget.enabled ? scheme.textPrimary : scheme.disabledText,
-          ),
-          decoration: InputDecoration(
-            // Without a label above, the hint is a floating label: it
-            // rests in the field and lifts into a gap in the outline
-            // once the field is focused or filled.
-            labelText: floating ? widget.hint : null,
-            hintText: floating ? null : widget.hint,
-            hintStyle: AppTypography.typeBody.copyWith(color: scheme.textMuted),
-            labelStyle: AppTypography.typeBody.copyWith(
-              color: scheme.textMuted,
+        Shake(
+          trigger: hasError ? (widget.errorText, widget.shakeTrigger) : null,
+          child: TextFormField(
+            controller: widget.controller,
+            focusNode: _focus,
+            enabled: widget.enabled,
+            obscureText: _obscured,
+            keyboardType: widget.keyboardType,
+            validator: widget.validator,
+            onChanged: widget.onChanged,
+            autofillHints: widget.autofillHints,
+            textInputAction: widget.textInputAction,
+            onFieldSubmitted: widget.onSubmitted,
+            scrollPadding: widget.scrollPadding,
+            style: AppTypography.typeBody.copyWith(
+              color: widget.enabled ? scheme.textPrimary : scheme.disabledText,
             ),
-            floatingLabelStyle: AppTypography.typeBody.copyWith(
-              color: hasError
-                  ? errorColor
-                  : (_focused ? scheme.primary : scheme.textSecondary),
-              fontWeight: FontWeight.w600,
-            ),
-            constraints: const BoxConstraints(minHeight: 56),
-            filled: true,
-            fillColor: widget.enabled ? scheme.surface : scheme.disabledFill,
-            prefixIcon: widget.prefixIcon != null
-                ? Icon(widget.prefixIcon, color: scheme.textMuted, size: 20)
-                : null,
-            suffixIcon: widget.obscureText
-                ? IconButton(
-                    focusNode: _toggleFocus,
-                    onPressed: () => setState(() => _obscured = !_obscured),
-                    // Cross-fade with a slight scale so the eye doesn't
-                    // snap between states. Instant under reduced motion.
-                    icon: AnimatedSwitcher(
-                      duration: AppMotion.isReduced(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 200),
-                      switchInCurve: Curves.easeOut,
-                      switchOutCurve: Curves.easeIn,
-                      transitionBuilder: (child, animation) => FadeTransition(
-                        opacity: animation,
-                        child: ScaleTransition(
-                          scale: Tween<double>(
-                            begin: 0.8,
-                            end: 1,
-                          ).animate(animation),
-                          child: child,
+            decoration: InputDecoration(
+              // Without a label above, the hint is a floating label: it
+              // rests in the field and lifts into a gap in the outline
+              // once the field is focused or filled.
+              labelText: floating ? widget.hint : null,
+              hintText: floating ? null : widget.hint,
+              hintStyle: AppTypography.typeBody.copyWith(
+                color: scheme.textMuted,
+              ),
+              labelStyle: AppTypography.typeBody.copyWith(
+                color: scheme.textMuted,
+              ),
+              floatingLabelStyle: AppTypography.typeBody.copyWith(
+                color: hasError
+                    ? errorColor
+                    : (_focused ? scheme.primary : scheme.textSecondary),
+                fontWeight: FontWeight.w600,
+              ),
+              constraints: const BoxConstraints(minHeight: 56),
+              filled: true,
+              fillColor: widget.enabled ? scheme.surface : scheme.disabledFill,
+              prefixIcon: widget.prefixIcon != null
+                  ? Icon(widget.prefixIcon, color: scheme.textMuted, size: 20)
+                  : null,
+              suffixIcon: widget.obscureText
+                  ? IconButton(
+                      focusNode: _toggleFocus,
+                      onPressed: () => setState(() => _obscured = !_obscured),
+                      // Cross-fade with a slight scale so the eye doesn't
+                      // snap between states. Instant under reduced motion.
+                      icon: AnimatedSwitcher(
+                        duration: AppMotion.isReduced(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 200),
+                        switchInCurve: Curves.easeOut,
+                        switchOutCurve: Curves.easeIn,
+                        transitionBuilder: (child, animation) => FadeTransition(
+                          opacity: animation,
+                          child: ScaleTransition(
+                            scale: Tween<double>(
+                              begin: 0.8,
+                              end: 1,
+                            ).animate(animation),
+                            child: child,
+                          ),
+                        ),
+                        child: Icon(
+                          _obscured ? AppIcons.eyeSlash : AppIcons.eye,
+                          key: ValueKey(_obscured),
+                          color: scheme.textMuted,
+                          size: 20,
                         ),
                       ),
-                      child: Icon(
-                        _obscured ? AppIcons.eyeSlash : AppIcons.eye,
-                        key: ValueKey(_obscured),
-                        color: scheme.textMuted,
-                        size: 20,
-                      ),
-                    ),
-                    tooltip: _obscured ? 'Show password' : 'Hide password',
-                  )
-                : (hasError
-                      ? Icon(
-                          AppIcons.warningCircle,
-                          color: errorColor,
-                          size: 20,
-                        )
-                      : null),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.space4,
-              vertical: AppSpacing.space4,
+                      tooltip: _obscured ? 'Show password' : 'Hide password',
+                    )
+                  : (hasError
+                        ? Icon(
+                            AppIcons.warningCircle,
+                            color: errorColor,
+                            size: 20,
+                          )
+                        : null),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.space4,
+                vertical: AppSpacing.space4,
+              ),
+              border: outline,
+              enabledBorder: outline,
+              focusedBorder: outline,
+              errorBorder: outline,
+              focusedErrorBorder: outline,
+              disabledBorder: outline,
+              // Errors are rendered by this widget's own helper/error row
+              // below, not Flutter's default error text, so spacing stays
+              // consistent with [reserveHelperSpace].
+              errorStyle: const TextStyle(height: 0, fontSize: 0),
             ),
-            border: outline,
-            enabledBorder: outline,
-            focusedBorder: outline,
-            errorBorder: outline,
-            focusedErrorBorder: outline,
-            disabledBorder: outline,
-            // Errors are rendered by this widget's own helper/error row
-            // below, not Flutter's default error text, so spacing stays
-            // consistent with [reserveHelperSpace].
-            errorStyle: const TextStyle(height: 0, fontSize: 0),
           ),
         ),
         if (hasError ||

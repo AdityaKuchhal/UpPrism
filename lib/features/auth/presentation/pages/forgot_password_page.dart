@@ -38,6 +38,9 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
   bool _sending = false;
   bool _sent = false;
   String? _emailError;
+
+  /// Bumped on every send so the same error shakes the field again.
+  int _attempt = 0;
   AuthFailure? _failure;
 
   Timer? _ticker;
@@ -75,6 +78,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
     FocusScope.of(context).unfocus();
     final error = AuthValidators.email(_email.text);
     setState(() {
+      _attempt++;
       _emailError = error;
       _failure = null;
     });
@@ -190,6 +194,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
               autofillHints: const [AutofillHints.email],
               textInputAction: TextInputAction.done,
               errorText: _emailError,
+              shakeTrigger: _attempt,
               onChanged: (_) {
                 if (_emailError != null || _failure != null) {
                   setState(() {
