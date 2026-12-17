@@ -470,6 +470,7 @@ class _WeekStrip extends ConsumerWidget {
                   child: Container(
                     margin: const EdgeInsets.symmetric(horizontal: 3),
                     constraints: const BoxConstraints(minHeight: 70),
+                    alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 6,
                       vertical: AppSpacing.space2,
@@ -485,6 +486,7 @@ class _WeekStrip extends ConsumerWidget {
                           : null,
                     ),
                     child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           DateFormat('E').format(day).substring(0, 2),

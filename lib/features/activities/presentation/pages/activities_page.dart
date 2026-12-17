@@ -317,13 +317,6 @@ class _ActivitiesPageState extends ConsumerState<ActivitiesPage> {
   }
 }
 
-Color _domainColor(BuildContext context, AppColorScheme scheme, String code) =>
-    AppColors.domainColorFor(
-      ResultsSections.nameOf(code),
-      isDark: Theme.of(context).brightness == Brightness.dark,
-    ) ??
-    scheme.primary;
-
 /// Soft top panel: context line, title, search with the filter button, and
 /// the area chips.
 class _Panel extends ConsumerWidget {
@@ -488,11 +481,7 @@ class _SearchFieldState extends ConsumerState<_SearchField> {
           alpha: focused ? 1 : (scheme.isDark ? 0.9 : 0.9),
         ),
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(
-          color: focused
-              ? scheme.primary
-              : (scheme.isDark ? scheme.border : Colors.white),
-        ),
+        border: Border.all(color: focused ? scheme.primary : scheme.hairline),
         boxShadow: [
           if (focused)
             BoxShadow(
@@ -658,10 +647,7 @@ class _PinnedSearch extends ConsumerWidget {
                     position: DecorationPosition.foreground,
                     decoration: BoxDecoration(
                       border: Border(
-                        bottom: BorderSide(
-                          color: scheme.border.withValues(alpha: 0.6),
-                          width: 0.5,
-                        ),
+                        bottom: BorderSide(color: scheme.hairline, width: 0.5),
                       ),
                     ),
                     // Same solid colour as the status bar strip.
@@ -699,7 +685,7 @@ class _FilterButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final edge = scheme.isDark ? scheme.border : Colors.white;
+    final edge = scheme.hairline;
     return Semantics(
       container: true,
       button: true,
@@ -793,9 +779,7 @@ class _Chip extends ConsumerWidget {
               color: scheme.surface.withValues(alpha: 0.85),
               shape: RoundedRectangleBorder(
                 borderRadius: radius,
-                side: BorderSide(
-                  color: scheme.isDark ? scheme.border : Colors.white,
-                ),
+                side: BorderSide(color: scheme.hairline),
               ),
               child: InkWell(borderRadius: radius, onTap: onTap, child: body),
             ),
@@ -853,7 +837,13 @@ class _Section extends ConsumerWidget {
                   child: Text(
                     title,
                     style: AppTypography.typeSection.copyWith(
-                      color: scheme.textPrimary,
+                      // Area names carry the area's colour.
+                      color:
+                          AppColors.domainColorFor(
+                            title,
+                            isDark: scheme.isDark,
+                          ) ??
+                          scheme.textPrimary,
                     ),
                   ),
                 ),
@@ -997,7 +987,6 @@ class _LibraryCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final accent = _domainColor(context, scheme, activity.domainCode);
     final level = _difficulty(activity.difficulty);
     final radius = BorderRadius.circular(AppRadius.xl);
     final body = Material(
@@ -1019,14 +1008,14 @@ class _LibraryCard extends ConsumerWidget {
                       child: Text(
                         level,
                         style: AppTypography.typeMicro.copyWith(
-                          color: done ? scheme.onPrimary : accent,
+                          color: done ? scheme.onPrimary : scheme.textSecondary,
                         ),
                       ),
                     ),
                     Icon(
                       domainIcon(activity.domainCode),
                       size: 20,
-                      color: done ? scheme.onPrimary : accent,
+                      color: done ? scheme.onPrimary : scheme.textSecondary,
                     ),
                   ],
                 ),
@@ -1042,7 +1031,7 @@ class _LibraryCard extends ConsumerWidget {
                   height: 1,
                   color: done
                       ? scheme.onPrimary.withValues(alpha: 0.3)
-                      : scheme.border,
+                      : scheme.hairline,
                 ),
                 const SizedBox(height: AppSpacing.space3),
                 if (done)
@@ -1126,7 +1115,7 @@ class _LibraryCard extends ConsumerWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: radius,
-        border: Border.all(color: scheme.cardBorder),
+        border: Border.all(color: scheme.hairline),
         boxShadow: scheme.isDark ? null : AppShadows.elev1,
       ),
       child: card,
