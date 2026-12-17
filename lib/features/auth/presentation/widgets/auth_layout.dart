@@ -50,9 +50,7 @@ class AuthCard extends ConsumerWidget {
         color: scheme.surface,
         borderRadius: AppRadius.xlRadius,
         boxShadow: AppShadows.elevation2(scheme.isDark),
-        border: scheme.isDark
-            ? AppShadows.darkElevationBorder(opacity: 0.14)
-            : null,
+        border: scheme.isDark ? Border.all(color: scheme.hairline) : null,
       ),
       child: child,
     );

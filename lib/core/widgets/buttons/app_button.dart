@@ -34,8 +34,7 @@ enum AppButtonVariant {
 /// - Primary: raised teal finish ([RaisedSurface]), on-primary label;
 ///   flat primary-strong while pressed. Pass [trailingIcon] (usually
 ///   `AppIcons.arrowRight`) for forward actions.
-/// - Secondary (the spec's "Outlined"): surface fill, 1px border-strong,
-///   primary-strong label.
+/// - Secondary: soft primary-tinted fill, no outline, primary-strong label.
 /// - Tertiary (the spec's "Text button"): no fill, primary-strong label.
 ///
 /// - Disabled: pass `onPressed: null`. Visually unambiguous (dedicated
@@ -56,6 +55,10 @@ class AppButton extends ConsumerWidget {
   final bool isLoading;
   final IconData? icon;
 
+  /// A custom mark before the label, in place of [icon] (a brand logo
+  /// that has to keep its own colours).
+  final Widget? leading;
+
   /// Shown after the label — the spec's trailing arrow on forward actions.
   final IconData? trailingIcon;
   final bool expand;
@@ -67,6 +70,7 @@ class AppButton extends ConsumerWidget {
     this.variant = AppButtonVariant.primary,
     this.isLoading = false,
     this.icon,
+    this.leading,
     this.trailingIcon,
     this.expand = true,
   });
@@ -96,6 +100,7 @@ class AppButton extends ConsumerWidget {
     required VoidCallback? onPressed,
     bool isLoading = false,
     IconData? icon,
+    Widget? leading,
     bool expand = true,
   }) : this(
          key: key,
@@ -104,6 +109,7 @@ class AppButton extends ConsumerWidget {
          variant: AppButtonVariant.secondary,
          isLoading: isLoading,
          icon: icon,
+         leading: leading,
          expand: expand,
        );
 
@@ -156,6 +162,7 @@ class AppButton extends ConsumerWidget {
       onPressed: disabled ? null : onPressed,
       isLoading: isLoading,
       icon: icon,
+      leading: leading,
       trailingIcon: trailingIcon,
       expand: expand,
       disabled: disabled,
@@ -170,6 +177,7 @@ class _ButtonShell extends StatefulWidget {
   final VoidCallback? onPressed;
   final bool isLoading;
   final IconData? icon;
+  final Widget? leading;
   final IconData? trailingIcon;
   final bool expand;
   final bool disabled;
@@ -181,6 +189,7 @@ class _ButtonShell extends StatefulWidget {
     required this.onPressed,
     required this.isLoading,
     required this.icon,
+    required this.leading,
     required this.trailingIcon,
     required this.expand,
     required this.disabled,
@@ -222,9 +231,9 @@ class _ButtonShellState extends State<_ButtonShell> {
         );
       case AppButtonVariant.secondary:
         return (
-          fill: scheme.surface,
+          fill: scheme.primary.withValues(alpha: scheme.isDark ? 0.14 : 0.08),
           text: scheme.primaryStrong,
-          border: scheme.borderStrong,
+          border: null,
         );
       case AppButtonVariant.tertiary:
         return (
@@ -236,9 +245,9 @@ class _ButtonShellState extends State<_ButtonShell> {
         return (fill: AppColors.error, text: Colors.white, border: null);
       case AppButtonVariant.destructiveOutline:
         return (
-          fill: Colors.transparent,
+          fill: AppColors.error.withValues(alpha: scheme.isDark ? 0.14 : 0.08),
           text: AppColors.error,
-          border: AppColors.error,
+          border: null,
         );
     }
   }
@@ -258,7 +267,13 @@ class _ButtonShellState extends State<_ButtonShell> {
             mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (widget.icon != null) ...[
+              if (widget.leading != null) ...[
+                Opacity(
+                  opacity: widget.disabled ? 0.5 : 1,
+                  child: widget.leading,
+                ),
+                const SizedBox(width: 10),
+              ] else if (widget.icon != null) ...[
                 Icon(widget.icon, size: 20, color: colors.text),
                 const SizedBox(width: 8),
               ],

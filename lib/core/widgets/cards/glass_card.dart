@@ -48,9 +48,7 @@ class GlassCard extends ConsumerWidget {
         AppMotion.isReduced(context);
 
     final glassSurface = scheme.surface.withValues(alpha: scheme.isDark ? 0.82 : 0.88);
-    final border = scheme.isDark
-        ? AppShadows.darkElevationBorder(opacity: 0.14)
-        : Border.all(color: scheme.border, width: 1);
+    final border = Border.all(color: scheme.hairline);
 
     final decoratedChild = Container(
       decoration: BoxDecoration(

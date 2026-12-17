@@ -85,7 +85,7 @@ class _CodeInputState extends ConsumerState<CodeInput> {
           focused && i == activeIndex && code.length < CodeInput.length;
       final borderColor = widget.hasError
           ? errorColor
-          : (isActive ? scheme.primary : scheme.borderStrong);
+          : (isActive ? scheme.primary : scheme.hairline);
 
       return Expanded(
         child: Padding(

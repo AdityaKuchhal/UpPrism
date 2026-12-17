@@ -496,18 +496,11 @@ class _InitialAvatar extends ConsumerWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: scheme.primaryTint,
-          border: Border.all(color: scheme.surface, width: 3),
-          boxShadow: [
-            BoxShadow(
-              color: scheme.primary.withValues(alpha: 0.15),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          color: scheme.surface,
+          border: Border.all(color: scheme.hairline),
         ),
         child: initial == null
-            ? Icon(AppIcons.smiley, size: 30, color: scheme.primary)
+            ? Icon(AppIcons.smiley, size: 30, color: scheme.textSecondary)
             // Decorative and a fixed-size circle: keep the letter inside it
             // at any text size.
             : Padding(
@@ -516,7 +509,7 @@ class _InitialAvatar extends ConsumerWidget {
                   child: Text(
                     initial,
                     style: AppTypography.typeTitle.copyWith(
-                      color: scheme.primary,
+                      color: scheme.textPrimary,
                     ),
                   ),
                 ),
@@ -594,7 +587,7 @@ class _DobField extends ConsumerWidget {
                         AppColors.error,
                         isDark: scheme.isDark,
                       )
-                    : scheme.border,
+                    : scheme.hairline,
                 width: hasError ? 2 : 1,
               ),
             ),
