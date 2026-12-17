@@ -4,19 +4,32 @@ import 'package:flutter/physics.dart';
 import '../theme/app_motion.dart';
 
 /// The selection pill on a spring: it slides to the new slot, overshoots
-/// it a little and settles back; at either end it squashes instead. A tap mid-slide carries on from the
-/// pill's current speed. Instant with Reduce Motion. Put it in a
-/// Positioned.fill under a row of [count] equal slots.
+/// it a little and settles back; at either end it squashes instead. A
+/// change mid-slide carries on from the pill's current speed. While
+/// [drag] is set the pill sits exactly there (in slots); when it clears,
+/// the pill springs to [index] from there at [releaseVelocity]. [lifted]
+/// grows it a little, as if picked up. Instant with Reduce Motion. Put it
+/// in a Positioned.fill under a row of [count] equal slots.
 class SpringPill extends StatefulWidget {
   final int index;
   final int count;
   final Widget child;
+
+  /// Where a finger holds the pill, in slots; null when not dragging.
+  final double? drag;
+
+  /// Slots per second the finger was moving when it let go.
+  final double releaseVelocity;
+  final bool lifted;
 
   const SpringPill({
     super.key,
     required this.index,
     required this.count,
     required this.child,
+    this.drag,
+    this.releaseVelocity = 0,
+    this.lifted = false,
   });
 
   @override
@@ -41,13 +54,21 @@ class _SpringPillState extends State<SpringPill>
   @override
   void didUpdateWidget(SpringPill old) {
     super.didUpdateWidget(old);
-    if (old.index == widget.index) return;
+    final drag = widget.drag;
+    if (drag != null) {
+      _x.stop();
+      _x.value = drag;
+      return;
+    }
+    final released = old.drag != null;
+    if (!released && old.index == widget.index) return;
     final to = widget.index.toDouble();
     if (AppMotion.isReduced(context)) {
       _x.value = to;
       return;
     }
-    _x.animateWith(SpringSimulation(_spring, _x.value, to, _x.velocity));
+    final speed = released ? widget.releaseVelocity : _x.velocity;
+    _x.animateWith(SpringSimulation(_spring, _x.value, to, speed));
   }
 
   @override
@@ -63,7 +84,12 @@ class _SpringPillState extends State<SpringPill>
         final slot = box.maxWidth / widget.count;
         return AnimatedBuilder(
           animation: _x,
-          child: widget.child,
+          child: AnimatedScale(
+            scale: widget.lifted && !AppMotion.isReduced(context) ? 1.06 : 1,
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOut,
+            child: widget.child,
+          ),
           builder: (context, child) {
             // Overshoot past either end squashes the pill against the
             // wall instead of pushing it out of the bar, where it was

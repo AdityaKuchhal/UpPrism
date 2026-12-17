@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../theme/app_colors.dart';
@@ -117,7 +118,12 @@ class AppBottomNav extends ConsumerWidget {
             ),
           ),
         ),
-        _bar(context, scheme),
+        _Bar(
+          currentIndex: currentIndex,
+          onTap: onTap,
+          items: items,
+          scheme: scheme,
+        ),
       ],
     );
   }
@@ -137,10 +143,101 @@ class AppBottomNav extends ConsumerWidget {
   /// Bottom padding for scroll content to clear the bar by 16.
   static double contentPadding(BuildContext context) =>
       bottomGap(context) + _barHeight + 16;
+}
 
-  Widget _bar(BuildContext context, AppColorScheme scheme) {
+/// The glass bar itself. Tap a tab, or hold anywhere on the bar and drag:
+/// the pill lifts, follows the finger (rubber-banding past either end),
+/// ticks as it crosses each tab, and on release springs to the nearest
+/// tab, carried a little further by a flick. The tab only changes on
+/// release.
+class _Bar extends StatefulWidget {
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+  final List<AppBottomNavItem> items;
+  final AppColorScheme scheme;
+
+  const _Bar({
+    required this.currentIndex,
+    required this.onTap,
+    required this.items,
+    required this.scheme,
+  });
+
+  @override
+  State<_Bar> createState() => _BarState();
+}
+
+class _BarState extends State<_Bar> {
+  // Pill position in slots while a finger holds it.
+  double? _drag;
+  // Finger minus pill centre, eased to zero so a grab away from the pill
+  // pulls it under the finger over a few frames instead of jumping.
+  double _offset = 0;
+  double _releaseVelocity = 0;
+  // Where the pill is headed after a release, until the route catches up.
+  int? _pending;
+
+  int get _count => widget.items.length;
+  int get _index => _pending ?? widget.currentIndex;
+
+  @override
+  void didUpdateWidget(_Bar old) {
+    super.didUpdateWidget(old);
+    if (widget.currentIndex == _pending ||
+        widget.currentIndex != old.currentIndex) {
+      _pending = null;
+    }
+  }
+
+  /// Past either end the pill gives a little, up to a fifth of a slot.
+  double _rubber(double x) {
+    final max = _count - 1.0;
+    double give(double over) => 0.2 * over / (over + 0.6);
+    if (x < 0) return -give(-x);
+    if (x > max) return max + give(x - max);
+    return x;
+  }
+
+  int _nearest(double x) => x.round().clamp(0, _count - 1);
+
+  void _start(DragStartDetails d, double slot) {
+    final finger = d.localPosition.dx / slot - 0.5;
+    final from = _index.toDouble();
+    // Grabbed on the pill: keep hold where it was grabbed.
+    _offset = (finger - from).abs() < 0.5 ? from - finger : 0;
+    setState(() => _drag = _rubber(finger + _offset));
+  }
+
+  void _update(DragUpdateDetails d, double slot) {
+    final before = _nearest(_drag ?? _index.toDouble());
+    _offset *= 0.8;
+    final finger = d.localPosition.dx / slot - 0.5;
+    final x = _rubber(finger + _offset);
+    if (_nearest(x) != before) HapticFeedback.selectionClick();
+    setState(() => _drag = x);
+  }
+
+  void _end(double velocity, double slot) {
+    final x = _drag;
+    if (x == null) return;
+    final speed = velocity / slot;
+    // A flick carries on a little past where the finger let go.
+    final target = _nearest(x + speed * 0.12);
+    setState(() {
+      _drag = null;
+      _releaseVelocity = speed;
+      _pending = target;
+    });
+    if (target != widget.currentIndex) widget.onTap(target);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = widget.scheme;
+    final dragging = _drag != null;
+    final highlight = dragging ? _nearest(_drag!) : _index;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, bottomGap(context)),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, AppBottomNav.bottomGap(context)),
       child: SoftGlass(
         borderRadius: _barRadius,
         opacity: 0.88,
@@ -149,36 +246,55 @@ class AppBottomNav extends ConsumerWidget {
         shadows: AppShadows.elevFloat,
         // 5 inside the 1px border: a 62pt capsule round 50pt slots.
         padding: const EdgeInsets.all(_inset),
-        // One pill under the row that springs to the selected slot.
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: SpringPill(
-                index: currentIndex,
-                count: items.length,
-                child: RaisedSurface(
-                  key: AppBottomNav.pillKey,
-                  borderRadius: _pillRadius,
-                  shadows: AppShadows.raisedSm(scheme),
-                  child: const SizedBox.expand(),
-                ),
-              ),
-            ),
-            Row(
-              children: [
-                for (var i = 0; i < items.length; i++)
-                  Expanded(
-                    child: _NavItem(
-                      item: items[i],
-                      selected: i == currentIndex,
-                      scheme: scheme,
-                      duration: _slide(context),
-                      onTap: () => onTap(i),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final slot = box.maxWidth / _count;
+            return GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragStart: (d) => _start(d, slot),
+              onHorizontalDragUpdate: (d) => _update(d, slot),
+              onHorizontalDragEnd: (d) =>
+                  _end(d.velocity.pixelsPerSecond.dx, slot),
+              onHorizontalDragCancel: () => _end(0, slot),
+              // One pill under the row that springs to the selected slot.
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: SpringPill(
+                      index: _index,
+                      count: _count,
+                      drag: _drag,
+                      releaseVelocity: _releaseVelocity,
+                      lifted: dragging,
+                      child: RaisedSurface(
+                        key: AppBottomNav.pillKey,
+                        borderRadius: _pillRadius,
+                        shadows: AppShadows.raisedSm(scheme),
+                        child: const SizedBox.expand(),
+                      ),
                     ),
                   ),
-              ],
-            ),
-          ],
+                  Row(
+                    children: [
+                      for (var i = 0; i < _count; i++)
+                        Expanded(
+                          child: _NavItem(
+                            item: widget.items[i],
+                            selected: i == highlight,
+                            pop: !dragging,
+                            scheme: scheme,
+                            duration: dragging
+                                ? Duration.zero
+                                : _slide(context),
+                            onTap: () => widget.onTap(i),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
@@ -200,6 +316,9 @@ Duration _slide(BuildContext context) => MediaQuery.disableAnimationsOf(context)
 class _NavItem extends StatelessWidget {
   final AppBottomNavItem item;
   final bool selected;
+
+  /// Whether the icon pops on becoming selected (not mid-drag).
+  final bool pop;
   final AppColorScheme scheme;
   final Duration duration;
   final VoidCallback onTap;
@@ -207,6 +326,7 @@ class _NavItem extends StatelessWidget {
   const _NavItem({
     required this.item,
     required this.selected,
+    required this.pop,
     required this.scheme,
     required this.duration,
     required this.onTap,
@@ -228,6 +348,7 @@ class _NavItem extends StatelessWidget {
         builder: (context, c, _) => _NavItemContent(
           item: item,
           selected: selected,
+          pop: pop,
           color: c ?? color,
           scheme: scheme,
         ),
@@ -258,12 +379,14 @@ const _maxLabelScale = 1.3;
 class _NavItemContent extends StatelessWidget {
   final AppBottomNavItem item;
   final bool selected;
+  final bool pop;
   final Color color;
   final AppColorScheme scheme;
 
   const _NavItemContent({
     required this.item,
     required this.selected,
+    required this.pop,
     required this.color,
     required this.scheme,
   });
@@ -313,7 +436,7 @@ class _NavItemContent extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _Pop(active: selected, child: _icon()),
+        _Pop(active: selected && pop, child: _icon()),
         const SizedBox(height: 2),
         // Tab labels scale with system text up to 1.3x, then shrink to fit
         // their tab if still too wide — keeps all four tabs on one row.
