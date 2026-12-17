@@ -16,6 +16,7 @@ import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/buttons/hold_to_confirm_button.dart';
 import '../../../../core/widgets/feedback/app_snackbar.dart';
 import '../../../../core/widgets/overlays/app_bottom_sheet.dart';
 import '../../../assessment/domain/results_sections.dart';
@@ -27,7 +28,7 @@ import '../../../onboarding/domain/models/child_model.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../../progress/data/assessment_history_repository.dart';
 import '../../data/child_export.dart';
-import '../widgets/delete_account_sheet.dart';
+import '../widgets/delete_account_dialog.dart';
 import '../../../../core/theme/app_icons.dart';
 
 // Profile tab (FT-053, spec 10.7.8/10.7.9). Bottom-nav tab, no back
@@ -163,23 +164,17 @@ class ProfilePage extends ConsumerWidget {
                       ref.read(authProvider.notifier).signOut();
                     },
                   ),
-                  const SizedBox(height: 8),
-                  Center(
-                    child: TextButton(
-                      key: const ValueKey('delete-account'),
-                      onPressed: () => _deleteAccount(context, ref, child),
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(160, 48),
-                        foregroundColor: _deleteColor(scheme),
-                      ),
-                      child: Text(
-                        'Delete account',
-                        style: AppTypography.typeBodyStrong.copyWith(
-                          fontSize: 14.5,
-                          color: _deleteColor(scheme),
-                        ),
-                      ),
-                    ),
+                  const SizedBox(height: 12),
+                  HoldToConfirmButton(
+                    key: const ValueKey('delete-account'),
+                    label: 'Hold to delete account',
+                    semanticLabel: 'Delete account',
+                    color: _deleteColor(scheme),
+                    background: scheme.isDark
+                        ? scheme.surface
+                        : Colors.white.withValues(alpha: 0.9),
+                    border: _deleteColor(scheme).withValues(alpha: 0.35),
+                    onConfirmed: () => _deleteAccount(context, ref, child),
                   ),
                 ],
               ),
@@ -190,17 +185,20 @@ class ProfilePage extends ConsumerWidget {
     );
   }
 
-  /// FT-055: confirm, delete on the server, then sign out. Sign-out
+  /// FT-055: held to open, confirmed by password, deleted on the server,
+  /// then sign out. Sign-out
   /// clears this parent's data on the device (user_scope.dart).
   Future<void> _deleteAccount(
     BuildContext context,
     WidgetRef ref,
     ChildModel? child,
   ) async {
-    final deleted = await showAppBottomSheet<bool>(
+    final deleted = await showDialog<bool>(
       context: context,
       useRootNavigator: true,
-      builder: (_) => DeleteAccountSheet(childName: child?.name),
+      barrierDismissible: false,
+      barrierColor: AppColors.scrim,
+      builder: (_) => DeleteAccountDialog(childName: child?.name),
     );
     if (deleted != true) return;
     if (child != null) {

@@ -193,7 +193,7 @@ void main() {
     expect(container.read(progressOpensDevelopmentProvider), isTrue);
   });
 
-  Future<void> openDeleteAccount(WidgetTester tester) async {
+  Future<void> holdDelete(WidgetTester tester, Duration hold) async {
     final button = find.byKey(const ValueKey('delete-account'));
     await tester.dragUntilVisible(
       button,
@@ -201,9 +201,16 @@ void main() {
       const Offset(0, -300),
     );
     await tester.pumpAndSettle();
-    await tester.tap(button);
+    final gesture = await tester.startGesture(tester.getCenter(button));
+    await tester.pump();
+    await tester.pump(hold);
+    await tester.pump(hold);
+    await gesture.up();
     await tester.pumpAndSettle();
   }
+
+  Future<void> openDeleteAccount(WidgetTester tester) =>
+      holdDelete(tester, const Duration(milliseconds: 800));
 
   Future<void> typePassword(WidgetTester tester, String text) async {
     await tester.enterText(
@@ -271,57 +278,95 @@ void main() {
     expect(exportFileName('', DateTime(2026, 1, 2)), 'upprism-2026-01-02.json');
   });
 
-  testWidgets('Delete account signs in again with the password, then deletes', (
-    tester,
-  ) async {
-    await pump(tester);
-    await openDeleteAccount(tester);
-    expect(find.text('Delete your account?'), findsOneWidget);
-    expect(find.textContaining("Maya's profile"), findsOneWidget);
+  group('Delete account', () {
+    testWidgets('letting go early opens nothing', (tester) async {
+      await pump(tester);
+      await holdDelete(tester, const Duration(milliseconds: 400));
+      expect(find.text('Delete your account?'), findsNothing);
+    });
 
-    // Nothing without the password.
-    await tester.tap(find.byKey(const ValueKey('delete-account-go')));
-    await tester.pumpAndSettle();
-    expect(account.calls, 0);
+    testWidgets('the right password counts down, then deletes', (tester) async {
+      await pump(tester);
+      await openDeleteAccount(tester);
+      expect(find.text('Delete your account?'), findsOneWidget);
+      expect(find.textContaining("Maya's profile"), findsOneWidget);
+      // Only Cancel: the password field confirms.
+      expect(find.text('Delete account'), findsNothing);
 
-    await typePassword(tester, 'secret');
-    await tester.tap(find.byKey(const ValueKey('delete-account-go')));
-    await tester.pumpAndSettle();
+      await typePassword(tester, 'secret');
+      // Nothing until typing pauses.
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(auth.signInCalls, 0);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(auth.signInCalls, 1);
+      expect(auth.lastSignInEmail, 'priya@example.com');
+      await tester.pump();
+      expect(find.text('Deleting in 3…'), findsOneWidget);
+      expect(account.calls, 0);
 
-    expect(auth.signInCalls, 1);
-    expect(auth.lastSignInEmail, 'priya@example.com');
-    expect(account.calls, 1);
-    expect(auth.signOutCalls, 1);
-    expect(find.text('Delete your account?'), findsNothing);
-  });
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(account.calls, 1);
+      expect(auth.signOutCalls, 1);
+      expect(find.text('Delete your account?'), findsNothing);
+    });
 
-  testWidgets('a wrong password or a failure deletes nothing', (tester) async {
-    await pump(tester);
-    await openDeleteAccount(tester);
+    testWidgets('Cancel during the countdown deletes nothing', (tester) async {
+      await pump(tester);
+      await openDeleteAccount(tester);
+      await typePassword(tester, 'secret');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(find.text('Deleting in 3…'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('delete-account-cancel')));
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(account.calls, 0);
+      expect(find.text('Delete your account?'), findsNothing);
+    });
 
-    auth.signInFailure = AuthFailure.wrongCredentials;
-    await typePassword(tester, 'nope');
-    await tester.tap(find.byKey(const ValueKey('delete-account-go')));
-    await tester.pumpAndSettle();
-    expect(find.text("That password didn't work. Try again."), findsOneWidget);
-    expect(account.calls, 0);
+    testWidgets('a wrong password or a failure deletes nothing', (
+      tester,
+    ) async {
+      await pump(tester);
+      await openDeleteAccount(tester);
 
-    auth.signInFailure = null;
-    account.failure = Exception('offline');
-    await tester.tap(find.byKey(const ValueKey('delete-account-go')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('nothing was removed'), findsOneWidget);
-    expect(find.text('Delete your account?'), findsOneWidget);
-  });
+      auth.signInFailure = AuthFailure.wrongCredentials;
+      await typePassword(tester, 'nope');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(find.text("That's not your password."), findsOneWidget);
+      expect(account.calls, 0);
 
-  testWidgets('a Google account confirms with Google, no password', (
-    tester,
-  ) async {
-    await pump(tester);
-    auth.provider = 'google';
-    await openDeleteAccount(tester);
-    expect(find.text("You'll confirm with Google first."), findsOneWidget);
-    expect(find.byKey(const ValueKey('delete-account-password')), findsNothing);
+      auth.signInFailure = null;
+      account.failure = Exception('offline');
+      await typePassword(tester, 'secret');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(account.calls, 1);
+      expect(find.textContaining('nothing was removed'), findsOneWidget);
+      expect(find.text('Delete your account?'), findsOneWidget);
+      expect(auth.signOutCalls, 0);
+    });
+
+    testWidgets('a Google account confirms with Google, no password', (
+      tester,
+    ) async {
+      await pump(tester);
+      auth.provider = 'google';
+      await openDeleteAccount(tester);
+      expect(
+        find.byKey(const ValueKey('delete-account-password')),
+        findsNothing,
+      );
+      expect(auth.googleCalls, 1);
+      expect(find.text('Deleting in 3…'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('delete-account-cancel')));
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(account.calls, 0);
+    });
   });
 
   group('Help and support', () {
