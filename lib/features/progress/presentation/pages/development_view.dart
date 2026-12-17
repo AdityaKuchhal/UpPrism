@@ -130,7 +130,7 @@ class _SummaryCard extends ConsumerWidget {
                         TextSpan(
                           text: '${ResultsSections.nameOf(f.key)}. ',
                           style: AppTypography.typeBodyStrong.copyWith(
-                            color: scheme.textPrimary,
+                            color: _domainColor(context, scheme, f.key),
                           ),
                         ),
                         TextSpan(text: f.text),
@@ -189,10 +189,8 @@ class _CheckInAgain extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Material(
-          color: scheme.isDark
-              ? scheme.surface
-              : Colors.white.withValues(alpha: 0.9),
-          shape: StadiumBorder(side: BorderSide(color: scheme.fieldBorder)),
+          color: scheme.primary.withValues(alpha: scheme.isDark ? 0.14 : 0.08),
+          shape: const StadiumBorder(),
           child: InkWell(
             customBorder: const StadiumBorder(),
             onTap: () async {
@@ -421,7 +419,7 @@ class _UnfinishedCard extends ConsumerWidget {
             ? scheme.surface.withValues(alpha: 0.6)
             : Colors.white.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: scheme.cardBorder),
+        border: Border.all(color: scheme.hairline),
       ),
       child: Row(
         children: [
