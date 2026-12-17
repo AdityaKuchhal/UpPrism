@@ -266,6 +266,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Communication'), findsOneWidget);
+      // Nothing has failed yet, so no error under the list.
+      expect(find.textContaining("Couldn't"), findsNothing);
     });
 
     testWidgets('several Emerging areas show the professional note', (

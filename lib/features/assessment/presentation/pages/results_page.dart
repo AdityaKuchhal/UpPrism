@@ -349,30 +349,6 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
                           AppSpacing.space5,
                           AppSpacing.space2,
                           AppSpacing.space5,
-                          0,
-                        ),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            "Couldn't save your focus areas. Check your "
-                            'connection and try again.',
-                            textAlign: TextAlign.center,
-                            style: AppTypography.typeCaption.copyWith(
-                              color: AppColors.statusFor(
-                                AppColors.error,
-                                isDark:
-                                    Theme.of(context).brightness ==
-                                    Brightness.dark,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.space5,
-                          AppSpacing.space2,
-                          AppSpacing.space5,
                           AppSpacing.space2,
                         ),
                         child: AppButton.primary(
