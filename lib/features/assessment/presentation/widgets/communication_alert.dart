@@ -65,10 +65,6 @@ class CommunicationAlert extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent =
-        AppColors.domainColorFor('Communication', isDark: isDark) ??
-        scheme.primary;
     final body = AppTypography.typeBody.copyWith(color: scheme.textSecondary);
 
     return Material(
@@ -80,15 +76,6 @@ class CommunicationAlert extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Icon(
-                AppIcons.chatCircle,
-                size: 32,
-                color: scheme.textPrimary,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.space4),
             Text(
               'Domain 8 of 8',
               style: AppTypography.typeLabel.copyWith(
@@ -157,7 +144,11 @@ class CommunicationAlert extends ConsumerWidget {
                     fill: scheme.surface,
                   ),
                   Center(
-                    child: Icon(AppIcons.arrowDown, size: 20, color: accent),
+                    child: Icon(
+                      AppIcons.arrowDown,
+                      size: 20,
+                      color: scheme.textSecondary,
+                    ),
                   ),
                   _ExampleStep(
                     title: 'Uses single words?',
@@ -165,12 +156,12 @@ class CommunicationAlert extends ConsumerWidget {
                     trailing: Text(
                       'Asked next',
                       style: AppTypography.typeLabel.copyWith(
-                        color: accent,
+                        color: scheme.textSecondary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    border: Colors.transparent,
-                    fill: accent.withValues(alpha: 0.08),
+                    border: scheme.hairline,
+                    fill: scheme.surface,
                   ),
                 ],
               ),
