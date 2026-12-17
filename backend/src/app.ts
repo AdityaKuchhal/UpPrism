@@ -77,7 +77,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
     next();
   });
 
-  // Unauthenticated, no rate limit, no Supabase dependency — Railway needs
+  // Unauthenticated, no rate limit, no Supabase dependency — Cloud Run needs
   // this to answer fast and reliably even if a downstream dependency is
   // degraded. Registered before the rate limiter below and not versioned
   // under /v1.
