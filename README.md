@@ -41,7 +41,7 @@ Work is tracked in Jira (project SCRUM).
 | Layer | Technology |
 |---|---|
 | Mobile | Flutter + Dart, Riverpod, GoRouter, Material 3 with the Sprout design system (Manrope + Inter) |
-| Backend | Node.js 24 + TypeScript + Express 5 (`backend/`), hosted on Railway |
+| Backend | Node.js 22 + TypeScript + Express 5 (`backend/`), hosted on Google Cloud Run (see `docs/deploy-cloud-run.md`) |
 | Data and auth | Supabase: PostgreSQL, Auth and Row-Level Security (`supabase/migrations/`) |
 | AI | Anthropic Messages API, called from the backend only |
 | Monitoring | Sentry (errors) and PostHog (product analytics), session replay off |
