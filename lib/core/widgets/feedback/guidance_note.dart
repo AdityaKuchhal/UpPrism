@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../safety/guidance.dart';
-import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
@@ -19,16 +18,17 @@ class GuidanceNote extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final info = AppColors.statusFor(AppColors.info, isDark: scheme.isDark);
     return Semantics(
       key: ValueKey('guidance-${guidance.id}'),
       container: true,
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.space4),
         decoration: BoxDecoration(
-          color: scheme.surface,
+          // A soft panel, no outline or coloured icon.
+          color: scheme.textPrimary.withValues(
+            alpha: scheme.isDark ? 0.06 : 0.04,
+          ),
           borderRadius: AppRadius.lgRadius,
-          border: Border.all(color: scheme.border),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -36,7 +36,11 @@ class GuidanceNote extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: ExcludeSemantics(
-                child: Icon(AppIcons.info, size: 20, color: info),
+                child: Icon(
+                  AppIcons.info,
+                  size: 20,
+                  color: scheme.textSecondary,
+                ),
               ),
             ),
             const SizedBox(width: AppSpacing.space3),
