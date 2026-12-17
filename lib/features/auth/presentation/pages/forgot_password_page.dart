@@ -184,7 +184,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
             AppTextField(
               key: const ValueKey('forgot-email'),
               controller: _email,
-              hint: 'Email address',
+              hint: 'Email',
               prefixIcon: AppIcons.envelopeSimple,
               keyboardType: TextInputType.emailAddress,
               autofillHints: const [AutofillHints.email],
