@@ -253,7 +253,7 @@ void main() {
       await open(tester);
       await tester.pumpAndSettle();
       expect(find.text("Maya's results"), findsOneWidget);
-      expect(find.text('Questionnaire · 3 December 2026'), findsOneWidget);
+      expect(find.text('Questionnaire, 3 December 2026'), findsOneWidget);
       expect(find.text('Domains to focus on'), findsOneWidget);
       expect(find.text('3 of 3'), findsOneWidget);
       expect(find.text('Still building'), findsOneWidget);
@@ -266,6 +266,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Communication'), findsOneWidget);
+      // Nothing has failed yet, so no error under the list.
+      expect(find.textContaining("Couldn't"), findsNothing);
     });
 
     testWidgets('several Emerging areas show the professional note', (

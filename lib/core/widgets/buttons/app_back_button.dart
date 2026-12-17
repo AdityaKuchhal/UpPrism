@@ -51,7 +51,7 @@ class AppBackButton extends ConsumerWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: scheme.surface,
-                  border: Border.all(color: scheme.border),
+                  border: Border.all(color: scheme.hairline),
                 ),
                 child: Icon(
                   icon,

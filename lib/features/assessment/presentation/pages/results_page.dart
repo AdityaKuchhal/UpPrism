@@ -260,7 +260,7 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
                               Text(
                                 results == null
                                     ? 'Questionnaire'
-                                    : 'Questionnaire · '
+                                    : 'Questionnaire, '
                                           '${DateFormat('d MMMM y').format(results.submittedAt.toLocal())}',
                                 style: AppTypography.typeLabel.copyWith(
                                   color: scheme.textSecondary,
@@ -341,30 +341,6 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
                                 ],
                               ],
                             ],
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.space5,
-                          AppSpacing.space2,
-                          AppSpacing.space5,
-                          0,
-                        ),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            "Couldn't save your focus areas. Check your "
-                            'connection and try again.',
-                            textAlign: TextAlign.center,
-                            style: AppTypography.typeCaption.copyWith(
-                              color: AppColors.statusFor(
-                                AppColors.error,
-                                isDark:
-                                    Theme.of(context).brightness ==
-                                    Brightness.dark,
-                              ),
-                            ),
                           ),
                         ),
                       ),
@@ -552,7 +528,7 @@ class _PlainCard extends ConsumerWidget {
     final scheme = ref.watch(activeColorSchemeProvider);
     final rows = <Widget>[];
     for (final result in results) {
-      if (rows.isNotEmpty) rows.add(Divider(height: 1, color: scheme.border));
+      if (rows.isNotEmpty) rows.add(Divider(height: 1, color: scheme.hairline));
       final accent =
           AppColors.domainColorFor(
             ResultsSections.nameOf(result.domainCode),
@@ -612,7 +588,7 @@ class _PlainCard extends ConsumerWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: scheme.border),
+        border: Border.all(color: scheme.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -827,7 +803,7 @@ class _DragFeedback extends ConsumerWidget {
           decoration: BoxDecoration(
             color: scheme.surface,
             borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: scheme.border),
+            border: Border.all(color: scheme.hairline),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.12),

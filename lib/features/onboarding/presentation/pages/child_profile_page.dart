@@ -387,7 +387,9 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
                       const _FieldLabel('Gender', optional: true),
                       Wrap(
                         spacing: AppSpacing.space2,
-                        runSpacing: AppSpacing.space2,
+                        // Chips keep 5pt of tap room above and below,
+                        // which already spaces the rows.
+                        runSpacing: 0,
                         children: [
                           for (final g in ChildGender.values)
                             AppFilterChip(
@@ -407,7 +409,9 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
                       ),
                       Wrap(
                         spacing: AppSpacing.space2,
-                        runSpacing: AppSpacing.space2,
+                        // Chips keep 5pt of tap room above and below,
+                        // which already spaces the rows.
+                        runSpacing: 0,
                         children: [
                           for (final r in CaregiverRelationship.values)
                             AppFilterChip(
@@ -594,7 +598,7 @@ class _DobField extends ConsumerWidget {
                         AppColors.error,
                         isDark: scheme.isDark,
                       )
-                    : scheme.border,
+                    : scheme.hairline,
                 width: hasError ? 2 : 1,
               ),
             ),

@@ -435,7 +435,7 @@ void main() {
 
     expect(find.text('Does Maya words?'), findsOneWidget);
     expect(
-      find.textContaining('Question 2 of 2 · simpler step', findRichText: true),
+      find.textContaining('Question 2 of 2, simpler step', findRichText: true),
       findsOneWidget,
     );
     expect(find.text('Earlier step'), findsOneWidget);
@@ -458,7 +458,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('1 of 2 answered'), findsOneWidget);
-        expect(find.textContaining('Next up · '), findsOneWidget);
+        expect(find.textContaining('Next up: ', findRichText: true), findsOneWidget);
         expect(find.textContaining('Her plan and dashboard'), findsOneWidget);
 
         await tester.tap(find.text('Continue questionnaire'));

@@ -288,7 +288,7 @@ class _ConsentRow extends ConsumerWidget {
                   onChanged: (v) => onChanged(v ?? false),
                   activeColor: scheme.primary,
                   checkColor: scheme.onPrimary,
-                  side: BorderSide(color: scheme.border, width: 1.5),
+                  side: BorderSide(color: scheme.controlEdge, width: 1.5),
                   shape: const RoundedRectangleBorder(
                     borderRadius: BorderRadius.all(Radius.circular(5)),
                   ),

@@ -79,7 +79,7 @@ class PreparingResults extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Questionnaire · '
+                  'Questionnaire, '
                   '${DateFormat('d MMMM y').format(DateTime.now())}',
                   style: AppTypography.typeLabel.copyWith(
                     color: scheme.textSecondary,
@@ -289,7 +289,7 @@ class CalculatingResults extends ConsumerWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: scheme.border),
+        border: Border.all(color: scheme.hairline),
       ),
       child: Column(
         children: [
@@ -406,18 +406,10 @@ class StepsLayout extends ConsumerWidget {
               children: [
                 const SizedBox(height: AppSpacing.space6),
                 Center(
-                  child: Container(
-                    width: 112,
-                    height: 112,
-                    decoration: BoxDecoration(
-                      color: scheme.primaryTint,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      AppIcons.flowerLotus,
-                      size: 56,
-                      color: scheme.primary,
-                    ),
+                  child: Icon(
+                    AppIcons.flowerLotus,
+                    size: 64,
+                    color: scheme.textPrimary,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.space5),
@@ -446,12 +438,12 @@ class StepsLayout extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: scheme.surface,
                     borderRadius: BorderRadius.circular(AppRadius.xl),
-                    border: Border.all(color: scheme.border),
+                    border: Border.all(color: scheme.hairline),
                   ),
                   child: Column(
                     children: [
                       for (var i = 0; i < steps.length; i++) ...[
-                        if (i > 0) Divider(height: 1, color: scheme.border),
+                        if (i > 0) Divider(height: 1, color: scheme.hairline),
                         steps[i],
                       ],
                     ],

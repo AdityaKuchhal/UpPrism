@@ -208,15 +208,6 @@ class _Detail extends ConsumerWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Container(
-                          width: 3,
-                          margin: const EdgeInsets.only(left: 2),
-                          decoration: BoxDecoration(
-                            color: color.withValues(alpha: 0.6),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.space3),
                         Expanded(
                           child: Text(
                             activity.benefits,
@@ -414,25 +405,13 @@ class _Panel extends ConsumerWidget {
               alignment: Alignment.topCenter,
               maxHeight: 200,
               child: ExcludeSemantics(
-                child: Container(
+                child: SizedBox(
                   width: 200,
                   height: 200,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      stops: const [0, 0.68],
-                      colors: [
-                        Colors.white.withValues(
-                          alpha: scheme.isDark ? 0.08 : 0.85,
-                        ),
-                        Colors.white.withValues(alpha: 0),
-                      ],
-                    ),
-                  ),
                   child: Icon(
                     domainIcon(activity.domainCode),
                     size: 88,
-                    color: color,
+                    color: scheme.textPrimary,
                   ),
                 ),
               ),
@@ -443,7 +422,6 @@ class _Panel extends ConsumerWidget {
             runSpacing: AppSpacing.space2,
             children: [
               _Chip(
-                icon: domainIcon(activity.domainCode),
                 text: domain,
                 color: _chipText(scheme, activity.domainCode, color),
               ),
@@ -515,11 +493,7 @@ class _CircleButton extends ConsumerWidget {
         ),
         child: Material(
           color: scheme.surface.withValues(alpha: scheme.isDark ? 0.6 : 0.75),
-          shape: CircleBorder(
-            side: BorderSide(
-              color: Colors.white.withValues(alpha: scheme.isDark ? 0.08 : 0.9),
-            ),
-          ),
+          shape: CircleBorder(side: BorderSide(color: scheme.hairline)),
           elevation: 0,
           child: InkWell(
             customBorder: const CircleBorder(),
@@ -552,9 +526,7 @@ class _Chip extends ConsumerWidget {
       decoration: BoxDecoration(
         color: scheme.surface.withValues(alpha: scheme.isDark ? 0.6 : 0.8),
         borderRadius: AppRadius.pillRadius,
-        border: Border.all(
-          color: Colors.white.withValues(alpha: scheme.isDark ? 0.08 : 0.9),
-        ),
+        border: Border.all(color: scheme.hairline),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -600,8 +572,9 @@ class _WhyForChild extends ConsumerWidget {
       margin: const EdgeInsets.only(top: AppSpacing.space4),
       padding: const EdgeInsets.all(AppSpacing.space4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: scheme.isDark ? 0.16 : 0.08),
+        color: scheme.surface.withValues(alpha: scheme.isDark ? 1 : 0.88),
         borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: scheme.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -660,7 +633,7 @@ class _MaterialsState extends ConsumerState<_Materials> {
       decoration: BoxDecoration(
         color: scheme.surface.withValues(alpha: scheme.isDark ? 1 : 0.88),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: scheme.border),
+        border: Border.all(color: scheme.hairline),
         boxShadow: scheme.isDark
             ? null
             : const [
@@ -811,7 +784,7 @@ class _Steps extends ConsumerWidget {
                         ),
                         if (i < steps.length - 1)
                           Expanded(
-                            child: Container(width: 2, color: scheme.border),
+                            child: Container(width: 2, color: scheme.hairline),
                           ),
                       ],
                     ),

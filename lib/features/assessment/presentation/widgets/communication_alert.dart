@@ -65,10 +65,6 @@ class CommunicationAlert extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent =
-        AppColors.domainColorFor('Communication', isDark: isDark) ??
-        scheme.primary;
     final body = AppTypography.typeBody.copyWith(color: scheme.textSecondary);
 
     return Material(
@@ -80,21 +76,6 @@ class CommunicationAlert extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.14),
-                  // Concentric with the card: its 28 radius less the 20
-                  // padding.
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                child: Icon(AppIcons.chatCircle, color: accent),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.space4),
             Text(
               'Domain 8 of 8',
               style: AppTypography.typeLabel.copyWith(
@@ -159,11 +140,15 @@ class CommunicationAlert extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    border: scheme.border,
+                    border: scheme.hairline,
                     fill: scheme.surface,
                   ),
                   Center(
-                    child: Icon(AppIcons.arrowDown, size: 20, color: accent),
+                    child: Icon(
+                      AppIcons.arrowDown,
+                      size: 20,
+                      color: scheme.textSecondary,
+                    ),
                   ),
                   _ExampleStep(
                     title: 'Uses single words?',
@@ -171,12 +156,12 @@ class CommunicationAlert extends ConsumerWidget {
                     trailing: Text(
                       'Asked next',
                       style: AppTypography.typeLabel.copyWith(
-                        color: accent,
+                        color: scheme.textSecondary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    border: accent.withValues(alpha: 0.35),
-                    fill: accent.withValues(alpha: 0.08),
+                    border: scheme.hairline,
+                    fill: scheme.surface,
                   ),
                 ],
               ),

@@ -157,6 +157,18 @@ class AppColorScheme {
       ? const Color(0xFFE1EEEA)
       : _mix(border, surface, 0.4);
 
+  /// Translucent edge for cards and rows: ink at low alpha, so it reads
+  /// the same on any surface instead of a solid tinted outline.
+  Color get hairline => isDark
+      ? Colors.white.withValues(alpha: 0.08)
+      : textPrimary.withValues(alpha: 0.07);
+
+  /// Resting outline of a checkbox: ink at alpha, still 3:1 against
+  /// the surface so the control reads as one.
+  Color get controlEdge => isDark
+      ? Colors.white.withValues(alpha: 0.5)
+      : textPrimary.withValues(alpha: 0.45);
+
   /// Row hairlines inside cards. Light: #E8F0EE in Sprout.
   Color get divider => isDark
       ? border

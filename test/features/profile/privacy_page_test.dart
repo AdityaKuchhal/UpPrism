@@ -97,9 +97,7 @@ void main() {
     );
     expect(find.text('Privacy Policy'), findsOneWidget);
     expect(
-      find.text(
-        'Accepted 6 December 2026 · version ${ConsentDocument.version}',
-      ),
+      find.text('Accepted 6 December 2026, version ${ConsentDocument.version}'),
       findsWidgets,
     );
   });

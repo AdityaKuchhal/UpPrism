@@ -321,7 +321,7 @@ class _SeenCard extends ConsumerWidget {
     final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
     final rows = <Widget>[];
     for (final skill in seen) {
-      if (rows.isNotEmpty) rows.add(Divider(height: 1, color: scheme.border));
+      if (rows.isNotEmpty) rows.add(Divider(height: 1, color: scheme.hairline));
       final prompt = fill(skill.prompt);
       final answer = Row(
         mainAxisSize: MainAxisSize.min,
@@ -408,7 +408,7 @@ class _Card extends ConsumerWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: scheme.border),
+        border: Border.all(color: scheme.hairline),
       ),
       child: child,
     );

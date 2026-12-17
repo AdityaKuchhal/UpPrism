@@ -39,29 +39,29 @@ class ErrorCode {
 
 abstract final class ErrorCatalogue {
   // ── 4.1 Authentication ────────────────────────────────────────────────
-  static const a01 = ErrorCode('A-01', 'Email or password is incorrect.');
+  static const a01 = ErrorCode('A-01', 'That email and password don’t match. Try again or reset your password.');
   static const a02 =
-      ErrorCode('A-02', 'Please verify your email before continuing.');
+      ErrorCode('A-02', 'Verify your email to continue.');
   static const a03 = ErrorCode(
     'A-03',
-    'That code is incorrect or has expired. Request a new one.',
+    'That code is wrong or has expired. Request a new one.',
   );
   static const a04 = ErrorCode(
     'A-04',
-    'An account may already exist. Try signing in or reset your password.',
+    'This email may already have an account. Try signing in.',
   );
   static const a05 = ErrorCode('A-05', 'Sign-in was cancelled.');
   static const a06 = ErrorCode(
     'A-06',
-    "We couldn't sign you in right now. Please try again.",
+    'Couldn’t sign you in. Try again or use your email.',
   );
   static const a07 =
-      ErrorCode('A-07', 'Your session expired. Please sign in again.');
+      ErrorCode('A-07', 'You’ve been signed out. Sign in again.');
   static const a08 =
       ErrorCode('A-08', 'This reset link has expired. Request a new one.');
   static const a09 = ErrorCode(
     'A-09',
-    'Too many attempts. Please wait a little and try again.',
+    'Too many tries. Wait a little and try again.',
   );
 
   // ── 4.2 Child profile and forms ───────────────────────────────────────

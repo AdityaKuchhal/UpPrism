@@ -35,6 +35,9 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
   bool _saving = false;
   final Map<AuthField, String> _errors = {};
 
+  /// Bumped on every save so the same error shakes the field again.
+  int _attempt = 0;
+
   @override
   void dispose() {
     _password.dispose();
@@ -53,6 +56,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
         AuthField.confirmPassword: e,
     };
     setState(() {
+      _attempt++;
       _errors
         ..clear()
         ..addAll(errors);
@@ -76,7 +80,10 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
         ref.read(passwordRecoveryProvider.notifier).expired();
         return;
       }
-      setState(() => _errors[f.field] = f.message);
+      setState(() {
+        _attempt++;
+        _errors[f.field] = f.message;
+      });
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -154,6 +161,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
               textInputAction: TextInputAction.next,
               errorText: _errors[AuthField.password],
               onChanged: (_) => _clearError(AuthField.password),
+              shakeTrigger: _attempt,
             ),
             const SizedBox(height: AppSpacing.space2 + 2),
             AppTextField(
@@ -166,6 +174,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
               textInputAction: TextInputAction.done,
               errorText: _errors[AuthField.confirmPassword],
               onChanged: (_) => _clearError(AuthField.confirmPassword),
+              shakeTrigger: _attempt,
               onSubmitted: (_) => _save(),
             ),
             const SizedBox(height: AppSpacing.space3),

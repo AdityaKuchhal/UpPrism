@@ -31,7 +31,6 @@ class InlineError extends ConsumerWidget {
       decoration: BoxDecoration(
         color: AppColors.error.withValues(alpha: scheme.isDark ? 0.16 : 0.08),
         borderRadius: AppRadius.mdRadius,
-        border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

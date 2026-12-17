@@ -18,49 +18,49 @@ class AuthFailure implements Exception {
   // ── The documented cases ────────────────────────────────────────────────
   static const wrongCredentials = AuthFailure(
     'A-01',
-    'Email or password is incorrect.',
+    'That email and password don’t match. Try again or reset your password.',
   );
   static const emailNotVerified = AuthFailure(
     'A-02',
-    'Please verify your email before continuing.',
+    'Verify your email to continue.',
   );
   static const wrongOrExpiredCode = AuthFailure(
     'A-03',
-    'That code is incorrect or has expired. Request a new one.',
+    'That code is wrong or has expired. Request a new one.',
     field: AuthField.code,
   );
   static const tooManyCodeAttempts = AuthFailure(
     'A-03',
-    'Too many tries for now. Wait a few minutes, then request a new code.',
+    'Too many tries. Wait a few minutes, then request a new code.',
     field: AuthField.code,
   );
   static const accountMayExist = AuthFailure(
     'A-04',
-    'An account may already exist. Try signing in or reset your password.',
+    'This email may already have an account. Try signing in.',
     field: AuthField.email,
   );
   static const tooManyRequests = AuthFailure(
     'A-09',
-    'Too many tries for now. Please wait a few minutes and try again.',
+    'Too many tries. Wait a few minutes and try again.',
   );
 
   /// Sign in locked after repeated wrong passwords, or Supabase's own
   /// limiter said no. Shown with a countdown.
   static const tooManySignInAttempts = AuthFailure(
     'A-09',
-    'Too many attempts. Please wait a little and try again.',
+    'Too many tries. Wait a little and try again.',
   );
   static const tooManyEmails = AuthFailure(
     'A-09',
-    'We’ve sent a few emails already. Please wait a moment before asking '
-        'for another.',
+    'We’ve sent a few emails already. Wait a minute before asking for '
+        'another.',
   );
 
   /// The reset link was used already, expired, was opened on a different
   /// device from the one that asked for it, or is just wrong.
   static const sessionExpired = AuthFailure(
     'A-07',
-    'Your session expired. Please sign in again.',
+    'You’ve been signed out. Sign in again.',
   );
   static const resetLinkExpired = AuthFailure(
     'A-08',
@@ -68,7 +68,7 @@ class AuthFailure implements Exception {
   );
   static const samePassword = AuthFailure(
     'C-01',
-    'Choose a password you haven’t used for this account before.',
+    'Use a password you haven’t used here before.',
     field: AuthField.password,
   );
 
@@ -77,15 +77,15 @@ class AuthFailure implements Exception {
   static const cancelled = AuthFailure('A-05', 'Sign-in was cancelled.');
   static const providerFailed = AuthFailure(
     'A-06',
-    'We couldn’t sign you in right now. Please try again.',
+    'Couldn’t sign you in. Try again or use your email.',
   );
   static const network = AuthFailure(
     'G-08',
-    'We couldn’t connect. Check your internet connection and try again.',
+    'Can’t connect. Check your internet and try again.',
   );
   static const unknown = AuthFailure(
     'G-00',
-    'Something went wrong. Please try again.',
+    'Something went wrong. Try again.',
   );
 
   /// The inline failure for an A-xx code the API sent (FT-071), so it
@@ -137,14 +137,14 @@ class AuthFailure implements Exception {
     if (code == 'weak_password' || msg.contains('password should be')) {
       return const AuthFailure(
         'C-01',
-        'Please choose a longer password.',
+        'Choose a longer password.',
         field: AuthField.password,
       );
     }
     if (code == 'email_address_invalid' || code == 'validation_failed') {
       return const AuthFailure(
         'C-01',
-        'That email address doesn’t look right. Check it and try again.',
+        'That doesn’t look like an email. Check for typos.',
         field: AuthField.email,
       );
     }

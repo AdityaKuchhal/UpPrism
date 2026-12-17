@@ -162,10 +162,10 @@ void main() {
 
         await _tapPrimary(tester, 'Create account');
 
-        expect(find.text('Please enter your name.'), findsOneWidget);
-        expect(find.text('Please enter your email address.'), findsOneWidget);
-        expect(find.text('Please choose a password.'), findsOneWidget);
-        expect(find.text('Please type your password again.'), findsOneWidget);
+        expect(find.text('Enter your name.'), findsOneWidget);
+        expect(find.text('Enter your email.'), findsOneWidget);
+        expect(find.text('Choose a password.'), findsOneWidget);
+        expect(find.text('Type your password again.'), findsOneWidget);
         expect(find.byType(SnackBar), findsNothing);
         expect(host.gateway.signUpCalls, 0);
       },
@@ -182,7 +182,7 @@ void main() {
       await _tapPrimary(tester, 'Create account');
 
       expect(find.text('Use at least 8 characters.'), findsOneWidget);
-      expect(find.text('The passwords don’t match.'), findsOneWidget);
+      expect(find.text('Passwords don’t match.'), findsOneWidget);
       expect(host.gateway.signUpCalls, 0);
     });
 
@@ -374,7 +374,7 @@ void main() {
       await _tapPrimary(tester, 'Sign in');
       await tester.pumpAndSettle();
 
-      expect(find.text('Email or password is incorrect.'), findsOneWidget);
+      expect(find.text('That email and password don’t match. Try again or reset your password.'), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
     });
 
@@ -402,7 +402,7 @@ void main() {
 
       await _tapPrimary(tester, 'Sign in');
       await tester.pumpAndSettle();
-      expect(find.text('Please enter your password.'), findsOneWidget);
+      expect(find.text('Enter your password.'), findsOneWidget);
 
       await _fillSignIn(tester, email: 'not-an-email');
       await _tapPrimary(tester, 'Sign in');

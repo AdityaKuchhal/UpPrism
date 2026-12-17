@@ -162,7 +162,7 @@ class _BonePainter extends CustomPainter {
       old.shine != shine;
 }
 
-/// The white card the real content sits in (surface, card border, xl
+/// The white card the real content sits in (surface, translucent edge, xl
 /// radius, soft lift in light), holding bones.
 class AppSkeletonCard extends ConsumerWidget {
   final Widget child;
@@ -185,7 +185,7 @@ class AppSkeletonCard extends ConsumerWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: scheme.cardBorder),
+        border: Border.all(color: scheme.hairline),
         boxShadow: scheme.isDark ? null : AppShadows.elev1,
       ),
       child: child,

@@ -142,7 +142,7 @@ class _ActivityCompletionPageState
                   color: scheme.surface.withValues(
                     alpha: scheme.isDark ? 1 : 0.85,
                   ),
-                  shape: CircleBorder(side: BorderSide(color: scheme.border)),
+                  shape: CircleBorder(side: BorderSide(color: scheme.hairline)),
                   child: InkWell(
                     customBorder: const CircleBorder(),
                     onTap: home,
@@ -167,26 +167,13 @@ class _ActivityCompletionPageState
                   height: 210,
                   child: Stack(
                     children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: RadialGradient(
-                            stops: const [0.45, 0.68],
-                            colors: [
-                              scheme.glow.withValues(
-                                alpha: scheme.isDark ? 0.18 : 0.45,
-                              ),
-                              scheme.glow.withValues(alpha: 0),
-                            ],
-                          ),
-                        ),
-                        alignment: Alignment.center,
+                      Center(
                         child: Icon(
                           activity == null
                               ? AppIcons.check
                               : domainIcon(activity.domainCode),
                           size: 92,
-                          color: accent,
+                          color: scheme.textPrimary,
                         ),
                       ),
                       Positioned(
@@ -246,7 +233,7 @@ class _ActivityCompletionPageState
                 decoration: BoxDecoration(
                   color: scheme.surface,
                   borderRadius: BorderRadius.circular(AppRadius.xl),
-                  border: Border.all(color: scheme.cardBorder),
+                  border: Border.all(color: scheme.hairline),
                   boxShadow: scheme.isDark ? null : AppShadows.elev3,
                 ),
                 child: Column(
@@ -426,7 +413,7 @@ class _Question extends ConsumerWidget {
                         color: scheme.isDark ? scheme.surface : Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: radius,
-                          side: BorderSide(color: scheme.cardBorder),
+                          side: BorderSide(color: scheme.hairline),
                         ),
                         shadowColor: Colors.transparent,
                         child: InkWell(
@@ -497,7 +484,7 @@ String _minutes(Duration d) {
   return '${m < 1 ? 1 : m} min';
 }
 
-/// "Next: <title>" under Back to home: a quiet outlined pill.
+/// "Next: <title>" under Back to home: a quiet soft-filled pill.
 class _NextButton extends ConsumerWidget {
   final String title;
   final VoidCallback onPressed;
@@ -513,10 +500,8 @@ class _NextButton extends ConsumerWidget {
       label: 'Next: $title',
       excludeSemantics: true,
       child: Material(
-        color: scheme.isDark
-            ? scheme.surface
-            : Colors.white.withValues(alpha: 0.88),
-        shape: StadiumBorder(side: BorderSide(color: scheme.fieldBorder)),
+        color: scheme.primary.withValues(alpha: scheme.isDark ? 0.14 : 0.08),
+        shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onPressed,

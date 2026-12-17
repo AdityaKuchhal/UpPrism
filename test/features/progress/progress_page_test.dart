@@ -255,7 +255,7 @@ void main() {
     ];
     await open(tester);
     expect(find.text('Progress'), findsOneWidget);
-    expect(find.textContaining('Maya · 2 years'), findsOneWidget);
+    expect(find.textContaining('Maya is 2 years'), findsOneWidget);
     expect(
       find.text(
         'Time you spend practising with Maya. This shows effort, '
@@ -264,13 +264,13 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Recent'), findsOneWidget);
-    expect(find.text('Cognitive · Yesterday'), findsOneWidget);
+    expect(find.text('Cognitive'), findsWidgets);
+    expect(find.text('Yesterday'), findsOneWidget);
     // Older rows use the short date so the line stays on one line.
     final two = _now.subtract(const Duration(days: 2));
     expect(
       find.text(
-        'Communication · '
-        '${DateFormat(two.year == _now.year ? 'EEE d MMM' : 'd MMM y').format(two)}',
+        DateFormat(two.year == _now.year ? 'EEE d MMM' : 'd MMM y').format(two),
       ),
       findsOneWidget,
     );
@@ -494,7 +494,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Not yet'), 200);
     expect(find.text('By focus area'), findsOneWidget);
     expect(find.text('1 this week'), findsOneWidget);
-    expect(find.text('Cognitive'), findsOneWidget);
+    expect(find.text('Cognitive'), findsWidgets);
     expect(
       find.textContaining(
         RegExp(r'improv|%|gain|better|score', caseSensitive: false),

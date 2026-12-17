@@ -327,7 +327,7 @@ Color _domainColor(BuildContext context, AppColorScheme scheme, String code) =>
 BoxDecoration _whiteCard(AppColorScheme scheme) => BoxDecoration(
   color: scheme.surface,
   borderRadius: BorderRadius.circular(AppRadius.xl),
-  border: Border.all(color: scheme.cardBorder),
+  border: Border.all(color: scheme.hairline),
   boxShadow: scheme.isDark ? null : AppShadows.elev1,
 );
 
@@ -370,7 +370,7 @@ class _Panel extends ConsumerWidget {
         children: [
           if (c != null)
             Text(
-              age == null ? c.name : '${c.name} · ${age.label}',
+              age == null ? c.name : '${c.name} is ${age.label}',
               style: AppTypography.typeLabel.copyWith(
                 color: scheme.textSecondary,
               ),
@@ -569,14 +569,10 @@ class _HistoryRow extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
           child: Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(domainIcon(entry.domainCode), color: color),
+              Icon(
+                domainIcon(entry.domainCode),
+                size: 22,
+                color: scheme.textSecondary,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -593,22 +589,35 @@ class _HistoryRow extends ConsumerWidget {
                     const SizedBox(height: 2),
                     // One line: the answers are in the row's details.
                     Text(
-                      '$area · $day',
+                      area,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.typeCaption.copyWith(
-                        color: scheme.textSecondary,
+                        color: color,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 12),
-              Text(
-                mins,
-                style: AppTypography.typeCaption.copyWith(
-                  color: scheme.textSecondary,
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    day,
+                    style: AppTypography.typeCaption.copyWith(
+                      color: scheme.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    mins,
+                    style: AppTypography.typeCaption.copyWith(
+                      color: scheme.textSecondary,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -724,22 +733,13 @@ class _NoPractice extends ConsumerWidget {
       child: Column(
         children: [
           ExcludeSemantics(
-            child: Container(
+            child: SizedBox(
               width: 170,
               height: 170,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    scheme.primary.withValues(alpha: 0.16),
-                    scheme.primary.withValues(alpha: 0),
-                  ],
-                ),
-              ),
               child: Icon(
                 AppIcons.flowerLotus,
                 size: 92,
-                color: scheme.primary,
+                color: scheme.textPrimary,
               ),
             ),
           ),
@@ -785,10 +785,8 @@ class _OutlinedPill extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
     return Material(
-      color: scheme.isDark
-          ? scheme.surface
-          : Colors.white.withValues(alpha: 0.88),
-      shape: StadiumBorder(side: BorderSide(color: scheme.fieldBorder)),
+      color: scheme.primary.withValues(alpha: scheme.isDark ? 0.14 : 0.08),
+      shape: const StadiumBorder(),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onPressed,

@@ -53,7 +53,7 @@ class AppCheckbox extends ConsumerWidget {
                       value: value,
                       onChanged: disabled ? null : (v) => onChanged!(v ?? false),
                       activeColor: scheme.primary,
-                      side: BorderSide(color: scheme.border, width: 1.5),
+                      side: BorderSide(color: scheme.controlEdge, width: 1.5),
                       shape: RoundedRectangleBorder(borderRadius: AppRadius.smRadius),
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),

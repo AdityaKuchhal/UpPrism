@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
@@ -19,6 +20,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/brand/brand_lockup.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
+import '../../../../core/widgets/feedback/shake.dart';
 import '../../../../core/widgets/cards/raised_surface.dart';
 import '../../../../core/widgets/inputs/app_text_field.dart';
 import '../../../onboarding/presentation/widgets/debug_intro_reset_button.dart';
@@ -64,6 +66,10 @@ class AuthPage extends ConsumerStatefulWidget {
 
 class _AuthPageState extends ConsumerState<AuthPage> {
   late bool _isSignUp = widget.initialIsSignUp;
+
+  /// Bumped on every submit and failure so an error that comes back
+  /// unchanged still shakes its field.
+  int _attempt = 0;
   bool _busy = false;
 
   // Create account
@@ -159,6 +165,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
 
   void _showFailure(AuthFailure f) {
     setState(() {
+      _attempt++;
       _errors[f.field] = f.message;
       _notice = null;
     });
@@ -181,6 +188,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
         AuthField.confirmPassword: e,
     };
     setState(() {
+      _attempt++;
       _errors
         ..clear()
         ..addAll(errors);
@@ -228,6 +236,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
         AuthField.password: e,
     };
     setState(() {
+      _attempt++;
       _errors
         ..clear()
         ..addAll(errors);
@@ -415,6 +424,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                                   const SizedBox(height: AppSpacing.space3),
                                   AppButton.secondary(
                                     label: 'Continue with Google',
+                                    leading: const _GoogleLogo(),
                                     onPressed: _busy ? null : _googleSignIn,
                                   ),
                                   // Apple sign-in is iOS only for launch.
@@ -481,18 +491,20 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       textInputAction: TextInputAction.next,
       errorText: _errors[AuthField.name],
       onChanged: (_) => _clearError(AuthField.name),
+      shakeTrigger: _attempt,
     ),
     const SizedBox(height: AppSpacing.space2 + 2),
     AppTextField(
       key: const ValueKey('signup-email'),
       controller: _email,
-      hint: 'Email address',
+      hint: 'Email',
       prefixIcon: AppIcons.envelopeSimple,
       keyboardType: TextInputType.emailAddress,
       autofillHints: const [AutofillHints.email],
       textInputAction: TextInputAction.next,
       errorText: _errors[AuthField.email],
       onChanged: (_) => _clearError(AuthField.email),
+      shakeTrigger: _attempt,
     ),
     const SizedBox(height: AppSpacing.space2 + 2),
     AppTextField(
@@ -505,6 +517,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       textInputAction: TextInputAction.next,
       errorText: _errors[AuthField.password],
       onChanged: (_) => _clearError(AuthField.password),
+      shakeTrigger: _attempt,
     ),
     const SizedBox(height: AppSpacing.space2 + 2),
     AppTextField(
@@ -517,6 +530,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       textInputAction: TextInputAction.done,
       errorText: _errors[AuthField.confirmPassword],
       onChanged: (_) => _clearError(AuthField.confirmPassword),
+      shakeTrigger: _attempt,
       onSubmitted: (_) => _createAccount(),
       // Reaching the last field scrolls Create account into view
       // above the keyboard (earlier fields don't move the page).
@@ -529,13 +543,14 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     AppTextField(
       key: const ValueKey('signin-email'),
       controller: _siEmail,
-      hint: 'Email address',
+      hint: 'Email',
       prefixIcon: AppIcons.envelopeSimple,
       keyboardType: TextInputType.emailAddress,
       autofillHints: const [AutofillHints.email],
       textInputAction: TextInputAction.next,
       errorText: _errors[AuthField.email],
       onChanged: (_) => _clearError(AuthField.email),
+      shakeTrigger: _attempt,
     ),
     const SizedBox(height: AppSpacing.space2 + 2),
     AppTextField(
@@ -548,6 +563,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       textInputAction: TextInputAction.done,
       errorText: _errors[AuthField.password],
       onChanged: (_) => _clearError(AuthField.password),
+      shakeTrigger: _attempt,
       onSubmitted: (_) => _signIn(),
       // Same for Sign in; the "Forgot password?" row sits in between.
       scrollPadding: _revealButtonBelow(16 + 48 + 4),
@@ -574,27 +590,31 @@ class _AuthPageState extends ConsumerState<AuthPage> {
         : scheme.textSecondary;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.space2),
-      child: Semantics(
-        liveRegion: true,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Icon(
-                error != null ? AppIcons.warningCircle : AppIcons.info,
-                size: 16,
-                color: color,
+      child: Shake(
+        // Not the text itself: the lock countdown changes it every second.
+        trigger: error == null ? null : (_errors[AuthField.form], _attempt),
+        child: Semantics(
+          liveRegion: true,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(
+                  error != null ? AppIcons.warningCircle : AppIcons.info,
+                  size: 16,
+                  color: color,
+                ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.space2),
-            Expanded(
-              child: Text(
-                text,
-                style: AppTypography.typeCaption.copyWith(color: color),
+              const SizedBox(width: AppSpacing.space2),
+              Expanded(
+                child: Text(
+                  text,
+                  style: AppTypography.typeCaption.copyWith(color: color),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -700,7 +720,7 @@ class _AuthTabs extends ConsumerWidget {
 /// and the form read as one movement. None with reduce motion on.
 Duration _tabMotion(BuildContext context) => AppMotion.isReduced(context)
     ? Duration.zero
-    : const Duration(milliseconds: 260);
+    : const Duration(milliseconds: 340);
 
 /// Cross-fades [child] when the tab changes and eases the height between
 /// the old and new content. With [slide], Create account content moves in
@@ -723,27 +743,41 @@ class _TabSwitch extends StatelessWidget {
     // zero duration; it asserts during layout.)
     if (AppMotion.isReduced(context)) return child;
     final duration = _tabMotion(context);
+    // Fade through: the old form is gone in the first 40% before the new
+    // one fades in, so the two never sit on top of each other, while the
+    // card eases to its new height underneath.
     return AnimatedSize(
       duration: duration,
-      curve: AppMotion.standardCurve,
+      curve: Curves.easeInOutCubic,
       alignment: Alignment.topCenter,
       child: AnimatedSwitcher(
         duration: duration,
-        switchInCurve: AppMotion.standardCurve,
-        switchOutCurve: Curves.easeInCubic,
         layoutBuilder: (current, previous) => Stack(
           alignment: Alignment.topCenter,
           children: [...previous, if (current != null) current],
         ),
         transitionBuilder: (child, animation) {
-          Widget out = FadeTransition(opacity: animation, child: child);
-          if (slide) {
-            final fromLeft = child.key == const ValueKey(true);
+          final incoming = child.key == ValueKey(isSignUp);
+          final opacity = CurvedAnimation(
+            parent: animation,
+            curve: incoming
+                ? const Interval(0.4, 1, curve: Curves.easeOut)
+                // Runs 1 → 0 on the way out, so this ends early.
+                : const Interval(0.6, 1, curve: Curves.easeIn),
+          );
+          Widget out = FadeTransition(opacity: opacity, child: child);
+          if (slide && incoming) {
             out = SlideTransition(
-              position: Tween<Offset>(
-                begin: Offset(fromLeft ? -0.06 : 0.06, 0),
-                end: Offset.zero,
-              ).animate(animation),
+              position:
+                  Tween<Offset>(
+                    begin: Offset(isSignUp ? -0.03 : 0.03, 0),
+                    end: Offset.zero,
+                  ).animate(
+                    CurvedAnimation(
+                      parent: animation,
+                      curve: const Interval(0.4, 1, curve: Curves.easeOutCubic),
+                    ),
+                  ),
               child: out,
             );
           }
@@ -825,6 +859,24 @@ class _OrDivider extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Google's four-colour G, as their sign-in branding asks for. It keeps
+/// its colours in both themes.
+class _GoogleLogo extends StatelessWidget {
+  const _GoogleLogo();
+
+  static const _svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
+      '<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>'
+      '<path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>'
+      '<path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>'
+      '<path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>'
+      '</svg>';
+
+  @override
+  Widget build(BuildContext context) =>
+      ExcludeSemantics(child: SvgPicture.string(_svg, width: 20, height: 20));
 }
 
 /// Apple's button is black with the Apple logo in both themes (their

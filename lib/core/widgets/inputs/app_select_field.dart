@@ -84,7 +84,7 @@ class AppSelectField<T> extends ConsumerWidget {
                   color: disabled ? scheme.disabledFill : scheme.surface,
                   borderRadius: AppRadius.mdRadius,
                   border: Border.all(
-                    color: hasError ? AppColors.error : scheme.border,
+                    color: hasError ? AppColors.error : scheme.hairline,
                     width: hasError ? 2 : 1,
                   ),
                 ),

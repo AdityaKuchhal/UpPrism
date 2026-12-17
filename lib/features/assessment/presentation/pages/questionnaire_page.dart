@@ -680,7 +680,7 @@ class _QuestionScreen extends ConsumerWidget {
           TextSpan(text: 'Question ${flow.questionNumber} of ${flow.total}'),
           if (flow.isSimplerStep)
             TextSpan(
-              text: ' · simpler step',
+              text: ', simpler step',
               style: TextStyle(color: scheme.primary),
             ),
         ],
@@ -833,23 +833,17 @@ class _QuestionScreen extends ConsumerWidget {
                 ),
                 if (flow.question.helperText case final helper?) ...[
                   const SizedBox(height: AppSpacing.space3),
-                  // Helper note: 2 px rule in the domain colour (deck slide 3).
+                  // Helper note: a soft panel, no accent rule.
                   Container(
-                    padding: const EdgeInsets.only(left: AppSpacing.space3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.space4,
+                      vertical: AppSpacing.space3,
+                    ),
                     decoration: BoxDecoration(
-                      border: Border(
-                        left: BorderSide(
-                          color:
-                              AppColors.domainColorFor(
-                                flow.domain.name,
-                                isDark:
-                                    Theme.of(context).brightness ==
-                                    Brightness.dark,
-                              ) ??
-                              scheme.primary,
-                          width: 2,
-                        ),
+                      color: scheme.textPrimary.withValues(
+                        alpha: scheme.isDark ? 0.06 : 0.04,
                       ),
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
                     ),
                     child: Text(
                       _fill(helper, childName, gender),
@@ -1202,7 +1196,7 @@ class _AnswerRow extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: scheme.surface,
                     borderRadius: radius,
-                    border: Border.all(color: scheme.border),
+                    border: Border.all(color: scheme.hairline),
                   ),
                   child: content,
                 ),
@@ -1212,7 +1206,7 @@ class _AnswerRow extends ConsumerWidget {
   }
 }
 
-/// "For ages 2 to 3 · Maya is 2 years, 8 months".
+/// "For ages 2 to 3", with "Maya is 2 years, 8 months" under it.
 class _AgeLine extends ConsumerWidget {
   final String band;
   final String? child;
@@ -1241,7 +1235,7 @@ class _AgeLine extends ConsumerWidget {
                     color: scheme.textPrimary,
                   ),
                 ),
-                if (child != null) TextSpan(text: ' · $child'),
+                if (child != null) TextSpan(text: '\n$child'),
               ],
             ),
             style: style,
@@ -1389,7 +1383,11 @@ class _EarlierStep extends ConsumerWidget {
       label: 'Earlier step, locked. $prompt Answered ${answer.label}.',
       excludeSemantics: true,
       child: CustomPaint(
-        painter: _DashedBorder(color: scheme.borderStrong),
+        painter: _DashedBorder(
+          color: scheme.textPrimary.withValues(
+            alpha: scheme.isDark ? 0.2 : 0.16,
+          ),
+        ),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.space4),
           child: Row(
@@ -1498,18 +1496,10 @@ class _Paused extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Center(
-                    child: Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceSoft,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        AppIcons.pauseFill,
-                        size: 36,
-                        color: scheme.primary,
-                      ),
+                    child: Icon(
+                      AppIcons.pauseFill,
+                      size: 40,
+                      color: scheme.textPrimary,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.space5),
@@ -1535,7 +1525,7 @@ class _Paused extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.space4),
                   Text(
                     '${flow.answeredCount} of ${flow.total} answered'
-                    '${minutes > 0 ? ' · about $minutes min left' : ''}',
+                    '${minutes > 0 ? ', about $minutes min left' : ''}',
                     textAlign: TextAlign.center,
                     style: AppTypography.typeLabel.copyWith(
                       color: scheme.textSecondary,
@@ -1654,7 +1644,7 @@ class _WelcomeBack extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: scheme.surface,
                     borderRadius: BorderRadius.circular(AppRadius.xl),
-                    border: Border.all(color: scheme.border),
+                    border: Border.all(color: scheme.hairline),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(AppSpacing.space4),
@@ -1699,12 +1689,29 @@ class _WelcomeBack extends ConsumerWidget {
                         const SizedBox(height: AppSpacing.space3),
                         _DomainSegments(progress: flow.domainProgress),
                         const SizedBox(height: AppSpacing.space4),
-                        Divider(height: 1, color: scheme.border),
+                        Divider(height: 1, color: scheme.hairline),
                         const SizedBox(height: AppSpacing.space4),
-                        Text(
-                          'Next up · ${flow.domain.name}',
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: 'Next up: ',
+                                style: TextStyle(color: scheme.textSecondary),
+                              ),
+                              TextSpan(
+                                text: flow.domain.name,
+                                style: TextStyle(
+                                  color:
+                                      AppColors.domainColorFor(
+                                        flow.domain.name,
+                                        isDark: scheme.isDark,
+                                      ) ??
+                                      scheme.primary,
+                                ),
+                              ),
+                            ],
+                          ),
                           style: AppTypography.typeLabel.copyWith(
-                            color: scheme.primary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -1775,19 +1782,10 @@ class _Seedling extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
     return ExcludeSemantics(
-      child: Container(
+      child: SizedBox(
         width: 160,
         height: 160,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(
-            colors: [
-              scheme.primary.withValues(alpha: 0.16),
-              scheme.primary.withValues(alpha: 0),
-            ],
-          ),
-        ),
-        child: Icon(AppIcons.flowerLotus, size: 88, color: scheme.primary),
+        child: Icon(AppIcons.flowerLotus, size: 88, color: scheme.textPrimary),
       ),
     );
   }
@@ -1821,7 +1819,7 @@ class _QuestionnaireComplete extends ConsumerWidget {
     final rows = <Widget>[];
     for (var i = 0; i < counts.length; i++) {
       if (counts[i].total == 0) continue;
-      if (rows.isNotEmpty) rows.add(Divider(height: 1, color: scheme.border));
+      if (rows.isNotEmpty) rows.add(Divider(height: 1, color: scheme.hairline));
       rows.add(
         _DomainReviewRow(
           name: QuestionnaireFlow.domains[i].name,
@@ -1890,7 +1888,7 @@ class _QuestionnaireComplete extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: scheme.surface,
                     borderRadius: BorderRadius.circular(AppRadius.xl),
-                    border: Border.all(color: scheme.border),
+                    border: Border.all(color: scheme.hairline),
                   ),
                   child: Material(
                     type: MaterialType.transparency,

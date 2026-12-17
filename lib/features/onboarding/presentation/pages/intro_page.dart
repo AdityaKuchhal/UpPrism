@@ -869,7 +869,7 @@ class _PagerDots extends ConsumerWidget {
   }
 }
 
-/// "Ages 1 to 5 · Private by default". Wraps onto two lines on narrow
+/// "Ages 1 to 5" and "Private by default". Wraps onto two lines on narrow
 /// phones or at large text sizes.
 class _TrustLine extends ConsumerWidget {
   const _TrustLine();
@@ -896,11 +896,10 @@ class _TrustLine extends ConsumerWidget {
       child: Wrap(
         alignment: WrapAlignment.center,
         crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: AppSpacing.space2,
+        spacing: AppSpacing.space5,
         runSpacing: AppSpacing.space1,
         children: [
           item(AppIcons.users, IntroCopy.trustAges),
-          Text('·', style: style),
           item(AppIcons.shield, IntroCopy.trustPrivate),
         ],
       ),

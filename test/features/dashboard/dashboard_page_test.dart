@@ -210,7 +210,7 @@ void main() {
     expect(find.text('Communication'), findsWidgets);
     expect(find.text('Daily Living'), findsWidgets);
     expect(find.text('Building'), findsOneWidget);
-    expect(find.text("Today's pick · Communication"), findsOneWidget);
+    expect(find.text("Today's pick"), findsOneWidget);
     expect(find.text('Story time together'), findsOneWidget);
     expect(find.text('Also for today'), findsOneWidget);
     expect(find.text('1 of 3 done'), findsOneWidget);
@@ -219,7 +219,7 @@ void main() {
 
   testWidgets('Start opens the activity', (tester) async {
     await open(tester);
-    await tester.tap(find.text('Start · 10 min'));
+    await tester.tap(find.text('Start'));
     await tester.pumpAndSettle();
     expect(find.text('Activity a-1'), findsOneWidget);
   });

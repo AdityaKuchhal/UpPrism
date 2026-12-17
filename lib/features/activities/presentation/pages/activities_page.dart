@@ -317,13 +317,6 @@ class _ActivitiesPageState extends ConsumerState<ActivitiesPage> {
   }
 }
 
-Color _domainColor(BuildContext context, AppColorScheme scheme, String code) =>
-    AppColors.domainColorFor(
-      ResultsSections.nameOf(code),
-      isDark: Theme.of(context).brightness == Brightness.dark,
-    ) ??
-    scheme.primary;
-
 /// Soft top panel: context line, title, search with the filter button, and
 /// the area chips.
 class _Panel extends ConsumerWidget {
@@ -354,7 +347,7 @@ class _Panel extends ConsumerWidget {
     final scheme = ref.watch(activeColorSchemeProvider);
     final top = MediaQuery.paddingOf(ctx).top;
     return Container(
-      padding: EdgeInsets.fromLTRB(0, top + 8, 0, 20),
+      padding: EdgeInsets.fromLTRB(0, top + 8, 0, 0),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -410,27 +403,42 @@ class _Panel extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(height: 18),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            clipBehavior: Clip.none,
-            child: Row(
-              children: [
-                _Chip(
-                  label: 'All',
-                  selected: filters.domain == null,
-                  onTap: () => onDomain(null),
-                ),
-                for (final d in QuestionnaireFlow.domains) ...[
-                  const SizedBox(width: AppSpacing.space2),
-                  _Chip(
-                    label: d.name,
-                    selected: filters.domain == d.code,
-                    onTap: () => onDomain(d.code),
-                  ),
-                ],
+          const SizedBox(height: 10),
+          // Clipped to the panel, with room above and below for the chip
+          // shadow, and faded at the sides so a cut-off chip doesn't end
+          // on a hard edge.
+          ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (rect) => const LinearGradient(
+              colors: [
+                Colors.transparent,
+                Colors.black,
+                Colors.black,
+                Colors.transparent,
               ],
+              stops: [0, 0.04, 0.9, 1],
+            ).createShader(rect),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              // Bottom room for the selected chip's shadow (6 down, 14 blur).
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 22),
+              child: Row(
+                children: [
+                  _Chip(
+                    label: 'All',
+                    selected: filters.domain == null,
+                    onTap: () => onDomain(null),
+                  ),
+                  for (final d in QuestionnaireFlow.domains) ...[
+                    const SizedBox(width: AppSpacing.space2),
+                    _Chip(
+                      label: d.name,
+                      selected: filters.domain == d.code,
+                      onTap: () => onDomain(d.code),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ],
@@ -488,11 +496,7 @@ class _SearchFieldState extends ConsumerState<_SearchField> {
           alpha: focused ? 1 : (scheme.isDark ? 0.9 : 0.9),
         ),
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(
-          color: focused
-              ? scheme.primary
-              : (scheme.isDark ? scheme.border : Colors.white),
-        ),
+        border: Border.all(color: focused ? scheme.primary : scheme.hairline),
         boxShadow: [
           if (focused)
             BoxShadow(
@@ -658,10 +662,7 @@ class _PinnedSearch extends ConsumerWidget {
                     position: DecorationPosition.foreground,
                     decoration: BoxDecoration(
                       border: Border(
-                        bottom: BorderSide(
-                          color: scheme.border.withValues(alpha: 0.6),
-                          width: 0.5,
-                        ),
+                        bottom: BorderSide(color: scheme.hairline, width: 0.5),
                       ),
                     ),
                     // Same solid colour as the status bar strip.
@@ -699,7 +700,7 @@ class _FilterButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final edge = scheme.isDark ? scheme.border : Colors.white;
+    final edge = scheme.hairline;
     return Semantics(
       container: true,
       button: true,
@@ -767,9 +768,10 @@ class _Chip extends ConsumerWidget {
       color: selected ? scheme.onPrimary : scheme.textPrimary,
     );
     final body = Container(
-      // 48 tall: the spec's 40 chip padded to the minimum tap target.
-      constraints: const BoxConstraints(minHeight: 48),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      // 38 tall to look at; the padding below takes the tap area to 48.
+      // Grows with the label at large text sizes.
+      constraints: const BoxConstraints(minHeight: 38),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       // Sized to the label, also inside a Wrap.
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -777,28 +779,37 @@ class _Chip extends ConsumerWidget {
       ),
     );
     final radius = BorderRadius.circular(AppRadius.pill);
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      excludeSemantics: true,
-      child: selected
-          ? RaisedSurface(
+    final chip = selected
+        ? RaisedSurface(
+            borderRadius: radius,
+            shadows: AppShadows.raisedSm(scheme),
+            borderColor: Colors.white.withValues(alpha: 0.08),
+            child: InkWell(borderRadius: radius, onTap: onTap, child: body),
+          )
+        : Material(
+            color: scheme.surface.withValues(alpha: 0.85),
+            shape: RoundedRectangleBorder(
               borderRadius: radius,
-              shadows: AppShadows.raisedSm(scheme),
-              borderColor: Colors.white.withValues(alpha: 0.08),
-              child: InkWell(borderRadius: radius, onTap: onTap, child: body),
-            )
-          : Material(
-              color: scheme.surface.withValues(alpha: 0.85),
-              shape: RoundedRectangleBorder(
-                borderRadius: radius,
-                side: BorderSide(
-                  color: scheme.isDark ? scheme.border : Colors.white,
-                ),
-              ),
-              child: InkWell(borderRadius: radius, onTap: onTap, child: body),
+              side: BorderSide(color: scheme.hairline),
             ),
+            child: InkWell(borderRadius: radius, onTap: onTap, child: body),
+          );
+    // Taps on the 5pt above and below the chip still count, so the tap
+    // area stays 48 tall. The semantics node is the chip itself.
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      excludeFromSemantics: true,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Semantics(
+          button: true,
+          selected: selected,
+          label: label,
+          excludeSemantics: true,
+          child: chip,
+        ),
+      ),
     );
   }
 }
@@ -853,7 +864,13 @@ class _Section extends ConsumerWidget {
                   child: Text(
                     title,
                     style: AppTypography.typeSection.copyWith(
-                      color: scheme.textPrimary,
+                      // Area names carry the area's colour.
+                      color:
+                          AppColors.domainColorFor(
+                            title,
+                            isDark: scheme.isDark,
+                          ) ??
+                          scheme.textPrimary,
                     ),
                   ),
                 ),
@@ -997,7 +1014,6 @@ class _LibraryCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final accent = _domainColor(context, scheme, activity.domainCode);
     final level = _difficulty(activity.difficulty);
     final radius = BorderRadius.circular(AppRadius.xl);
     final body = Material(
@@ -1019,14 +1035,14 @@ class _LibraryCard extends ConsumerWidget {
                       child: Text(
                         level,
                         style: AppTypography.typeMicro.copyWith(
-                          color: done ? scheme.onPrimary : accent,
+                          color: done ? scheme.onPrimary : scheme.textSecondary,
                         ),
                       ),
                     ),
                     Icon(
                       domainIcon(activity.domainCode),
                       size: 20,
-                      color: done ? scheme.onPrimary : accent,
+                      color: done ? scheme.onPrimary : scheme.textSecondary,
                     ),
                   ],
                 ),
@@ -1042,7 +1058,7 @@ class _LibraryCard extends ConsumerWidget {
                   height: 1,
                   color: done
                       ? scheme.onPrimary.withValues(alpha: 0.3)
-                      : scheme.border,
+                      : scheme.hairline,
                 ),
                 const SizedBox(height: AppSpacing.space3),
                 if (done)
@@ -1126,7 +1142,7 @@ class _LibraryCard extends ConsumerWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: radius,
-        border: Border.all(color: scheme.cardBorder),
+        border: Border.all(color: scheme.hairline),
         boxShadow: scheme.isDark ? null : AppShadows.elev1,
       ),
       child: card,

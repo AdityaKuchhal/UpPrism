@@ -1,29 +1,52 @@
 <!DOCTYPE html>
 <html lang="en">
-  <body style="margin:0;padding:0;background:#F3F8F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#13302B;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F8F6;padding:32px 16px;">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="supported-color-schemes" content="light dark">
+    <title>Your UpPrism code</title>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+      body, td { font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+      a { text-decoration: none; }
+      @media (prefers-color-scheme: dark) {
+        .bg { background: #0B1718 !important; }
+        .card { background: #122223 !important; }
+        .ink { color: #F1F6F5 !important; }
+        .soft { color: #AABCBA !important; }
+        .brand { color: #74C2B5 !important; }
+        .code { background: #1A2F30 !important; color: #F1F6F5 !important; }
+        .btn { background: #74C2B5 !important; color: #0B1718 !important; }
+        .link { color: #8ED8CB !important; }
+        .rule { border-top-color: rgba(255,255,255,0.08) !important; }
+      }
+    </style>
+  </head>
+  <body class="bg" style="margin:0;padding:0;background:#F6FBFA;color:#112E30;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Your code is {{ .Token }}. It works for 15 minutes.</div>
+    <table role="presentation" class="bg" width="100%" cellpadding="0" cellspacing="0" style="background:#F6FBFA;padding:40px 16px;">
       <tr>
         <td align="center">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#FFFFFF;border-radius:24px;padding:32px 28px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;">
             <tr>
-              <td style="font-size:22px;font-weight:800;color:#1F6B5E;padding-bottom:20px;">UpPrism</td>
+              <td class="brand" style="font-size:20px;font-weight:800;letter-spacing:-0.3px;color:#145C53;padding:0 8px 20px;">UpPrism</td>
             </tr>
+          </table>
+          <table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#FFFFFF;border-radius:24px;">
             <tr>
-              <td style="font-size:20px;font-weight:700;padding-bottom:8px;">Verify your email</td>
-            </tr>
-            <tr>
-              <td style="font-size:16px;line-height:24px;color:#4A605B;padding-bottom:24px;">
-                Enter this code in the app to finish creating your account.
+              <td style="padding:36px 32px 32px;">
+                <div class="ink" style="font-size:24px;line-height:32px;font-weight:800;letter-spacing:-0.4px;color:#112E30;">Your code</div>
+                <div class="soft" style="font-size:16px;line-height:24px;color:#536868;padding:8px 0 28px;">Enter it in UpPrism to finish creating your account.</div>
+                <div class="code" style="background:#EEF5F3;border-radius:18px;padding:22px 0 22px 12px;text-align:center;font-size:36px;line-height:40px;font-weight:800;letter-spacing:12px;color:#112E30;font-variant-numeric:tabular-nums;">{{ .Token }}</div>
+                <div class="soft" style="font-size:14px;line-height:21px;color:#536868;padding-top:24px;">It works for 15 minutes. If it runs out, tap Resend in the app for a new one.</div>
               </td>
             </tr>
+          </table>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;">
             <tr>
-              <td align="center" style="padding-bottom:24px;">
-                <div style="display:inline-block;font-size:34px;font-weight:800;letter-spacing:10px;padding:14px 22px;border-radius:16px;background:#E6F2EE;color:#13302B;">{{ .Token }}</div>
-              </td>
-            </tr>
-            <tr>
-              <td style="font-size:14px;line-height:21px;color:#4A605B;">
-                The code works for 15 minutes. If you didn’t try to create an UpPrism account, you can ignore this email.
+              <td class="soft" style="font-size:12px;line-height:18px;color:#536868;padding:20px 8px 0;">
+                Didn’t try to create an UpPrism account? You can ignore this email. Nobody can use your email without this code.
               </td>
             </tr>
           </table>

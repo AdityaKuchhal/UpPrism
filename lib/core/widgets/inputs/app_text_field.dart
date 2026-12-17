@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../theme/app_colors.dart';
+import '../../theme/app_motion.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
 import '../../theme/app_icons.dart';
+import '../feedback/shake.dart';
 
 /// A text field (Frontend Spec v3 §6.2): minimum 56dp height (grows for
 /// large text scale, never clips), radius 16, theme `surface` fill, 1px
@@ -46,6 +48,11 @@ class AppTextField extends ConsumerStatefulWidget {
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
 
+  /// Change this on every submit (a counter) so the field shakes again
+  /// when the same error comes back. The field also shakes whenever
+  /// [errorText] itself changes.
+  final Object? shakeTrigger;
+
   /// Room kept visible around the field when it scrolls into view above
   /// the keyboard. Make the bottom larger on a form's last field so the
   /// submit button below it comes into view too.
@@ -69,6 +76,7 @@ class AppTextField extends ConsumerStatefulWidget {
     this.enabled = true,
     this.textInputAction,
     this.onSubmitted,
+    this.shakeTrigger,
     this.scrollPadding = const EdgeInsets.all(20),
   });
 
@@ -109,8 +117,13 @@ class _AppTextFieldState extends ConsumerState<AppTextField> {
 
     final borderColor = hasError
         ? errorColor
-        : (_focused ? scheme.primary : scheme.borderStrong);
+        : (_focused ? scheme.primary : scheme.hairline);
     final borderWidth = _focused || hasError ? 2.0 : 1.0;
+    final floating = widget.label == null && widget.hint != null;
+    final outline = OutlineInputBorder(
+      borderRadius: AppRadius.lgRadius,
+      borderSide: BorderSide(color: borderColor, width: borderWidth),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,13 +135,8 @@ class _AppTextFieldState extends ConsumerState<AppTextField> {
           ),
           const SizedBox(height: AppSpacing.space2),
         ],
-        Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          decoration: BoxDecoration(
-            color: widget.enabled ? scheme.surface : scheme.disabledFill,
-            borderRadius: AppRadius.lgRadius,
-            border: Border.all(color: borderColor, width: borderWidth),
-          ),
+        Shake(
+          trigger: hasError ? (widget.errorText, widget.shakeTrigger) : null,
           child: TextFormField(
             controller: widget.controller,
             focusNode: _focus,
@@ -145,10 +153,26 @@ class _AppTextFieldState extends ConsumerState<AppTextField> {
               color: widget.enabled ? scheme.textPrimary : scheme.disabledText,
             ),
             decoration: InputDecoration(
-              hintText: widget.hint,
+              // Without a label above, the hint is a floating label: it
+              // rests in the field and lifts into a gap in the outline
+              // once the field is focused or filled.
+              labelText: floating ? widget.hint : null,
+              hintText: floating ? null : widget.hint,
               hintStyle: AppTypography.typeBody.copyWith(
                 color: scheme.textMuted,
               ),
+              labelStyle: AppTypography.typeBody.copyWith(
+                color: scheme.textMuted,
+              ),
+              floatingLabelStyle: AppTypography.typeBody.copyWith(
+                color: hasError
+                    ? errorColor
+                    : (_focused ? scheme.primary : scheme.textSecondary),
+                fontWeight: FontWeight.w600,
+              ),
+              constraints: const BoxConstraints(minHeight: 56),
+              filled: true,
+              fillColor: widget.enabled ? scheme.surface : scheme.disabledFill,
               prefixIcon: widget.prefixIcon != null
                   ? Icon(widget.prefixIcon, color: scheme.textMuted, size: 20)
                   : null,
@@ -156,10 +180,30 @@ class _AppTextFieldState extends ConsumerState<AppTextField> {
                   ? IconButton(
                       focusNode: _toggleFocus,
                       onPressed: () => setState(() => _obscured = !_obscured),
-                      icon: Icon(
-                        _obscured ? AppIcons.eyeSlash : AppIcons.eye,
-                        color: scheme.textMuted,
-                        size: 20,
+                      // Cross-fade with a slight scale so the eye doesn't
+                      // snap between states. Instant under reduced motion.
+                      icon: AnimatedSwitcher(
+                        duration: AppMotion.isReduced(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 200),
+                        switchInCurve: Curves.easeOut,
+                        switchOutCurve: Curves.easeIn,
+                        transitionBuilder: (child, animation) => FadeTransition(
+                          opacity: animation,
+                          child: ScaleTransition(
+                            scale: Tween<double>(
+                              begin: 0.8,
+                              end: 1,
+                            ).animate(animation),
+                            child: child,
+                          ),
+                        ),
+                        child: Icon(
+                          _obscured ? AppIcons.eyeSlash : AppIcons.eye,
+                          key: ValueKey(_obscured),
+                          color: scheme.textMuted,
+                          size: 20,
+                        ),
                       ),
                       tooltip: _obscured ? 'Show password' : 'Hide password',
                     )
@@ -174,12 +218,12 @@ class _AppTextFieldState extends ConsumerState<AppTextField> {
                 horizontal: AppSpacing.space4,
                 vertical: AppSpacing.space4,
               ),
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              errorBorder: InputBorder.none,
-              focusedErrorBorder: InputBorder.none,
-              disabledBorder: InputBorder.none,
+              border: outline,
+              enabledBorder: outline,
+              focusedBorder: outline,
+              errorBorder: outline,
+              focusedErrorBorder: outline,
+              disabledBorder: outline,
               // Errors are rendered by this widget's own helper/error row
               // below, not Flutter's default error text, so spacing stays
               // consistent with [reserveHelperSpace].

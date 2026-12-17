@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="supported-color-schemes" content="light dark">
+    <title>Reset your UpPrism password</title>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+      body, td { font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+      a { text-decoration: none; }
+      @media (prefers-color-scheme: dark) {
+        .bg { background: #0B1718 !important; }
+        .card { background: #122223 !important; }
+        .ink { color: #F1F6F5 !important; }
+        .soft { color: #AABCBA !important; }
+        .brand { color: #74C2B5 !important; }
+        .code { background: #1A2F30 !important; color: #F1F6F5 !important; }
+        .btn { background: #74C2B5 !important; color: #0B1718 !important; }
+        .link { color: #8ED8CB !important; }
+        .rule { border-top-color: rgba(255,255,255,0.08) !important; }
+      }
+    </style>
+  </head>
+  <body class="bg" style="margin:0;padding:0;background:#F6FBFA;color:#112E30;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Tap the button to choose a new password. The link works for 15 minutes.</div>
+    <table role="presentation" class="bg" width="100%" cellpadding="0" cellspacing="0" style="background:#F6FBFA;padding:40px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;">
+            <tr>
+              <td class="brand" style="font-size:20px;font-weight:800;letter-spacing:-0.3px;color:#145C53;padding:0 8px 20px;">UpPrism</td>
+            </tr>
+          </table>
+          <table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#FFFFFF;border-radius:24px;">
+            <tr>
+              <td style="padding:36px 32px 32px;">
+                <div class="ink" style="font-size:24px;line-height:32px;font-weight:800;letter-spacing:-0.4px;color:#112E30;">Reset your password</div>
+                <div class="soft" style="font-size:16px;line-height:24px;color:#536868;padding:8px 0 28px;">Open this on the phone with UpPrism installed, then choose a new password.</div>
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                  <tr>
+                    <td align="center" class="btn" style="background:#25786C;border-radius:999px;">
+                      <a href="{{ .ConfirmationURL }}" class="btn" style="display:block;padding:16px 24px;font-size:16px;line-height:20px;font-weight:700;color:#FFFFFF;background:#25786C;border-radius:999px;">Choose a new password</a>
+                    </td>
+                  </tr>
+                </table>
+                <div class="soft" style="font-size:14px;line-height:21px;color:#536868;padding-top:24px;">The link works for 15 minutes and only once. If it’s expired, ask for a new one from Forgot password in the app.</div>
+                <div class="rule" style="border-top:1px solid rgba(17,46,48,0.07);margin-top:24px;padding-top:20px;font-size:12px;line-height:18px;color:#536868;" >
+                  <span class="soft">Button not working? Copy this link into your browser on the same phone:</span><br>
+                  <a href="{{ .ConfirmationURL }}" class="link" style="color:#145C53;word-break:break-all;">{{ .ConfirmationURL }}</a>
+                </div>
+              </td>
+            </tr>
+          </table>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;">
+            <tr>
+              <td class="soft" style="font-size:12px;line-height:18px;color:#536868;padding:20px 8px 0;">
+                Didn’t ask to reset your password? You can ignore this email. Your password stays the same.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
