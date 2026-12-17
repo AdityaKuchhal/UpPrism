@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/widgets/feedback/app_skeleton.dart';
 import '../../../../core/widgets/navigation/app_bottom_nav.dart';
 import '../../../../core/widgets/spring_pill.dart';
 import '../../../../core/router/app_routes.dart';
@@ -38,6 +39,7 @@ import '../../../../core/theme/app_icons.dart';
 
 part 'development_view.dart';
 part 'practice_week_view.dart';
+part 'progress_skeleton.dart';
 
 /// Progress tab (V2 deck slide 8, spec 10.7.4/10.7.5). Practice lists the
 /// activities finished with the child, newest first, a page at a time
@@ -171,10 +173,7 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
     if (!_practice) {
       content = [
         if (child == null)
-          const Padding(
-            padding: EdgeInsets.only(top: 80),
-            child: Center(child: CircularProgressIndicator()),
-          )
+          const _DevelopmentSkeleton()
         else
           _Development(child: child),
       ];
@@ -207,12 +206,7 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
         ),
       ];
     } else if (_loading || child == null || _childId != child.id) {
-      content = const [
-        Padding(
-          padding: EdgeInsets.only(top: 80),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      ];
+      content = const [_PracticeSkeleton()];
     } else {
       content = [
         _NoPractice(

@@ -12,6 +12,7 @@ import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/buttons/app_back_button.dart';
 import '../../../auth/data/auth_gateway.dart';
 import '../../../onboarding/data/consent_repository.dart';
+import '../../../../core/widgets/feedback/app_skeleton.dart';
 
 /// Every consent this parent has given, newest first (FT-056).
 final consentHistoryProvider = FutureProvider.autoDispose<List<ConsentRecord>>((
@@ -189,9 +190,19 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
             const SizedBox(height: 26),
             const _Title('What you agreed to'),
             if (history.isLoading && records.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
+              const AppSkeletonCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppSkeleton(width: 160, height: 14),
+                    SizedBox(height: 10),
+                    AppSkeleton(width: 110, height: 12),
+                    SizedBox(height: 22),
+                    AppSkeleton(width: 140, height: 14),
+                    SizedBox(height: 10),
+                    AppSkeleton(width: 120, height: 12),
+                  ],
+                ),
               )
             else if (history.hasError)
               Text(
@@ -248,9 +259,7 @@ class _Card extends ConsumerWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: scheme.cardBorder,
-        ),
+        border: Border.all(color: scheme.cardBorder),
         boxShadow: scheme.isDark ? null : AppShadows.elev1,
       ),
       child: Material(

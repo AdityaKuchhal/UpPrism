@@ -48,10 +48,7 @@ class _Development extends ConsumerWidget {
           onRetry: () => ref.invalidate(assessmentHistoryProvider(child.id)),
         );
       }
-      return const Padding(
-        padding: EdgeInsets.only(top: 80),
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const _DevelopmentSkeleton();
     }
     final latest = loaded.latest;
     return Column(

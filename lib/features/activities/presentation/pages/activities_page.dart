@@ -22,6 +22,7 @@ import '../../../dashboard/presentation/pages/dashboard_page.dart'
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../data/activity_repository.dart';
 import '../../../../core/theme/app_icons.dart';
+import '../../../../core/widgets/feedback/app_skeleton.dart';
 
 /// What the library is narrowed to. Defaults: every area, any length, the
 /// child's age.
@@ -210,12 +211,7 @@ class _ActivitiesPageState extends ConsumerState<ActivitiesPage> {
         _LoadFailed(onRetry: () => ref.invalidate(publishedActivitiesProvider)),
       ];
     } else {
-      content = const [
-        Padding(
-          padding: EdgeInsets.only(top: 80),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      ];
+      content = const [_LibrarySkeleton()];
     }
 
     // The row moves when text size or the panel's lines change.
@@ -907,6 +903,76 @@ class _Section extends ConsumerWidget {
                 ),
               ),
             ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Library loading: three areas, each a header and a row of two cards
+/// shaped like [_LibraryCard].
+class _LibrarySkeleton extends StatelessWidget {
+  const _LibrarySkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget card(double title) => Expanded(
+      child: AppSkeletonCard(
+        minHeight: 165,
+        padding: const EdgeInsets.fromLTRB(16, 16, 14, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                AppSkeleton(width: 64, height: 10),
+                Spacer(),
+                AppSkeleton.circle(size: 20),
+              ],
+            ),
+            const SizedBox(height: 26),
+            AppSkeleton(width: title, height: 16),
+            const SizedBox(height: 30),
+            const AppSkeleton(width: 56, height: 12),
+          ],
+        ),
+      ),
+    );
+    return Semantics(
+      label: 'Loading activities',
+      child: Column(
+        children: [
+          for (final t in const [
+            (120.0, 100.0, 80.0),
+            (130.0, 70.0, 110.0),
+            (110.0, 90.0, 96.0),
+          ])
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      AppSkeleton(
+                        width: t.$1,
+                        height: 20,
+                        borderRadius: AppRadius.smRadius,
+                      ),
+                      const Spacer(),
+                      const AppSkeleton(width: 76, height: 12),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      card(t.$2),
+                      const SizedBox(width: AppSpacing.space3),
+                      card(t.$3),
+                    ],
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );

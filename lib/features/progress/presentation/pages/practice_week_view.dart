@@ -17,9 +17,9 @@ class _PracticeWeekSection extends ConsumerWidget {
     final w = week.valueOrNull;
     if (w == null) {
       if (!week.hasError) {
-        return const SizedBox(
-          height: 120,
-          child: Center(child: CircularProgressIndicator()),
+        return const Padding(
+          padding: EdgeInsets.only(bottom: 26),
+          child: _WeekSkeleton(),
         );
       }
       return Padding(

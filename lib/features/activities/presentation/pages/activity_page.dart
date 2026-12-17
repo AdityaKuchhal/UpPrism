@@ -19,6 +19,7 @@ import '../../../dashboard/presentation/pages/dashboard_page.dart'
     show domainIcon;
 import '../../data/activity_repository.dart';
 import '../../../../core/theme/app_icons.dart';
+import '../../../../core/widgets/feedback/app_skeleton.dart';
 
 /// Activity detail (FT-042): what the activity is, why it helps, what you
 /// need and how to do it, with Start pinned at the bottom. Reached from
@@ -56,9 +57,85 @@ class ActivityPage extends ConsumerWidget {
                   recommendationId: recommendationId,
                 ),
               ),
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const _DetailSkeleton(),
         error: (e, _) => _LoadFailed(
           onRetry: () => ref.invalidate(activityByIdProvider(activityId)),
+        ),
+      ),
+    );
+  }
+}
+
+/// Detail loading: back button (live, so the parent can leave), the area
+/// icon, chips, title and summary, then the first two sections.
+class _DetailSkeleton extends StatelessWidget {
+  const _DetailSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Loading activity',
+      child: SafeArea(
+        bottom: false,
+        child: ListView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _CircleButton(
+                icon: AppIcons.arrowLeft,
+                label: 'Back',
+                onTap: () => context.canPop()
+                    ? context.pop()
+                    : context.go(AppRoutes.home),
+              ),
+            ),
+            const SizedBox(height: 40),
+            const Center(child: AppSkeleton.circle(size: 104)),
+            const SizedBox(height: 44),
+            Row(
+              children: [
+                for (final w in const [110.0, 86.0, 96.0]) ...[
+                  AppSkeleton(
+                    width: w,
+                    height: 34,
+                    borderRadius: AppRadius.pillRadius,
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ],
+            ),
+            const SizedBox(height: 22),
+            const AppSkeleton(width: 190, height: 28),
+            const SizedBox(height: 14),
+            const AppSkeleton(width: 250, height: 14),
+            const SizedBox(height: 44),
+            const AppSkeleton(width: 140, height: 20),
+            const SizedBox(height: 16),
+            const AppSkeletonLines(lines: 2, height: 13),
+            const SizedBox(height: 36),
+            const AppSkeleton(width: 150, height: 20),
+            const SizedBox(height: 16),
+            AppSkeletonCard(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Column(
+                children: [
+                  for (final w in const [110.0, 80.0])
+                    SizedBox(
+                      height: 52,
+                      child: Row(
+                        children: [
+                          const AppSkeleton(width: 24, height: 24),
+                          const SizedBox(width: 16),
+                          AppSkeleton(width: w, height: 14),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

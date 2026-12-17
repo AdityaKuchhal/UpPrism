@@ -31,6 +31,7 @@ import '../widgets/preparing_results.dart';
 import '../widgets/assessment_intro_sheet.dart';
 import '../widgets/communication_alert.dart';
 import '../../../../core/theme/app_icons.dart';
+import '../../../../core/widgets/feedback/app_skeleton.dart';
 
 /// The questionnaire, one question per screen (FT-024, Frontend Spec v3
 /// Questionnaire, V2 deck slide 3 "Question 1").
@@ -591,7 +592,7 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
                   onRetry: _load,
                   onClose: widget.repeat ? _leave : _signOut,
                 )
-              : const Center(child: CircularProgressIndicator()),
+              : const _QuestionSkeleton(),
         ),
       ),
     );
@@ -2017,6 +2018,36 @@ class _DomainReviewRow extends ConsumerWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Questionnaire loading: progress, the question, then the answer rows.
+class _QuestionSkeleton extends StatelessWidget {
+  const _QuestionSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Loading questions',
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const AppSkeleton(height: 6, borderRadius: AppRadius.pillRadius),
+            const SizedBox(height: 28),
+            const AppSkeleton(width: 120, height: 12),
+            const SizedBox(height: 14),
+            const AppSkeletonLines(lines: 2, height: 22, gap: 10),
+            const SizedBox(height: 32),
+            for (var i = 0; i < 4; i++) ...[
+              const AppSkeleton(height: 58, borderRadius: AppRadius.lgRadius),
+              const SizedBox(height: 12),
+            ],
+          ],
         ),
       ),
     );

@@ -18,6 +18,7 @@ import '../../../dashboard/presentation/pages/dashboard_page.dart'
     show domainIcon;
 import '../../data/activity_repository.dart';
 import '../../../../core/theme/app_icons.dart';
+import '../../../../core/widgets/feedback/app_skeleton.dart';
 
 /// The step a session was on, kept on the device so an interrupted session
 /// opens where it left off (FT-044).
@@ -130,7 +131,7 @@ class ActivitySessionPage extends ConsumerWidget {
           action: 'Try again',
           onTap: () => ref.invalidate(activityByIdProvider(activityId)),
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const _RunSkeleton(),
       },
     );
   }
@@ -462,6 +463,51 @@ class _RunState extends ConsumerState<_Run> with WidgetsBindingObserver {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Guided activity loading: header, progress bar, then the step card.
+class _RunSkeleton extends StatelessWidget {
+  const _RunSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Loading activity',
+      child: const SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 8, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  AppSkeleton.circle(size: 44),
+                  Spacer(),
+                  AppSkeleton(width: 120, height: 14),
+                  Spacer(),
+                  AppSkeleton(
+                    width: 64,
+                    height: 32,
+                    borderRadius: AppRadius.pillRadius,
+                  ),
+                ],
+              ),
+              SizedBox(height: 20),
+              AppSkeleton(height: 6, borderRadius: AppRadius.pillRadius),
+              SizedBox(height: 32),
+              AppSkeleton(width: 90, height: 12),
+              SizedBox(height: 14),
+              AppSkeleton(width: 220, height: 24),
+              SizedBox(height: 20),
+              AppSkeletonLines(lines: 4, height: 14, gap: 10),
+              Spacer(),
+              AppSkeleton(height: 56, borderRadius: AppRadius.pillRadius),
+            ],
+          ),
         ),
       ),
     );
