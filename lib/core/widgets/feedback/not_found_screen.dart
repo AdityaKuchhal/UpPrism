@@ -8,6 +8,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
 import '../buttons/app_button.dart';
+import '../../theme/app_icons.dart';
 
 /// The safe fallback for any unknown/deprecated route (wired as GoRouter's
 /// `errorBuilder`) — never a crash or blank screen.
@@ -35,7 +36,7 @@ class NotFoundScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.explore_off_outlined, size: 44, color: scheme.textMuted),
+                Icon(AppIcons.compass, size: 44, color: scheme.textMuted),
                 const SizedBox(height: AppSpacing.space4),
                 Text(
                   "We couldn't find that page",
@@ -46,7 +47,9 @@ class NotFoundScreen extends ConsumerWidget {
                 Text(
                   "It may have moved, or the link may be outdated.",
                   textAlign: TextAlign.center,
-                  style: AppTypography.body.copyWith(color: scheme.textSecondary),
+                  style: AppTypography.body.copyWith(
+                    color: scheme.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.space6),
                 AppButton.primary(

@@ -12,6 +12,7 @@ import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/brand/brand_lockup.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../data/intro_seen_store.dart';
+import '../../../../core/theme/app_icons.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FT-010: Onboarding intro (3 slides) and welcome actions.
@@ -220,7 +221,7 @@ class _IntroPageState extends ConsumerState<IntroPage> {
                       AppButton.primary(
                         key: const ValueKey('intro-primary'),
                         label: isLast ? IntroCopy.getStarted : IntroCopy.next,
-                        trailingIcon: Icons.arrow_forward,
+                        trailingIcon: AppIcons.arrowRight,
                         onPressed: _onPrimary,
                       ),
                       const SizedBox(height: AppSpacing.space2),
@@ -898,9 +899,9 @@ class _TrustLine extends ConsumerWidget {
         spacing: AppSpacing.space2,
         runSpacing: AppSpacing.space1,
         children: [
-          item(Icons.people_outline, IntroCopy.trustAges),
+          item(AppIcons.users, IntroCopy.trustAges),
           Text('·', style: style),
-          item(Icons.shield_outlined, IntroCopy.trustPrivate),
+          item(AppIcons.shield, IntroCopy.trustPrivate),
         ],
       ),
     );

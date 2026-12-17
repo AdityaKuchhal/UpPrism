@@ -9,6 +9,7 @@ import 'package:upprism/features/activities/data/activity_repository.dart';
 import 'package:upprism/features/activities/presentation/pages/activity_page.dart';
 import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
+import 'package:upprism/core/theme/app_icons.dart';
 
 import '../../helpers/a11y.dart';
 
@@ -216,13 +217,13 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    expect(find.byIcon(Icons.check_rounded), findsNothing);
+    expect(find.byIcon(AppIcons.check), findsNothing);
     await tester.tap(find.text('A picture book'));
     await tester.pump();
-    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    expect(find.byIcon(AppIcons.check), findsOneWidget);
     await tester.tap(find.text('A picture book'));
     await tester.pump();
-    expect(find.byIcon(Icons.check_rounded), findsNothing);
+    expect(find.byIcon(AppIcons.check), findsNothing);
   });
 
   testWidgets("from Today's pick the top bar says so", (tester) async {
@@ -305,7 +306,7 @@ void main() {
     );
     await open(tester);
     expect(find.text('What you need'), findsNothing);
-    expect(find.byIcon(Icons.favorite_border_rounded), findsNothing);
+    expect(find.byIcon(AppIcons.heart), findsNothing);
     expect(find.text('Ages 1 to 2'), findsOneWidget);
   });
 

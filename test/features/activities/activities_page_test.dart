@@ -9,6 +9,7 @@ import 'package:upprism/features/activities/presentation/pages/activities_page.d
 import 'package:upprism/features/dashboard/data/dashboard_repository.dart';
 import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
+import 'package:upprism/core/theme/app_icons.dart';
 
 import '../../helpers/a11y.dart';
 
@@ -202,7 +203,7 @@ void main() {
 
   testWidgets('time and age filters combine and reset', (tester) async {
     await open(tester);
-    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.tap(find.byIcon(AppIcons.slidersHorizontal));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Up to 10 min'));
     await tester.ensureVisible(find.text('All ages'));
@@ -218,7 +219,7 @@ void main() {
     expect(find.text('Big kid puzzle'), findsOneWidget);
     expect(find.text('Find the pair'), findsNothing, reason: '15 min');
 
-    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.tap(find.byIcon(AppIcons.slidersHorizontal));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reset'));
     await tester.ensureVisible(find.text('Done'));
@@ -277,7 +278,7 @@ void main() {
       _a('a-5', 'Sing a song', 'communication', difficulty: 'moderate'),
     ];
     await open(tester);
-    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.tap(find.byIcon(AppIcons.slidersHorizontal));
     await tester.pumpAndSettle();
     expect(find.text('Difficulty'), findsOneWidget);
     expect(find.text('Challenging'), findsNothing);
@@ -296,7 +297,7 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.tap(find.byIcon(AppIcons.slidersHorizontal));
     await tester.pumpAndSettle();
     expect(find.text('Area'), findsOneWidget);
     await tester.tap(find.text('Cognitive').last);

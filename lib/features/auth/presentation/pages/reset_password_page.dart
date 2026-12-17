@@ -12,6 +12,7 @@ import '../../domain/auth_failure.dart';
 import '../../domain/auth_validators.dart';
 import '../providers/password_recovery_provider.dart';
 import '../widgets/auth_step_scaffold.dart';
+import '../../../../core/theme/app_icons.dart';
 
 /// Set a new password (FT-015). Opened by the reset link from the email:
 /// [PasswordRecoveryNotifier] checks the link and the router keeps the
@@ -119,7 +120,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
 
   Widget _checking() {
     return const AuthStepScaffold(
-      icon: Icons.lock_reset_rounded,
+      icon: AppIcons.lockKey,
       title: 'Checking your link',
       body: Text('One moment…'),
       below: [
@@ -131,7 +132,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
 
   Widget _form() {
     return AuthStepScaffold(
-      icon: Icons.lock_reset_rounded,
+      icon: AppIcons.lockKey,
       title: 'Set a new password',
       body: const Text(
         'Choose a new password for your account. You’ll sign in with it '
@@ -147,7 +148,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
               hint: 'New password',
               helperText:
                   'At least ${AuthValidators.minPasswordLength} characters',
-              prefixIcon: Icons.lock_outline_rounded,
+              prefixIcon: AppIcons.lock,
               obscureText: true,
               autofillHints: const [AutofillHints.newPassword],
               textInputAction: TextInputAction.next,
@@ -159,7 +160,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
               key: const ValueKey('reset-confirm'),
               controller: _confirm,
               hint: 'Confirm new password',
-              prefixIcon: Icons.lock_outline_rounded,
+              prefixIcon: AppIcons.lock,
               obscureText: true,
               autofillHints: const [AutofillHints.newPassword],
               textInputAction: TextInputAction.done,
@@ -190,7 +191,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
   /// A-08, with the way out: a new link, or sign in after all.
   Widget _expired() {
     return AuthStepScaffold(
-      icon: Icons.link_off_rounded,
+      icon: AppIcons.linkBreak,
       title: 'Link expired',
       body: Text(
         '${AuthFailure.resetLinkExpired.message} Reset links work once, '

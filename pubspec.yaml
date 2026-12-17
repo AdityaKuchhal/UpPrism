@@ -117,6 +117,12 @@ flutter:
   # registering the same file at multiple weights lets Flutter resolve the
   # correct instance from the weight axis. See lib/core/theme/app_typography.dart.
   fonts:
+    - family: PhosphorBold
+      fonts:
+        - asset: assets/fonts/Phosphor-Bold.ttf
+    - family: PhosphorFill
+      fonts:
+        - asset: assets/fonts/Phosphor-Fill.ttf
     - family: Manrope
       fonts:
         - asset: assets/fonts/Manrope-Variable.ttf

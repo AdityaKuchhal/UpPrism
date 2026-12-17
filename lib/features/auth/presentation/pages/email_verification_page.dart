@@ -19,6 +19,7 @@ import '../../data/auth_gateway.dart';
 import '../../domain/auth_failure.dart';
 import '../auth_handoff.dart';
 import '../widgets/auth_layout.dart';
+import '../../../../core/theme/app_icons.dart';
 
 /// Verify email (FT-011, deck 2-6): the parent types the 6-digit code from
 /// the sign-up email. Wrong/expired codes show A-03 under the boxes; after
@@ -275,7 +276,7 @@ class _EmailVerificationPageState extends ConsumerState<EmailVerificationPage> {
                             ),
                             child: Center(
                               child: Icon(
-                                Icons.mail_outline_rounded,
+                                AppIcons.envelopeSimple,
                                 size: 30,
                                 color: scheme.onPrimary,
                               ),
@@ -336,7 +337,7 @@ class _EmailVerificationPageState extends ConsumerState<EmailVerificationPage> {
                                     Padding(
                                       padding: const EdgeInsets.only(top: 2),
                                       child: Icon(
-                                        Icons.error_outline_rounded,
+                                        AppIcons.warningCircle,
                                         size: 16,
                                         color: errorColor,
                                       ),

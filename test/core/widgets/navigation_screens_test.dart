@@ -9,28 +9,39 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:upprism/core/router/app_routes.dart';
 import 'package:upprism/core/widgets/feedback/placeholder_screen.dart';
 import 'package:upprism/core/widgets/navigation/app_bottom_nav.dart';
+import 'package:upprism/core/theme/app_icons.dart';
 
-Widget _wrap(Widget child) => ProviderScope(
-      child: MaterialApp(home: child),
-    );
+Widget _wrap(Widget child) => ProviderScope(child: MaterialApp(home: child));
 
 const _items = [
-  AppBottomNavItem(icon: Icons.home_outlined, activeIcon: Icons.home, label: 'Home'),
-  AppBottomNavItem(icon: Icons.search_outlined, activeIcon: Icons.search, label: 'Search'),
+  AppBottomNavItem(
+    icon: AppIcons.house,
+    activeIcon: AppIcons.houseFill,
+    label: 'Home',
+  ),
+  AppBottomNavItem(
+    icon: Icons.search_outlined,
+    activeIcon: Icons.search,
+    label: 'Search',
+  ),
   AppBottomNavItem(
     icon: Icons.trending_up_outlined,
     activeIcon: Icons.trending_up,
     label: 'Progress',
   ),
-  AppBottomNavItem(icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profile'),
+  AppBottomNavItem(
+    icon: AppIcons.user,
+    activeIcon: AppIcons.userFill,
+    label: 'Profile',
+  ),
 ];
 
 void main() {
   group('AppBottomNav', () {
     testWidgets('renders exactly Home/Search/Progress/Profile', (tester) async {
-      await tester.pumpWidget(_wrap(
-        AppBottomNav(currentIndex: 0, items: _items, onTap: (_) {}),
-      ));
+      await tester.pumpWidget(
+        _wrap(AppBottomNav(currentIndex: 0, items: _items, onTap: (_) {})),
+      );
 
       expect(find.text('Home'), findsOneWidget);
       expect(find.text('Search'), findsOneWidget);
@@ -40,9 +51,15 @@ void main() {
 
     testWidgets('tapping an item calls onTap with its index', (tester) async {
       int? tapped;
-      await tester.pumpWidget(_wrap(
-        AppBottomNav(currentIndex: 0, items: _items, onTap: (i) => tapped = i),
-      ));
+      await tester.pumpWidget(
+        _wrap(
+          AppBottomNav(
+            currentIndex: 0,
+            items: _items,
+            onTap: (i) => tapped = i,
+          ),
+        ),
+      );
 
       await tester.tap(find.text('Progress'));
       await tester.pump();
@@ -64,14 +81,18 @@ void main() {
     // shares NotFoundScreen's structure but doesn't touch authProvider. See
     // FT-003's report for the manual-run evidence for NotFoundScreen itself.
 
-    testWidgets('PlaceholderScreen renders title/message and a safe action', (tester) async {
-      await tester.pumpWidget(_wrap(
-        const PlaceholderScreen(
-          title: 'Consent',
-          safeActionLabel: 'Continue',
-          safeActionRoute: AppRoutes.onboardingChildProfile,
+    testWidgets('PlaceholderScreen renders title/message and a safe action', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          const PlaceholderScreen(
+            title: 'Consent',
+            safeActionLabel: 'Continue',
+            safeActionRoute: AppRoutes.onboardingChildProfile,
+          ),
         ),
-      ));
+      );
 
       expect(tester.takeException(), isNull);
       expect(find.text('Consent'), findsOneWidget);

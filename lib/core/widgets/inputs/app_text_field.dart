@@ -6,6 +6,7 @@ import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
+import '../../theme/app_icons.dart';
 
 /// A text field (Frontend Spec v3 §6.2): minimum 56dp height (grows for
 /// large text scale, never clips), radius 16, theme `surface` fill, 1px
@@ -156,16 +157,18 @@ class _AppTextFieldState extends ConsumerState<AppTextField> {
                       focusNode: _toggleFocus,
                       onPressed: () => setState(() => _obscured = !_obscured),
                       icon: Icon(
-                        _obscured
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
+                        _obscured ? AppIcons.eyeSlash : AppIcons.eye,
                         color: scheme.textMuted,
                         size: 20,
                       ),
                       tooltip: _obscured ? 'Show password' : 'Hide password',
                     )
                   : (hasError
-                        ? Icon(Icons.error_outline, color: errorColor, size: 20)
+                        ? Icon(
+                            AppIcons.warningCircle,
+                            color: errorColor,
+                            size: 20,
+                          )
                         : null),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.space4,

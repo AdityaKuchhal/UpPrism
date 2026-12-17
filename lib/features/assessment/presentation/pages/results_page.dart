@@ -29,6 +29,7 @@ import '../providers/priority_selection_provider.dart';
 import '../widgets/preparing_results.dart';
 import '../widgets/stage_dots.dart';
 import 'domain_detail_page.dart';
+import '../../../../core/theme/app_icons.dart';
 
 /// The three focus areas saved from the results screen (FT-034), by rank.
 final chosenFocusAreasProvider = StateProvider<List<String>?>((ref) => null);
@@ -376,7 +377,7 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
                         ),
                         child: AppButton.primary(
                           label: 'Build the plan',
-                          trailingIcon: Icons.arrow_forward_rounded,
+                          trailingIcon: AppIcons.arrowRight,
                           onPressed: sections != null && sections.canBuildPlan
                               ? _buildPlan
                               : null,
@@ -721,7 +722,7 @@ class _ResultRow extends ConsumerWidget {
                   ],
                   if (showHandle) ...[
                     const SizedBox(width: AppSpacing.space2),
-                    Icon(Icons.drag_indicator_rounded, size: 22, color: soft),
+                    Icon(AppIcons.dotsSixVertical, size: 22, color: soft),
                   ],
                 ],
               ),
@@ -1020,11 +1021,7 @@ class _BuildingPlan extends ConsumerWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    Icons.lock_outline_rounded,
-                    size: 16,
-                    color: scheme.textSecondary,
-                  ),
+                  Icon(AppIcons.lock, size: 16, color: scheme.textSecondary),
                   const SizedBox(width: AppSpacing.space2),
                   Flexible(
                     child: Text(

@@ -8,6 +8,7 @@ import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/buttons/app_back_button.dart';
 import '../../../../core/widgets/cards/raised_surface.dart';
 import 'auth_layout.dart';
+import '../../../../core/theme/app_icons.dart';
 
 /// The single-purpose auth screens after the main card (Forgot password,
 /// Reset password): back button, icon tile, centred title and body, an
@@ -145,9 +146,7 @@ class AuthFormMessage extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Icon(
-              isError
-                  ? Icons.error_outline_rounded
-                  : Icons.info_outline_rounded,
+              isError ? AppIcons.warningCircle : AppIcons.info,
               size: 16,
               color: color,
             ),

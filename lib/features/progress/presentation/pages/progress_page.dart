@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/widgets/feedback/app_skeleton.dart';
 import '../../../../core/widgets/navigation/app_bottom_nav.dart';
+import '../../../../core/widgets/spring_pill.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/safety/guidance.dart';
 import '../../../../core/services/navigation_service.dart';
@@ -33,9 +35,11 @@ import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../data/activity_history_repository.dart';
 import '../../data/assessment_history_repository.dart';
 import '../../data/practice_week_repository.dart';
+import '../../../../core/theme/app_icons.dart';
 
 part 'development_view.dart';
 part 'practice_week_view.dart';
+part 'progress_skeleton.dart';
 
 /// Progress tab (V2 deck slide 8, spec 10.7.4/10.7.5). Practice lists the
 /// activities finished with the child, newest first, a page at a time
@@ -169,10 +173,7 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
     if (!_practice) {
       content = [
         if (child == null)
-          const Padding(
-            padding: EdgeInsets.only(top: 80),
-            child: Center(child: CircularProgressIndicator()),
-          )
+          const _DevelopmentSkeleton()
         else
           _Development(child: child),
       ];
@@ -205,12 +206,7 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
         ),
       ];
     } else if (_loading || child == null || _childId != child.id) {
-      content = const [
-        Padding(
-          padding: EdgeInsets.only(top: 80),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      ];
+      content = const [_PracticeSkeleton()];
     } else {
       content = [
         _NoPractice(
@@ -420,7 +416,7 @@ class _Segmented extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    // The pill slides between the two; instant with Reduce Motion.
+    // Label colour change; instant with Reduce Motion.
     final slide = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 280);
@@ -465,22 +461,15 @@ class _Segmented extends ConsumerWidget {
       child: Stack(
         children: [
           Positioned.fill(
-            child: AnimatedAlign(
+            child: SpringPill(
               key: const ValueKey('progress-segment-pill'),
-              alignment: practice
-                  ? Alignment.centerLeft
-                  : Alignment.centerRight,
-              duration: slide,
-              curve: AppMotion.standardCurve,
-              child: FractionallySizedBox(
-                widthFactor: 0.5,
-                heightFactor: 1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: scheme.isDark ? scheme.surface : Colors.white,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    boxShadow: scheme.isDark ? null : AppShadows.elev2,
-                  ),
+              index: practice ? 0 : 1,
+              count: 2,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: scheme.isDark ? scheme.surface : Colors.white,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  boxShadow: scheme.isDark ? null : AppShadows.elev2,
                 ),
               ),
             ),
@@ -699,19 +688,15 @@ class _EntryDetail extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 4),
-          fact(Icons.event_outlined, 'Finished', when),
+          fact(AppIcons.calendarBlank, 'Finished', when),
+          fact(AppIcons.clock, 'Time together', _minutes(entry.duration)),
           fact(
-            Icons.schedule_rounded,
-            'Time together',
-            _minutes(entry.duration),
-          ),
-          fact(
-            Icons.tune_rounded,
+            AppIcons.slidersHorizontal,
             'How it felt',
             _difficultyLabels[entry.difficulty] ?? 'Not answered',
           ),
           fact(
-            Icons.favorite_border_rounded,
+            AppIcons.heart,
             'How into it',
             _engagementLabels[entry.engagement] ?? 'Not answered',
           ),
@@ -751,7 +736,11 @@ class _NoPractice extends ConsumerWidget {
                   ],
                 ),
               ),
-              child: Icon(Icons.spa_rounded, size: 92, color: scheme.primary),
+              child: Icon(
+                AppIcons.flowerLotus,
+                size: 92,
+                color: scheme.primary,
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -821,7 +810,7 @@ class _OutlinedPill extends ConsumerWidget {
                 ),
                 const SizedBox(width: 8),
                 Icon(
-                  Icons.arrow_forward_rounded,
+                  AppIcons.arrowRight,
                   size: 18,
                   color: scheme.primaryStrong,
                 ),

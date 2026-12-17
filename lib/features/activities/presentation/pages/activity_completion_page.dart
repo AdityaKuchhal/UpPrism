@@ -16,6 +16,7 @@ import '../../../dashboard/presentation/pages/dashboard_page.dart'
 import '../../../dashboard/data/dashboard_repository.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../data/activity_repository.dart';
+import '../../../../core/theme/app_icons.dart';
 
 /// Shown once Finish is recorded (FT-045): what was done and for how long,
 /// then two optional questions that save as they're tapped (FT-046).
@@ -141,11 +142,7 @@ class _ActivityCompletionPageState
                   color: scheme.surface.withValues(
                     alpha: scheme.isDark ? 1 : 0.85,
                   ),
-                  shape: CircleBorder(
-                    side: BorderSide(
-                      color: scheme.border,
-                    ),
-                  ),
+                  shape: CircleBorder(side: BorderSide(color: scheme.border)),
                   child: InkWell(
                     customBorder: const CircleBorder(),
                     onTap: home,
@@ -153,7 +150,7 @@ class _ActivityCompletionPageState
                       width: 44,
                       height: 44,
                       child: Icon(
-                        Icons.close_rounded,
+                        AppIcons.x,
                         size: 20,
                         color: scheme.textPrimary,
                       ),
@@ -176,7 +173,9 @@ class _ActivityCompletionPageState
                           gradient: RadialGradient(
                             stops: const [0.45, 0.68],
                             colors: [
-                              scheme.glow.withValues(alpha: scheme.isDark ? 0.18 : 0.45),
+                              scheme.glow.withValues(
+                                alpha: scheme.isDark ? 0.18 : 0.45,
+                              ),
                               scheme.glow.withValues(alpha: 0),
                             ],
                           ),
@@ -184,7 +183,7 @@ class _ActivityCompletionPageState
                         alignment: Alignment.center,
                         child: Icon(
                           activity == null
-                              ? Icons.check_rounded
+                              ? AppIcons.check
                               : domainIcon(activity.domainCode),
                           size: 92,
                           color: accent,
@@ -208,7 +207,7 @@ class _ActivityCompletionPageState
                               width: 48,
                               height: 48,
                               child: Icon(
-                                Icons.check_rounded,
+                                AppIcons.check,
                                 size: 24,
                                 color: scheme.onPrimary,
                               ),
@@ -247,9 +246,7 @@ class _ActivityCompletionPageState
                 decoration: BoxDecoration(
                   color: scheme.surface,
                   borderRadius: BorderRadius.circular(AppRadius.xl),
-                  border: Border.all(
-                    color: scheme.cardBorder,
-                  ),
+                  border: Border.all(color: scheme.cardBorder),
                   boxShadow: scheme.isDark ? null : AppShadows.elev3,
                 ),
                 child: Column(
@@ -284,11 +281,7 @@ class _ActivityCompletionPageState
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: scheme.divider,
-                    ),
+                    Divider(height: 1, thickness: 1, color: scheme.divider),
                     const SizedBox(height: 12),
                     SizedBox(
                       width: double.infinity,
@@ -298,16 +291,16 @@ class _ActivityCompletionPageState
                         runSpacing: 8,
                         children: [
                           if (duration != null)
-                            _Meta(Icons.schedule_rounded, _minutes(duration)),
+                            _Meta(AppIcons.clock, _minutes(duration)),
                           _Meta(
-                            Icons.check_rounded,
+                            AppIcons.check,
                             '${activity.steps.length} of '
                             '${activity.steps.length} '
                             '${activity.steps.length == 1 ? 'step' : 'steps'}',
                           ),
                           if (weekCount != null)
                             _Meta(
-                              Icons.calendar_today_outlined,
+                              AppIcons.calendarBlank,
                               '$weekCount this week',
                             ),
                         ],
@@ -433,9 +426,7 @@ class _Question extends ConsumerWidget {
                         color: scheme.isDark ? scheme.surface : Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: radius,
-                          side: BorderSide(
-                            color: scheme.cardBorder,
-                          ),
+                          side: BorderSide(color: scheme.cardBorder),
                         ),
                         shadowColor: Colors.transparent,
                         child: InkWell(
@@ -525,11 +516,7 @@ class _NextButton extends ConsumerWidget {
         color: scheme.isDark
             ? scheme.surface
             : Colors.white.withValues(alpha: 0.88),
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: scheme.fieldBorder,
-          ),
-        ),
+        shape: StadiumBorder(side: BorderSide(color: scheme.fieldBorder)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onPressed,
@@ -551,7 +538,7 @@ class _NextButton extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Icon(Icons.arrow_forward_rounded, size: 18, color: ink),
+                  Icon(AppIcons.arrowRight, size: 18, color: ink),
                 ],
               ),
             ),

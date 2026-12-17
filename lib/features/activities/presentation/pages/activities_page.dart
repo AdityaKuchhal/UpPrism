@@ -21,6 +21,8 @@ import '../../../dashboard/presentation/pages/dashboard_page.dart'
     show domainIcon;
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../data/activity_repository.dart';
+import '../../../../core/theme/app_icons.dart';
+import '../../../../core/widgets/feedback/app_skeleton.dart';
 
 /// What the library is narrowed to. Defaults: every area, any length, the
 /// child's age.
@@ -209,12 +211,7 @@ class _ActivitiesPageState extends ConsumerState<ActivitiesPage> {
         _LoadFailed(onRetry: () => ref.invalidate(publishedActivitiesProvider)),
       ];
     } else {
-      content = const [
-        Padding(
-          padding: EdgeInsets.only(top: 80),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      ];
+      content = const [_LibrarySkeleton()];
     }
 
     // The row moves when text size or the panel's lines change.
@@ -508,7 +505,7 @@ class _SearchFieldState extends ConsumerState<_SearchField> {
       ),
       child: Row(
         children: [
-          Icon(Icons.search_rounded, size: 20, color: scheme.textSecondary),
+          Icon(AppIcons.magnifyingGlass, size: 20, color: scheme.textSecondary),
           const SizedBox(width: 10),
           Expanded(
             child: TextField(
@@ -548,7 +545,7 @@ class _SearchFieldState extends ConsumerState<_SearchField> {
                       color: scheme.border,
                     ),
                     child: Icon(
-                      Icons.close_rounded,
+                      AppIcons.x,
                       size: 14,
                       color: scheme.textPrimary,
                     ),
@@ -722,7 +719,11 @@ class _FilterButton extends ConsumerWidget {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                Icon(Icons.tune_rounded, size: 20, color: scheme.textPrimary),
+                Icon(
+                  AppIcons.slidersHorizontal,
+                  size: 20,
+                  color: scheme.textPrimary,
+                ),
                 if (active)
                   Positioned(
                     top: size / 4,
@@ -908,6 +909,76 @@ class _Section extends ConsumerWidget {
   }
 }
 
+/// Library loading: three areas, each a header and a row of two cards
+/// shaped like [_LibraryCard].
+class _LibrarySkeleton extends StatelessWidget {
+  const _LibrarySkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget card(double title) => Expanded(
+      child: AppSkeletonCard(
+        minHeight: 165,
+        padding: const EdgeInsets.fromLTRB(16, 16, 14, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                AppSkeleton(width: 64, height: 10),
+                Spacer(),
+                AppSkeleton.circle(size: 20),
+              ],
+            ),
+            const SizedBox(height: 26),
+            AppSkeleton(width: title, height: 16),
+            const SizedBox(height: 30),
+            const AppSkeleton(width: 56, height: 12),
+          ],
+        ),
+      ),
+    );
+    return Semantics(
+      label: 'Loading activities',
+      child: Column(
+        children: [
+          for (final t in const [
+            (120.0, 100.0, 80.0),
+            (130.0, 70.0, 110.0),
+            (110.0, 90.0, 96.0),
+          ])
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      AppSkeleton(
+                        width: t.$1,
+                        height: 20,
+                        borderRadius: AppRadius.smRadius,
+                      ),
+                      const Spacer(),
+                      const AppSkeleton(width: 76, height: 12),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      card(t.$2),
+                      const SizedBox(width: AppSpacing.space3),
+                      card(t.$3),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 String _difficulty(String d) => switch (d) {
   'easy' => 'Easy',
   'moderate' => 'Moderate',
@@ -992,7 +1063,7 @@ class _LibraryCard extends ConsumerWidget {
                           ],
                         ),
                         child: Icon(
-                          Icons.check_rounded,
+                          AppIcons.check,
                           size: 12,
                           color: scheme.isDark
                               ? scheme.background
@@ -1012,7 +1083,7 @@ class _LibraryCard extends ConsumerWidget {
                   Row(
                     children: [
                       Icon(
-                        Icons.schedule_rounded,
+                        AppIcons.clock,
                         size: 15,
                         color: scheme.textSecondary,
                       ),
@@ -1055,9 +1126,7 @@ class _LibraryCard extends ConsumerWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: radius,
-        border: Border.all(
-          color: scheme.cardBorder,
-        ),
+        border: Border.all(color: scheme.cardBorder),
         boxShadow: scheme.isDark ? null : AppShadows.elev1,
       ),
       child: card,
@@ -1088,14 +1157,13 @@ class _NoResults extends ConsumerWidget {
                 gradient: RadialGradient(
                   stops: const [0, 0.68],
                   colors: [
-                    scheme.glow
-                        .withValues(alpha: scheme.isDark ? 0.18 : 0.4),
+                    scheme.glow.withValues(alpha: scheme.isDark ? 0.18 : 0.4),
                     scheme.glow.withValues(alpha: 0),
                   ],
                 ),
               ),
               child: Icon(
-                Icons.cloud_outlined,
+                AppIcons.cloud,
                 size: 84,
                 color: scheme.primary.withValues(alpha: 0.7),
               ),
@@ -1119,9 +1187,7 @@ class _NoResults extends ConsumerWidget {
                 ? 'Try another area, a longer time or all ages.'
                 : 'Try another word, or pick a different area.',
             textAlign: TextAlign.center,
-            style: AppTypography.typeBody.copyWith(
-              color: scheme.textBody,
-            ),
+            style: AppTypography.typeBody.copyWith(color: scheme.textBody),
           ),
           const SizedBox(height: 20),
           AppButton.secondary(

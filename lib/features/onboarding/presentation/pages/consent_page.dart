@@ -14,6 +14,7 @@ import '../../../auth/domain/auth_failure.dart';
 import '../../../auth/presentation/widgets/auth_layout.dart';
 import '../../../auth/presentation/widgets/auth_step_scaffold.dart';
 import '../../data/consent_repository.dart';
+import '../../../../core/theme/app_icons.dart';
 
 /// "Before we begin" (FT-017, Frontend Spec v3 Consent): three required
 /// acknowledgements, one optional opt-in, then the child profile. Nothing
@@ -214,7 +215,7 @@ class _ConsentPageState extends ConsumerState<ConsentPage> {
                   children: [
                     AppButton.primary(
                       label: 'Agree and continue',
-                      trailingIcon: Icons.arrow_forward_rounded,
+                      trailingIcon: AppIcons.arrowRight,
                       isLoading: _saving,
                       onPressed: _allRequired && !_saving ? _agree : null,
                     ),

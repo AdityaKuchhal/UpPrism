@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/app_routes.dart';
 import '../../data/intro_seen_store.dart';
+import '../../../../core/theme/app_icons.dart';
 
 /// Debug builds only: clears the "intro seen" flag and opens the 3-slide
 /// intro again, so it can be reviewed without reinstalling the app.
@@ -32,7 +33,7 @@ class DebugIntroResetButton extends StatelessWidget {
     if (!enabled) return const SizedBox.shrink();
     if (compact) {
       return IconButton(
-        icon: const Icon(Icons.bug_report_outlined, size: 20),
+        icon: const Icon(AppIcons.bug, size: 20),
         tooltip: 'Debug: show intro again',
         onPressed: () => _reset(context),
       );
@@ -40,7 +41,7 @@ class DebugIntroResetButton extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 16),
       child: TextButton.icon(
-        icon: const Icon(Icons.bug_report_outlined, size: 18),
+        icon: const Icon(AppIcons.bug, size: 18),
         label: const Text('Debug: show intro again'),
         onPressed: () => _reset(context),
       ),

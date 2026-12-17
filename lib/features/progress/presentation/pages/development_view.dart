@@ -48,10 +48,7 @@ class _Development extends ConsumerWidget {
           onRetry: () => ref.invalidate(assessmentHistoryProvider(child.id)),
         );
       }
-      return const Padding(
-        padding: EdgeInsets.only(top: 80),
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const _DevelopmentSkeleton();
     }
     final latest = loaded.latest;
     return Column(
@@ -213,7 +210,7 @@ class _CheckInAgain extends ConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
-                      Icons.refresh_rounded,
+                      AppIcons.arrowClockwise,
                       size: 18,
                       color: scheme.primaryStrong,
                     ),
@@ -369,7 +366,7 @@ class _QuestionnaireCard extends ConsumerWidget {
                         ),
                       ),
                       Icon(
-                        Icons.chevron_right_rounded,
+                        AppIcons.caretRight,
                         size: 20,
                         color: scheme.textSecondary,
                       ),
@@ -428,11 +425,7 @@ class _UnfinishedCard extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          Icon(
-            Icons.hourglass_empty_rounded,
-            size: 22,
-            color: scheme.textSecondary,
-          ),
+          Icon(AppIcons.hourglass, size: 22, color: scheme.textSecondary),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -570,11 +563,7 @@ class _LevelRow extends ConsumerWidget {
             ),
           ],
           if (onTap != null)
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: scheme.textSecondary,
-            ),
+            Icon(AppIcons.caretRight, size: 18, color: scheme.textSecondary),
         ],
       ),
     );

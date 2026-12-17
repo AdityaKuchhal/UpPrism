@@ -20,14 +20,20 @@ const double _kButtonHeight = 52;
 /// variant, including Tertiary, must hit this.
 const double _kMinTapTarget = 48;
 
-enum AppButtonVariant { primary, secondary, tertiary, destructive, destructiveOutline }
+enum AppButtonVariant {
+  primary,
+  secondary,
+  tertiary,
+  destructive,
+  destructiveOutline,
+}
 
 /// A button following the Frontend Spec v3 §6.1 system. Always
 /// theme-resolved — never pass a raw [Color].
 ///
 /// - Primary: raised teal finish ([RaisedSurface]), on-primary label;
 ///   flat primary-strong while pressed. Pass [trailingIcon] (usually
-///   `Icons.arrow_forward`) for forward actions.
+///   `AppIcons.arrowRight`) for forward actions.
 /// - Secondary (the spec's "Outlined"): surface fill, 1px border-strong,
 ///   primary-strong label.
 /// - Tertiary (the spec's "Text button"): no fill, primary-strong label.
@@ -74,15 +80,15 @@ class AppButton extends ConsumerWidget {
     IconData? trailingIcon,
     bool expand = true,
   }) : this(
-          key: key,
-          label: label,
-          onPressed: onPressed,
-          variant: AppButtonVariant.primary,
-          isLoading: isLoading,
-          icon: icon,
-          trailingIcon: trailingIcon,
-          expand: expand,
-        );
+         key: key,
+         label: label,
+         onPressed: onPressed,
+         variant: AppButtonVariant.primary,
+         isLoading: isLoading,
+         icon: icon,
+         trailingIcon: trailingIcon,
+         expand: expand,
+       );
 
   const AppButton.secondary({
     Key? key,
@@ -92,14 +98,14 @@ class AppButton extends ConsumerWidget {
     IconData? icon,
     bool expand = true,
   }) : this(
-          key: key,
-          label: label,
-          onPressed: onPressed,
-          variant: AppButtonVariant.secondary,
-          isLoading: isLoading,
-          icon: icon,
-          expand: expand,
-        );
+         key: key,
+         label: label,
+         onPressed: onPressed,
+         variant: AppButtonVariant.secondary,
+         isLoading: isLoading,
+         icon: icon,
+         expand: expand,
+       );
 
   const AppButton.tertiary({
     Key? key,
@@ -109,14 +115,14 @@ class AppButton extends ConsumerWidget {
     IconData? icon,
     bool expand = false,
   }) : this(
-          key: key,
-          label: label,
-          onPressed: onPressed,
-          variant: AppButtonVariant.tertiary,
-          isLoading: isLoading,
-          icon: icon,
-          expand: expand,
-        );
+         key: key,
+         label: label,
+         onPressed: onPressed,
+         variant: AppButtonVariant.tertiary,
+         isLoading: isLoading,
+         icon: icon,
+         expand: expand,
+       );
 
   /// [outline] = error-outline variant (severity: lower). Solid fill by
   /// default — for delete/sign-out-irreversible flows only.
@@ -129,16 +135,16 @@ class AppButton extends ConsumerWidget {
     bool expand = true,
     bool outline = false,
   }) : this(
-          key: key,
-          label: label,
-          onPressed: onPressed,
-          variant: outline
-              ? AppButtonVariant.destructiveOutline
-              : AppButtonVariant.destructive,
-          isLoading: isLoading,
-          icon: icon,
-          expand: expand,
-        );
+         key: key,
+         label: label,
+         onPressed: onPressed,
+         variant: outline
+             ? AppButtonVariant.destructiveOutline
+             : AppButtonVariant.destructive,
+         isLoading: isLoading,
+         icon: icon,
+         expand: expand,
+       );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -209,15 +215,31 @@ class _ButtonShellState extends State<_ButtonShell> {
       case AppButtonVariant.primary:
         // The resting raised finish is drawn by RaisedSurface; this flat
         // fill is the pressed state.
-        return (fill: scheme.primaryStrong, text: scheme.onPrimary, border: null);
+        return (
+          fill: scheme.primaryStrong,
+          text: scheme.onPrimary,
+          border: null,
+        );
       case AppButtonVariant.secondary:
-        return (fill: scheme.surface, text: scheme.primaryStrong, border: scheme.borderStrong);
+        return (
+          fill: scheme.surface,
+          text: scheme.primaryStrong,
+          border: scheme.borderStrong,
+        );
       case AppButtonVariant.tertiary:
-        return (fill: Colors.transparent, text: scheme.primaryStrong, border: null);
+        return (
+          fill: Colors.transparent,
+          text: scheme.primaryStrong,
+          border: null,
+        );
       case AppButtonVariant.destructive:
         return (fill: AppColors.error, text: Colors.white, border: null);
       case AppButtonVariant.destructiveOutline:
-        return (fill: Colors.transparent, text: AppColors.error, border: AppColors.error);
+        return (
+          fill: Colors.transparent,
+          text: AppColors.error,
+          border: AppColors.error,
+        );
     }
   }
 
@@ -267,12 +289,15 @@ class _ButtonShellState extends State<_ButtonShell> {
       ],
     );
 
-    final raised = widget.variant == AppButtonVariant.primary &&
+    final raised =
+        widget.variant == AppButtonVariant.primary &&
         !widget.disabled &&
         !_pressed;
 
     final body = Container(
-      constraints: BoxConstraints(minHeight: isTertiary ? _kMinTapTarget : _kButtonHeight),
+      constraints: BoxConstraints(
+        minHeight: isTertiary ? _kMinTapTarget : _kButtonHeight,
+      ),
       padding: EdgeInsets.symmetric(
         horizontal: 20,
         vertical: isTertiary ? 12 : 8,
@@ -286,7 +311,10 @@ class _ButtonShellState extends State<_ButtonShell> {
       enabled: !widget.disabled,
       label: widget.label,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: _kMinTapTarget, minHeight: _kMinTapTarget),
+        constraints: const BoxConstraints(
+          minWidth: _kMinTapTarget,
+          minHeight: _kMinTapTarget,
+        ),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
@@ -296,10 +324,7 @@ class _ButtonShellState extends State<_ButtonShell> {
             onTapUp: (_) => _setPressed(false),
             borderRadius: _kButtonRadius,
             child: raised
-                ? RaisedSurface(
-                    borderRadius: _kButtonRadius,
-                    child: body,
-                  )
+                ? RaisedSurface(borderRadius: _kButtonRadius, child: body)
                 : AnimatedContainer(
                     duration: AppMotion.standard,
                     curve: AppMotion.standardCurve,

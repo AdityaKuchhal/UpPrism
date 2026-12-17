@@ -6,6 +6,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
 import '../buttons/app_button.dart';
+import '../../theme/app_icons.dart';
 
 /// "Coming soon" placeholder for a route whose real screen isn't built
 /// yet — always includes a safe way out (never a dead end), per FT-003.
@@ -40,7 +41,7 @@ class PlaceholderScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.construction_outlined, size: 44, color: scheme.textMuted),
+                Icon(AppIcons.wrench, size: 44, color: scheme.textMuted),
                 const SizedBox(height: AppSpacing.space4),
                 Text(
                   title,
@@ -51,7 +52,9 @@ class PlaceholderScreen extends ConsumerWidget {
                 Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: AppTypography.body.copyWith(color: scheme.textSecondary),
+                  style: AppTypography.body.copyWith(
+                    color: scheme.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.space6),
                 AppButton.secondary(

@@ -17,6 +17,8 @@ import '../../../dashboard/data/dashboard_repository.dart';
 import '../../../dashboard/presentation/pages/dashboard_page.dart'
     show domainIcon;
 import '../../data/activity_repository.dart';
+import '../../../../core/theme/app_icons.dart';
+import '../../../../core/widgets/feedback/app_skeleton.dart';
 
 /// The step a session was on, kept on the device so an interrupted session
 /// opens where it left off (FT-044).
@@ -129,7 +131,7 @@ class ActivitySessionPage extends ConsumerWidget {
           action: 'Try again',
           onTap: () => ref.invalidate(activityByIdProvider(activityId)),
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const _RunSkeleton(),
       },
     );
   }
@@ -321,7 +323,7 @@ class _RunState extends ConsumerState<_Run> with WidgetsBindingObserver {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _CircleButton(
-                    icon: Icons.close_rounded,
+                    icon: AppIcons.x,
                     label: 'Exit activity',
                     size: 44,
                     onTap: _confirmExit,
@@ -435,7 +437,7 @@ class _RunState extends ConsumerState<_Run> with WidgetsBindingObserver {
               child: Row(
                 children: [
                   _CircleButton(
-                    icon: Icons.arrow_back_rounded,
+                    icon: AppIcons.arrowLeft,
                     label: 'Previous step',
                     size: 58,
                     onTap: _step == 0 ? null : () => _go(_step - 1),
@@ -446,14 +448,14 @@ class _RunState extends ConsumerState<_Run> with WidgetsBindingObserver {
                         ? AppButton.primary(
                             key: const ValueKey('finish'),
                             label: 'Finish activity',
-                            trailingIcon: Icons.check_rounded,
+                            trailingIcon: AppIcons.check,
                             isLoading: _finishing,
                             onPressed: _finish,
                           )
                         : AppButton.primary(
                             key: const ValueKey('next'),
                             label: 'Next step',
-                            trailingIcon: Icons.arrow_forward_rounded,
+                            trailingIcon: AppIcons.arrowRight,
                             onPressed: () => _go(_step + 1),
                           ),
                   ),
@@ -461,6 +463,51 @@ class _RunState extends ConsumerState<_Run> with WidgetsBindingObserver {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Guided activity loading: header, progress bar, then the step card.
+class _RunSkeleton extends StatelessWidget {
+  const _RunSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Loading activity',
+      child: const SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 8, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  AppSkeleton.circle(size: 44),
+                  Spacer(),
+                  AppSkeleton(width: 120, height: 14),
+                  Spacer(),
+                  AppSkeleton(
+                    width: 64,
+                    height: 32,
+                    borderRadius: AppRadius.pillRadius,
+                  ),
+                ],
+              ),
+              SizedBox(height: 20),
+              AppSkeleton(height: 6, borderRadius: AppRadius.pillRadius),
+              SizedBox(height: 32),
+              AppSkeleton(width: 90, height: 12),
+              SizedBox(height: 14),
+              AppSkeleton(width: 220, height: 24),
+              SizedBox(height: 20),
+              AppSkeletonLines(lines: 4, height: 14, gap: 10),
+              Spacer(),
+              AppSkeleton(height: 56, borderRadius: AppRadius.pillRadius),
+            ],
+          ),
         ),
       ),
     );
@@ -533,7 +580,7 @@ class _TimerChip extends ConsumerWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.schedule_rounded, size: 15, color: scheme.textSecondary),
+            Icon(AppIcons.clock, size: 15, color: scheme.textSecondary),
             const SizedBox(width: 5),
             Text(
               text,
@@ -640,7 +687,7 @@ class _StepTip extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Icon(
-              Icons.lightbulb_outline_rounded,
+              AppIcons.lightbulb,
               size: 20,
               color: scheme.textSecondary,
             ),

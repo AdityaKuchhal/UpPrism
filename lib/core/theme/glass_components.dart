@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'theme_provider.dart';
+import 'app_icons.dart';
 
 // NOTE: GlassCard used to live in this file. It's been consolidated into
 // lib/core/widgets/cards/glass_card.dart per the Frontend Spec's file
@@ -48,9 +49,10 @@ class _GlassButtonState extends ConsumerState<GlassButton>
       vsync: this,
       duration: const Duration(milliseconds: 1800),
     )..repeat();
-    _shimmerAnim = Tween<double>(begin: -1.5, end: 1.5).animate(
-      CurvedAnimation(parent: _shimmer, curve: Curves.easeInOut),
-    );
+    _shimmerAnim = Tween<double>(
+      begin: -1.5,
+      end: 1.5,
+    ).animate(CurvedAnimation(parent: _shimmer, curve: Curves.easeInOut));
   }
 
   @override
@@ -298,10 +300,7 @@ class _GlassTextFieldState extends ConsumerState<GlassTextField> {
             ),
             decoration: InputDecoration(
               hintText: widget.hint,
-              hintStyle: TextStyle(
-                color: scheme.textMuted,
-                fontSize: 15,
-              ),
+              hintStyle: TextStyle(color: scheme.textMuted, fontSize: 15),
               prefixIcon: widget.prefixIcon != null
                   ? Icon(widget.prefixIcon, color: scheme.textMuted, size: 20)
                   : null,
@@ -309,9 +308,7 @@ class _GlassTextFieldState extends ConsumerState<GlassTextField> {
                   ? GestureDetector(
                       onTap: () => setState(() => _obscured = !_obscured),
                       child: Icon(
-                        _obscured
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
+                        _obscured ? AppIcons.eyeSlash : AppIcons.eye,
                         color: scheme.textMuted,
                         size: 20,
                       ),

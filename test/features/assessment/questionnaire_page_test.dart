@@ -16,6 +16,7 @@ import 'package:upprism/features/assessment/presentation/pages/questionnaire_pag
 import 'package:upprism/features/auth/data/auth_gateway.dart';
 import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
+import 'package:upprism/core/theme/app_icons.dart';
 
 import '../auth/fake_auth_gateway.dart';
 import '../../helpers/a11y.dart';
@@ -287,7 +288,7 @@ void main() {
     await tester.tap(find.text('Continue questionnaire'));
     await tester.pumpAndSettle();
     expect(find.text('Question 2 of 2'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.tap(find.byIcon(AppIcons.arrowLeft));
     await tester.pumpAndSettle();
     expect(find.text('Question 1 of 2'), findsOneWidget);
     final selected = tester
@@ -300,7 +301,7 @@ void main() {
     await open(tester);
     await tester.tap(find.text('Sometimes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.pause_rounded));
+    await tester.tap(find.byIcon(AppIcons.pauseFill));
     await tester.pumpAndSettle();
     expect(find.text('Taking a break'), findsOneWidget);
     expect(find.textContaining('Pick up at question 1'), findsOneWidget);
