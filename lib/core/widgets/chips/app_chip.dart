@@ -62,8 +62,7 @@ class DomainChip extends ConsumerWidget {
 }
 
 /// A selectable filter chip. Selected = the raised teal finish with
-/// on-primary text; unselected = theme `surface` + `border-strong`
-/// (Frontend Spec v3 §6.2 choice chips).
+/// on-primary text; unselected = theme `surface` with a translucent edge.
 ///
 /// Named `AppFilterChip` (not `FilterChip`) to avoid colliding with
 /// Flutter's own `material.dart` `FilterChip`.
@@ -89,41 +88,57 @@ class AppFilterChip extends ConsumerWidget {
         ? scheme.disabledText
         : (selected ? scheme.onPrimary : scheme.textPrimary);
 
+    final tap = disabled ? null : () => onChanged!(!selected);
+    // The chip itself is 38 tall; the tap area stays 48 around it.
     return Semantics(
       button: true,
       selected: selected,
       enabled: !disabled,
       label: label,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: AppRadius.pillRadius,
-            onTap: disabled ? null : () => onChanged!(!selected),
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        excludeFromSemantics: true,
+        onTap: tap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          child: Center(
+            widthFactor: 1,
             child: _wrap(
               raised: raised,
-              fill: selected ? scheme.primaryTint : scheme.surface,
-              border: selected ? scheme.primary : scheme.borderStrong,
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 36),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                // Row+Flexible (not a bare centered Text) so the label wraps
-                // instead of hard-overflowing when constrained — same
-                // reasoning as DomainChip above.
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        label,
-                        softWrap: true,
-                        textAlign: TextAlign.center,
-                        style: AppTypography.label.copyWith(color: textColor),
-                      ),
+              fill: scheme.surface,
+              border: scheme.hairline,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: AppRadius.pillRadius,
+                  onTap: tap,
+                  child: Container(
+                    // Grows with the label at large text sizes.
+                    constraints: const BoxConstraints(minHeight: 38),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
                     ),
-                  ],
+                    // Row+Flexible (not a bare centered Text) so the label
+                    // wraps instead of hard-overflowing when constrained.
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            label,
+                            softWrap: true,
+                            textAlign: TextAlign.center,
+                            style: AppTypography.label.copyWith(
+                              color: textColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),

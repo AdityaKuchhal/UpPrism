@@ -387,7 +387,9 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
                       const _FieldLabel('Gender', optional: true),
                       Wrap(
                         spacing: AppSpacing.space2,
-                        runSpacing: AppSpacing.space2,
+                        // Chips keep 5pt of tap room above and below,
+                        // which already spaces the rows.
+                        runSpacing: 0,
                         children: [
                           for (final g in ChildGender.values)
                             AppFilterChip(
@@ -407,7 +409,9 @@ class _ChildProfilePageState extends ConsumerState<ChildProfilePage> {
                       ),
                       Wrap(
                         spacing: AppSpacing.space2,
-                        runSpacing: AppSpacing.space2,
+                        // Chips keep 5pt of tap room above and below,
+                        // which already spaces the rows.
+                        runSpacing: 0,
                         children: [
                           for (final r in CaregiverRelationship.values)
                             AppFilterChip(
@@ -496,11 +500,18 @@ class _InitialAvatar extends ConsumerWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: scheme.surface,
-          border: Border.all(color: scheme.hairline),
+          color: scheme.primaryTint,
+          border: Border.all(color: scheme.surface, width: 3),
+          boxShadow: [
+            BoxShadow(
+              color: scheme.primary.withValues(alpha: 0.15),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: initial == null
-            ? Icon(AppIcons.smiley, size: 30, color: scheme.textSecondary)
+            ? Icon(AppIcons.smiley, size: 30, color: scheme.primary)
             // Decorative and a fixed-size circle: keep the letter inside it
             // at any text size.
             : Padding(
@@ -509,7 +520,7 @@ class _InitialAvatar extends ConsumerWidget {
                   child: Text(
                     initial,
                     style: AppTypography.typeTitle.copyWith(
-                      color: scheme.textPrimary,
+                      color: scheme.primary,
                     ),
                   ),
                 ),
