@@ -28,7 +28,7 @@ class TabQuestionCard extends ConsumerWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(14),
-        border: scheme.isDark ? AppShadows.darkElevationBorder() : null,
+        border: scheme.isDark ? Border.all(color: scheme.hairline) : null,
         boxShadow: AppShadows.elevation1(scheme.isDark),
       ),
       child: Padding(
@@ -37,18 +37,14 @@ class TabQuestionCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             // Question number badge
-            Container(
+            SizedBox(
               width: 28,
               height: 28,
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-              ),
               child: Center(
                 child: Text(
                   '$questionNumber',
                   style: TextStyle(
-                    color: scheme.primary,
+                    color: scheme.textSecondary,
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
                   ),
@@ -85,18 +81,9 @@ class TabQuestionCard extends ConsumerWidget {
                       color: isSelected ? scheme.primary : scheme.surface,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: isSelected ? scheme.primary : scheme.border,
+                        color: isSelected ? scheme.primary : scheme.hairline,
                         width: 1.5,
                       ),
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: scheme.primary.withValues(alpha: 0.25),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              )
-                            ]
-                          : [],
                     ),
                     child: Center(
                       child: Text(
@@ -104,7 +91,9 @@ class TabQuestionCard extends ConsumerWidget {
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: isSelected ? scheme.onPrimary : scheme.textMuted,
+                          color: isSelected
+                              ? scheme.onPrimary
+                              : scheme.textMuted,
                         ),
                       ),
                     ),

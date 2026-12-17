@@ -253,7 +253,7 @@ void main() {
       await open(tester);
       await tester.pumpAndSettle();
       expect(find.text("Maya's results"), findsOneWidget);
-      expect(find.text('Questionnaire · 3 December 2026'), findsOneWidget);
+      expect(find.text('Questionnaire, 3 December 2026'), findsOneWidget);
       expect(find.text('Domains to focus on'), findsOneWidget);
       expect(find.text('3 of 3'), findsOneWidget);
       expect(find.text('Still building'), findsOneWidget);

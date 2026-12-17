@@ -129,7 +129,11 @@ class AssessmentIntroSheet extends ConsumerWidget {
               body: areas,
             ),
             _FactRow(
-              lead: Icon(AppIcons.pauseFill, size: 36, color: scheme.primary),
+              lead: Icon(
+                AppIcons.pauseFill,
+                size: 36,
+                color: scheme.textPrimary,
+              ),
               title: 'Stop anytime',
               body: 'Your answers save, and you pick up at the same question',
             ),
@@ -257,7 +261,7 @@ class _Card extends ConsumerWidget {
     final scheme = ref.watch(activeColorSchemeProvider);
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i++) {
-      if (i > 0) rows.add(Divider(height: 1, color: scheme.border));
+      if (i > 0) rows.add(Divider(height: 1, color: scheme.hairline));
       rows.add(children[i]);
     }
     return Container(
@@ -265,7 +269,7 @@ class _Card extends ConsumerWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: scheme.border),
+        border: Border.all(color: scheme.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

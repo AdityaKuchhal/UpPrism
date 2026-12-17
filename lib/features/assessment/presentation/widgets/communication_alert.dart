@@ -82,16 +82,10 @@ class CommunicationAlert extends ConsumerWidget {
           children: [
             Align(
               alignment: Alignment.centerLeft,
-              child: Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.14),
-                  // Concentric with the card: its 28 radius less the 20
-                  // padding.
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                child: Icon(AppIcons.chatCircle, color: accent),
+              child: Icon(
+                AppIcons.chatCircle,
+                size: 32,
+                color: scheme.textPrimary,
               ),
             ),
             const SizedBox(height: AppSpacing.space4),
@@ -159,7 +153,7 @@ class CommunicationAlert extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    border: scheme.border,
+                    border: scheme.hairline,
                     fill: scheme.surface,
                   ),
                   Center(
@@ -175,7 +169,7 @@ class CommunicationAlert extends ConsumerWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    border: accent.withValues(alpha: 0.35),
+                    border: Colors.transparent,
                     fill: accent.withValues(alpha: 0.08),
                   ),
                 ],
