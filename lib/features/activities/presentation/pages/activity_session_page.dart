@@ -290,12 +290,6 @@ class _RunState extends ConsumerState<_Run> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final scheme = ref.watch(activeColorSchemeProvider);
     final a = widget.activity;
-    final accent =
-        AppColors.domainColorFor(
-          ResultsSections.nameOf(a.domainCode),
-          isDark: scheme.isDark,
-        ) ??
-        scheme.primary;
     final body = scheme.textBody;
     final step = splitStep(a.steps[_step]);
     final top = MediaQuery.paddingOf(context).top;
@@ -376,25 +370,13 @@ class _RunState extends ConsumerState<_Run> with WidgetsBindingObserver {
                   children: [
                     Center(
                       child: ExcludeSemantics(
-                        child: Container(
+                        child: SizedBox(
                           width: 250,
                           height: 250,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: RadialGradient(
-                              stops: const [0.45, 0.68],
-                              colors: [
-                                scheme.glow.withValues(
-                                  alpha: scheme.isDark ? 0.18 : 0.45,
-                                ),
-                                scheme.glow.withValues(alpha: 0),
-                              ],
-                            ),
-                          ),
                           child: Icon(
                             domainIcon(a.domainCode),
                             size: 110,
-                            color: accent,
+                            color: scheme.textPrimary,
                           ),
                         ),
                       ),
@@ -426,7 +408,7 @@ class _RunState extends ConsumerState<_Run> with WidgetsBindingObserver {
                       ),
                     if (a.tipFor(_step) case final tip?) ...[
                       const SizedBox(height: 20),
-                      _StepTip(text: tip, accent: accent),
+                      _StepTip(text: tip),
                     ],
                   ],
                 ),
@@ -538,7 +520,7 @@ class _CircleButton extends ConsumerWidget {
       excludeSemantics: true,
       child: Material(
         color: scheme.surface.withValues(alpha: scheme.isDark ? 1 : 0.85),
-        shape: CircleBorder(side: BorderSide(color: scheme.fieldBorder)),
+        shape: CircleBorder(side: BorderSide(color: scheme.hairline)),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
@@ -575,7 +557,7 @@ class _TimerChip extends ConsumerWidget {
         decoration: BoxDecoration(
           color: scheme.surface.withValues(alpha: scheme.isDark ? 1 : 0.85),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: scheme.border),
+          border: Border.all(color: scheme.hairline),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -667,9 +649,8 @@ class _Message extends ConsumerWidget {
 /// watch for and why it helps.
 class _StepTip extends ConsumerWidget {
   final String text;
-  final Color accent;
 
-  const _StepTip({required this.text, required this.accent});
+  const _StepTip({required this.text});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -678,8 +659,9 @@ class _StepTip extends ConsumerWidget {
       key: const ValueKey('step-tip'),
       padding: const EdgeInsets.all(AppSpacing.space4),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: scheme.isDark ? 0.16 : 0.08),
+        color: scheme.surface.withValues(alpha: scheme.isDark ? 1 : 0.88),
         borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: scheme.hairline),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
