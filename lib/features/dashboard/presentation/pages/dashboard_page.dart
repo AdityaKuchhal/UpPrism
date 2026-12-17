@@ -214,11 +214,7 @@ class _Home extends ConsumerWidget {
                 // Today's pick block: a faint teal rule above, no card.
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    border: Border(
-                      top: BorderSide(
-                        color: scheme.primary.withValues(alpha: 0.14),
-                      ),
-                    ),
+                    border: Border(top: BorderSide(color: scheme.hairline)),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.only(top: 18),
@@ -272,6 +268,7 @@ IconData domainIcon(String code) => switch (code) {
   _ => AppIcons.circle,
 };
 
+/// Domain identity colour, used only for the domain's name.
 Color _domainColor(BuildContext context, AppColorScheme scheme, String code) =>
     AppColors.domainColorFor(
       ResultsSections.nameOf(code),
@@ -319,19 +316,11 @@ class _SectionTitle extends ConsumerWidget {
             ),
           ),
         if (trailing != null)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-            decoration: BoxDecoration(
-              color: scheme.surface,
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-              border: Border.all(color: scheme.border),
-            ),
-            child: Text(
-              trailing!,
-              style: AppTypography.typeCaption.copyWith(
-                color: scheme.textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
+          Text(
+            trailing!,
+            style: AppTypography.typeCaption.copyWith(
+              color: scheme.textSecondary,
+              fontWeight: FontWeight.w600,
             ),
           ),
       ],
@@ -354,11 +343,7 @@ class _FocusAreas extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (var i = 0; i < focus.length; i++) ...[
-              if (i > 0)
-                VerticalDivider(
-                  width: 1,
-                  color: scheme.border.withValues(alpha: 0.5),
-                ),
+              if (i > 0) VerticalDivider(width: 1, color: scheme.hairline),
               Expanded(child: _FocusTile(focus: focus[i])),
             ],
           ],
@@ -391,22 +376,16 @@ class _FocusTile extends ConsumerWidget {
         ),
         child: Column(
           children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-              child: Icon(domainIcon(focus.domainCode), color: color, size: 22),
+            Icon(
+              domainIcon(focus.domainCode),
+              color: scheme.textPrimary,
+              size: 26,
             ),
             const SizedBox(height: AppSpacing.space2),
             Text(
               name,
               textAlign: TextAlign.center,
-              style: AppTypography.typeCardLabel.copyWith(
-                color: scheme.textPrimary,
-              ),
+              style: AppTypography.typeCardLabel.copyWith(color: color),
             ),
             if (level != null) ...[
               const SizedBox(height: AppSpacing.space1),
@@ -498,11 +477,9 @@ class _WeekStrip extends ConsumerWidget {
                     decoration: BoxDecoration(
                       color: isToday ? scheme.surface : null,
                       borderRadius: BorderRadius.circular(AppRadius.pill),
-                      border: Border.all(
-                        color: isToday
-                            ? scheme.surface
-                            : scheme.primary.withValues(alpha: 0.16),
-                      ),
+                      border: isToday
+                          ? null
+                          : Border.all(color: scheme.hairline),
                       boxShadow: isToday && !scheme.isDark
                           ? AppShadows.elev2
                           : null,
@@ -520,15 +497,6 @@ class _WeekStrip extends ConsumerWidget {
                           '${day.day}',
                           style: AppTypography.typeNumeral.copyWith(
                             color: text,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Container(
-                          width: 5,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: done > 0 || isToday ? scheme.primary : null,
                           ),
                         ),
                       ],
@@ -551,8 +519,8 @@ class _TodaysPick extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final color = _domainColor(context, scheme, activity.domainCode);
     final domain = ResultsSections.nameOf(activity.domainCode);
+    final color = _domainColor(context, scheme, activity.domainCode);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -561,9 +529,9 @@ class _TodaysPick extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                "Today's pick · $domain",
+                "Today's pick",
                 style: AppTypography.typeLabel.copyWith(
-                  color: scheme.primary,
+                  color: scheme.textSecondary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -572,6 +540,14 @@ class _TodaysPick extends ConsumerWidget {
                 activity.title,
                 style: AppTypography.typeFeature.copyWith(
                   color: scheme.textPrimary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.space1),
+              Text(
+                domain,
+                style: AppTypography.typeLabel.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: AppSpacing.space4),
@@ -595,7 +571,7 @@ class _TodaysPick extends ConsumerWidget {
                 )
               else
                 _StartPill(
-                  label: 'Start · ${activity.durationMinutes} min',
+                  minutes: activity.durationMinutes,
                   onTap: () => context.push(
                     AppRoutes.activity(
                       activity.activityId,
@@ -607,22 +583,6 @@ class _TodaysPick extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(width: AppSpacing.space3),
-        ExcludeSemantics(
-          child: Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.16),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              domainIcon(activity.domainCode),
-              color: color,
-              size: 34,
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -630,10 +590,10 @@ class _TodaysPick extends ConsumerWidget {
 
 /// Today's pick Start: a 40pt raised pill sized to its label.
 class _StartPill extends ConsumerWidget {
-  final String label;
+  final int minutes;
   final VoidCallback onTap;
 
-  const _StartPill({required this.label, required this.onTap});
+  const _StartPill({required this.minutes, required this.onTap});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -641,43 +601,52 @@ class _StartPill extends ConsumerWidget {
     final on = scheme.onPrimary;
     return Semantics(
       button: true,
-      label: label,
+      label: 'Start, $minutes minutes',
       excludeSemantics: true,
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: RaisedSurface(
-          shadows: AppShadows.raisedMd(scheme),
-          child: Material(
-            color: Colors.transparent,
-            borderRadius: AppRadius.pillRadius,
-            child: InkWell(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          RaisedSurface(
+            shadows: AppShadows.raisedMd(scheme),
+            child: Material(
+              color: Colors.transparent,
               borderRadius: AppRadius.pillRadius,
-              onTap: onTap,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 40),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 6, 16, 6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(AppIcons.playFill, size: 20, color: on),
-                      const SizedBox(width: AppSpacing.space2),
-                      Flexible(
-                        child: Text(
-                          label,
-                          style: AppTypography.typeLabel.copyWith(
-                            color: on,
-                            fontWeight: FontWeight.w600,
+              child: InkWell(
+                borderRadius: AppRadius.pillRadius,
+                onTap: onTap,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 40),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 6, 16, 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(AppIcons.playFill, size: 20, color: on),
+                        const SizedBox(width: AppSpacing.space2),
+                        Flexible(
+                          child: Text(
+                            'Start',
+                            style: AppTypography.typeLabel.copyWith(
+                              color: on,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
+          const SizedBox(width: AppSpacing.space3),
+          Text(
+            '$minutes min',
+            style: AppTypography.typeLabel.copyWith(
+              color: scheme.textSecondary,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -688,7 +657,7 @@ class _StartPill extends ConsumerWidget {
 BoxDecoration _whiteCard(AppColorScheme scheme) => BoxDecoration(
   color: scheme.surface,
   borderRadius: BorderRadius.circular(AppRadius.xl),
-  border: Border.all(color: scheme.cardBorder),
+  border: Border.all(color: scheme.hairline),
   boxShadow: scheme.isDark ? null : AppShadows.elev1,
 );
 
@@ -786,11 +755,7 @@ class _ActivityCard extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    Icon(
-                      domainIcon(activity.domainCode),
-                      size: 20,
-                      color: color,
-                    ),
+                    Icon(domainIcon(activity.domainCode), size: 20, color: sub),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.space2),
@@ -804,7 +769,7 @@ class _ActivityCard extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.space3),
                 Divider(
                   height: 1,
-                  color: done ? sub.withValues(alpha: 0.3) : scheme.border,
+                  color: done ? sub.withValues(alpha: 0.3) : scheme.hairline,
                 ),
                 const SizedBox(height: AppSpacing.space2),
                 Row(
@@ -860,11 +825,11 @@ class _RecentList extends ConsumerWidget {
       child: Column(
         children: [
           for (var i = 0; i < recent.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: scheme.border),
+            if (i > 0) Divider(height: 1, color: scheme.hairline),
             ListTile(
               leading: Icon(
                 domainIcon(recent[i].domainCode),
-                color: _domainColor(context, scheme, recent[i].domainCode),
+                color: scheme.textSecondary,
               ),
               title: Text(
                 recent[i].title,
@@ -874,8 +839,14 @@ class _RecentList extends ConsumerWidget {
                 ),
               ),
               subtitle: Text(
-                '${ResultsSections.nameOf(recent[i].domainCode)} · '
-                '${when(recent[i].completedAt)}',
+                ResultsSections.nameOf(recent[i].domainCode),
+                style: AppTypography.typeCaption.copyWith(
+                  color: _domainColor(context, scheme, recent[i].domainCode),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              trailing: Text(
+                when(recent[i].completedAt),
                 style: AppTypography.typeCaption.copyWith(
                   color: scheme.textSecondary,
                 ),
