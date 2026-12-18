@@ -145,18 +145,6 @@ class _DetailSkeleton extends StatelessWidget {
 /// text-body: #3E5656 light, #C9D6D4 dark (spec 4.4, 4.13).
 Color _textBody(AppColorScheme s) => s.textBody;
 
-Color _domainColor(BuildContext context, AppColorScheme scheme, String code) =>
-    AppColors.domainColorFor(
-      ResultsSections.nameOf(code),
-      isDark: scheme.isDark,
-    ) ??
-    scheme.primary;
-
-/// Domain text on a white chip: Communication's accent is too light for
-/// 13px text, so it uses domain-communication-text (#4E4A8C).
-Color _chipText(AppColorScheme s, String code, Color accent) =>
-    !s.isDark && code == 'communication' ? const Color(0xFF4E4A8C) : accent;
-
 /// "Ages 2 to 3" from the month range.
 /// Bands as in the library: 12–23 months is "1 to 2", 48–71 is "4 to 5".
 String _ages(int minMonths, int maxMonths) {
@@ -183,7 +171,7 @@ class _Detail extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
     final pad = MediaQuery.paddingOf(context);
-    final color = _domainColor(context, scheme, activity.domainCode);
+    final color = scheme.textPrimary;
     final domain = ResultsSections.nameOf(activity.domainCode);
 
     return Stack(
@@ -421,10 +409,7 @@ class _Panel extends ConsumerWidget {
             spacing: AppSpacing.space2,
             runSpacing: AppSpacing.space2,
             children: [
-              _Chip(
-                text: domain,
-                color: _chipText(scheme, activity.domainCode, color),
-              ),
+              _Chip(text: domain, color: color),
               _Chip(
                 icon: AppIcons.clock,
                 text: '${activity.durationMinutes} min',

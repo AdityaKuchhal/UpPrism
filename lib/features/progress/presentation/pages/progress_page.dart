@@ -318,13 +318,6 @@ String _day(DateTime t, DateTime now, {bool short = false}) {
   return DateFormat(short ? 'EEE d MMM' : 'EEEE, d MMMM').format(d);
 }
 
-Color _domainColor(BuildContext context, AppColorScheme scheme, String code) =>
-    AppColors.domainColorFor(
-      ResultsSections.nameOf(code),
-      isDark: Theme.of(context).brightness == Brightness.dark,
-    ) ??
-    scheme.primary;
-
 BoxDecoration _whiteCard(AppColorScheme scheme) => BoxDecoration(
   color: scheme.surface,
   borderRadius: BorderRadius.circular(AppRadius.xl),
@@ -557,7 +550,7 @@ class _HistoryRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final color = _domainColor(context, scheme, entry.domainCode);
+    final color = scheme.textSecondary;
     final area = ResultsSections.nameOf(entry.domainCode);
     final day = _day(entry.completedAt, now, short: true);
     final mins = _minutes(entry.duration);
@@ -645,7 +638,7 @@ class _EntryDetail extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final color = _domainColor(context, scheme, entry.domainCode);
+    final color = scheme.textSecondary;
     final local = entry.completedAt.toLocal();
     final when =
         '${_day(entry.completedAt, DateTime.now())} at '

@@ -269,14 +269,6 @@ IconData domainIcon(String code) => switch (code) {
   _ => AppIcons.circle,
 };
 
-/// Domain identity colour, used only for the domain's name.
-Color _domainColor(BuildContext context, AppColorScheme scheme, String code) =>
-    AppColors.domainColorFor(
-      ResultsSections.nameOf(code),
-      isDark: Theme.of(context).brightness == Brightness.dark,
-    ) ??
-    scheme.primary;
-
 class _SectionTitle extends ConsumerWidget {
   final String title;
   final String? trailing;
@@ -362,7 +354,7 @@ class _FocusTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final color = _domainColor(context, scheme, focus.domainCode);
+    final color = scheme.textSecondary;
     final name = ResultsSections.nameOf(focus.domainCode);
     final level = focus.displayLevel;
     return Semantics(
@@ -523,7 +515,7 @@ class _TodaysPick extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
     final domain = ResultsSections.nameOf(activity.domainCode);
-    final color = _domainColor(context, scheme, activity.domainCode);
+    final color = scheme.textSecondary;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -719,9 +711,7 @@ class _ActivityCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
     final done = activity.done;
-    final color = done
-        ? scheme.onPrimary
-        : _domainColor(context, scheme, activity.domainCode);
+    final color = done ? scheme.onPrimary : scheme.textSecondary;
     final text = done ? scheme.onPrimary : scheme.textPrimary;
     final sub = done ? scheme.onPrimary : scheme.textSecondary;
     final domain = ResultsSections.nameOf(activity.domainCode);
@@ -844,7 +834,7 @@ class _RecentList extends ConsumerWidget {
               subtitle: Text(
                 ResultsSections.nameOf(recent[i].domainCode),
                 style: AppTypography.typeCaption.copyWith(
-                  color: _domainColor(context, scheme, recent[i].domainCode),
+                  color: scheme.textSecondary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
