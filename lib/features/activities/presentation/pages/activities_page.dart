@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/widgets/feedback/offline_banner.dart';
 import '../../../../core/widgets/navigation/app_bottom_nav.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -365,6 +366,7 @@ class _Panel extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const OfflineHeaderBanner(),
                 Text(
                   context,
                   style: AppTypography.typeLabel.copyWith(

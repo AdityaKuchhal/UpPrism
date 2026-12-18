@@ -15,6 +15,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/feedback/app_skeleton.dart';
+import '../../../../core/widgets/feedback/offline_banner.dart';
 import '../../../../core/widgets/layout/status_bar_backing.dart';
 import '../../../assessment/domain/results_sections.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -173,7 +174,7 @@ class _Home extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (offline) ...[
-                  _OfflineBanner(
+                  OfflineBanner(
                     onRetry: onRefresh,
                     busy: refreshing,
                     connected: connected,
@@ -894,74 +895,6 @@ class _NoPlan extends ConsumerWidget {
             onPressed: onRetry,
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _OfflineBanner extends ConsumerWidget {
-  final Future<void> Function() onRetry;
-  final bool busy;
-
-  /// False when the device has no network at all (G-08); true when it has
-  /// one but the refresh failed.
-  final bool connected;
-
-  const _OfflineBanner({
-    required this.onRetry,
-    required this.busy,
-    this.connected = true,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = ref.watch(activeColorSchemeProvider);
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.space4,
-          AppSpacing.space2,
-          AppSpacing.space2,
-          AppSpacing.space2,
-        ),
-        decoration: BoxDecoration(
-          color: scheme.textPrimary,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-        child: Row(
-          children: [
-            Icon(AppIcons.cloudSlash, color: scheme.background, size: 20),
-            const SizedBox(width: AppSpacing.space3),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    connected ? "Couldn't refresh" : "You're offline",
-                    style: AppTypography.typeLabel.copyWith(
-                      color: scheme.background,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    connected
-                        ? 'Showing what was loaded last.'
-                        : 'Saving and new plans need a connection.',
-                    style: AppTypography.typeCaption.copyWith(
-                      color: scheme.background.withValues(alpha: 0.8),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            TextButton(
-              onPressed: busy ? null : onRetry,
-              style: TextButton.styleFrom(foregroundColor: scheme.background),
-              child: const Text('Retry'),
-            ),
-          ],
-        ),
       ),
     );
   }

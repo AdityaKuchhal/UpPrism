@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/widgets/feedback/offline_banner.dart';
 import '../../../../core/widgets/feedback/app_skeleton.dart';
 import '../../../../core/widgets/navigation/app_bottom_nav.dart';
 import '../../../../core/widgets/spring_pill.dart';
@@ -368,6 +369,7 @@ class _Panel extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const OfflineHeaderBanner(),
           if (c != null)
             Text(
               age == null ? c.name : '${c.name} is ${age.label}',
