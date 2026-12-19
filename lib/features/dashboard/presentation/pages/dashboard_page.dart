@@ -153,9 +153,10 @@ class _Home extends ConsumerWidget {
         children: [
           // Soft top panel from the top through Today's pick.
           Container(
+            // The greeting sits where the other tabs' titles do.
             padding: EdgeInsets.fromLTRB(
               AppSpacing.space5,
-              MediaQuery.paddingOf(context).top,
+              MediaQuery.paddingOf(context).top + AppSpacing.space6,
               AppSpacing.space5,
               22,
             ),
@@ -181,13 +182,6 @@ class _Home extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.space4),
                 ],
-                Text(
-                  DateFormat('EEEE, d MMMM').format(home.day),
-                  style: AppTypography.typeLabel.copyWith(
-                    color: scheme.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.space1),
                 Semantics(
                   header: true,
                   child: Text(
