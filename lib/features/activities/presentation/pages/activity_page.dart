@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/widgets/buttons/app_back_button.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
@@ -83,10 +84,8 @@ class _DetailSkeleton extends StatelessWidget {
           children: [
             Align(
               alignment: Alignment.centerLeft,
-              child: _CircleButton(
-                icon: AppIcons.arrowLeft,
-                label: 'Back',
-                onTap: () => context.canPop()
+              child: AppBackButton(
+                onPressed: () => context.canPop()
                     ? context.pop()
                     : context.go(AppRoutes.home),
               ),
@@ -363,26 +362,26 @@ class _Panel extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          // The label is centred on the screen whatever the back
+          // button's width.
+          Stack(
+            alignment: Alignment.center,
             children: [
-              _CircleButton(
-                icon: AppIcons.arrowLeft,
-                label: 'Back',
-                onTap: () => context.canPop()
-                    ? context.pop()
-                    : context.go(AppRoutes.home),
-              ),
-              Expanded(
-                child: Text(
-                  todaysPick ? "Today's pick" : 'Activity',
-                  textAlign: TextAlign.center,
-                  style: AppTypography.typeBodyStrong.copyWith(
-                    color: _textBody(scheme),
-                  ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AppBackButton(
+                  onPressed: () => context.canPop()
+                      ? context.pop()
+                      : context.go(AppRoutes.home),
                 ),
               ),
-              // Balances the back button so the label stays centred.
-              const SizedBox(width: 44),
+              Text(
+                todaysPick ? "Today's pick" : 'Activity',
+                textAlign: TextAlign.center,
+                style: AppTypography.typeBodyStrong.copyWith(
+                  color: _textBody(scheme),
+                ),
+              ),
             ],
           ),
           // The halo runs 7pt under the chips, as drawn; its edge is
@@ -439,57 +438,6 @@ class _Panel extends ConsumerWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// White 75% circle for the top bar (back).
-class _CircleButton extends ConsumerWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  const _CircleButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = ref.watch(activeColorSchemeProvider);
-    return Semantics(
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          boxShadow: scheme.isDark
-              ? null
-              : const [
-                  BoxShadow(
-                    color: Color(0x0F112E30),
-                    blurRadius: 12,
-                    offset: Offset(0, 4),
-                  ),
-                ],
-        ),
-        child: Material(
-          color: scheme.surface.withValues(alpha: scheme.isDark ? 0.6 : 0.75),
-          shape: CircleBorder(side: BorderSide(color: scheme.hairline)),
-          elevation: 0,
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: SizedBox(
-              width: 44,
-              height: 44,
-              child: Icon(icon, size: 20, color: scheme.textPrimary),
-            ),
-          ),
-        ),
       ),
     );
   }

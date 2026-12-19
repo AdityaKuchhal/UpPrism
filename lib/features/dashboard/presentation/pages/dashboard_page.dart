@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/widgets/navigation/app_bottom_nav.dart';
+import '../../../../core/widgets/navigation/nav_tint.dart';
 import '../../../../core/network/connectivity.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/services/navigation_service.dart';
@@ -780,11 +781,14 @@ class _ActivityCard extends ConsumerWidget {
       ),
     );
     if (done) {
-      return RaisedSurface(
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        shadows: AppShadows.raisedLg(scheme),
-        borderColor: Colors.white.withValues(alpha: 0.08),
-        child: card,
+      // Green card: the glass tab bar turns its selected tab white over it.
+      return NavTintSurface(
+        child: RaisedSurface(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          shadows: AppShadows.raisedLg(scheme),
+          borderColor: Colors.white.withValues(alpha: 0.08),
+          child: card,
+        ),
       );
     }
     return DecoratedBox(decoration: _whiteCard(scheme), child: card);
