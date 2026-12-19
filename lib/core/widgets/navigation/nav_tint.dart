@@ -93,3 +93,38 @@ class _NavTintSurfaceState extends State<NavTintSurface> {
     return widget.child;
   }
 }
+
+/// Counts the sheets and dialogs open on a navigator, so the glass tab bar
+/// can step aside while one is up. The native bar sits above Flutter's
+/// content and its edge showed through a sheet. One per navigator.
+class PopupTracker extends NavigatorObserver {
+  /// True while any sheet or dialog is open, on any tracked navigator.
+  static final open = ValueNotifier<bool>(false);
+  static int _count = 0;
+
+  static void _change(int by) {
+    _count = (_count + by).clamp(0, 1 << 20);
+    open.value = _count > 0;
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PopupRoute) _change(1);
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PopupRoute) _change(-1);
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PopupRoute) _change(-1);
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (oldRoute is PopupRoute) _change(-1);
+    if (newRoute is PopupRoute) _change(1);
+  }
+}

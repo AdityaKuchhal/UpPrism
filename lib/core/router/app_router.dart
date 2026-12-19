@@ -26,6 +26,7 @@ import '../../features/profile/presentation/pages/privacy_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/progress/presentation/pages/progress_page.dart';
 import '../../features/splash/presentation/pages/splash_page.dart';
+import '../widgets/navigation/nav_tint.dart';
 import '../widgets/feedback/not_found_screen.dart';
 import 'app_page_transitions.dart';
 import 'app_routes.dart';
@@ -52,6 +53,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     initialLocation: AppRoutes.splash,
+    // Sheets and dialogs hide the glass tab bar while they're open.
+    observers: [PopupTracker()],
     refreshListenable: _AuthRefreshNotifier(ref),
     redirect: (context, state) => evaluateRedirect(ref, state.matchedLocation),
     routes: [
@@ -233,6 +236,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
         branches: [
           StatefulShellBranch(
+            observers: [PopupTracker()],
             routes: [
               GoRoute(
                 path: AppRoutes.home,
@@ -242,6 +246,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            observers: [PopupTracker()],
             routes: [
               GoRoute(
                 path: AppRoutes.activities,
@@ -251,6 +256,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            observers: [PopupTracker()],
             routes: [
               GoRoute(
                 path: AppRoutes.progress,
@@ -260,6 +266,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            observers: [PopupTracker()],
             routes: [
               GoRoute(
                 path: AppRoutes.profile,

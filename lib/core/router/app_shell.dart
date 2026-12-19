@@ -122,9 +122,9 @@ class AppShell extends ConsumerWidget {
           62,
         ),
       );
-      return ValueListenableBuilder<bool>(
-        valueListenable: NavTint.overColour,
-        builder: (context, overColour, _) => MediaQuery(
+      return ListenableBuilder(
+        listenable: Listenable.merge([NavTint.overColour, PopupTracker.open]),
+        builder: (context, _) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
             platformBrightness: scheme.isDark
                 ? Brightness.dark
@@ -134,6 +134,8 @@ class AppShell extends ConsumerWidget {
             // Full size all the time: shrinking to a small pill on scroll hid
             // the labels.
             minimizeBehavior: TabBarMinimizeBehavior.never,
+            // Out of the way while a sheet or dialog is open.
+            tabBarHidden: PopupTracker.open.value,
             body: NotificationListener<Notification>(
               onNotification: (n) {
                 if (n is ScrollNotification || n is ScrollMetricsNotification) {
@@ -148,7 +150,7 @@ class AppShell extends ConsumerWidget {
               // Over a filled card behind the bar, the page background
               // (#F6FBFA on green, #0B1718 on mint in dark); brand colour
               // elsewhere.
-              selectedItemColor: overColour
+              selectedItemColor: NavTint.overColour.value
                   ? scheme.background
                   : scheme.primary,
               onTap: onTap,
